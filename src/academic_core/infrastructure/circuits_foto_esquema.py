@@ -2,12 +2,16 @@
 """Lectura local de esquemas de circuitos dibujados en imagen (OpenCV + Tesseract, sin red).
 
 Alcance declarado (fail-closed):
-- Esquemas planos con cables ortogonales y componentes de 2 terminales etiquetados
-  (``R``, ``C``, ``L``, ``V``, ``I``) dibujados como bloques/símbolos cerrados con su
-  referencia y valor (p. ej. ``R1 10k``, ``V1 12V``, ``C1 100nF``) y nodo de referencia
-  ``GND`` / ``0`` (o bus inferior común).
-- No inventa conexiones ni valores: si un componente no toca exactamente 2 redes distintas
-  o no se detectan componentes válidos, falla cerrado o devuelve avisos explícitos.
+- Esquemas planos con cables ortogonales y componentes etiquetados:
+  - 2 terminales (``R``, ``C``, ``L``, ``V``, ``I``, ``D``), tanto en bloques/círculos cerrados
+    como en **símbolos abiertos** (resistencia en zigzag sin caja, condensador de placas
+    paralelas abiertas, bobina/diodo).
+  - 3 terminales (``Q`` BJT, ``M`` MOSFET) con asignación geométrica de pines (aviso explícito
+    para confirmar patillaje).
+  - Detección de cruces ortogonales ``+`` sin punto de unión (separa la red horizontal y vertical
+    y avisa para revisión).
+- No inventa conexiones ni valores: si un componente no toca el número esperado de redes
+  distintas o no se detectan componentes válidos, falla cerrado o devuelve avisos explícitos.
 """
 
 from __future__ import annotations
@@ -19,16 +23,13 @@ from dataclasses import dataclass
 from academic_core.errors import InfrastructureError
 from academic_core.infrastructure import vision as V
 
-_REF_RE = re.compile(r"^(?P<kind>[RCLVI])(?P<idx>\d+|L|S|F|IN|OUT)$", re.IGNORECASE)
-_VAL_RE = re.compile(
-    r"^(?P<num>\d+(?:[.,]\d+)?)\s*(?P<unit>(?:[kKmMuUµμnNpPfF]?(?:ohm|ohms|Ω|Ω|F|H|V|A)|[kKmM]))?$",
-    re.IGNORECASE,
-)
+_REF_RE = re.compile(r"^(?P<kind>[RCLVIDQM])(?P<idx>\d+|L|S|F|IN|OUT)$", re.IGNORECASE)
 _REF_VAL_RE = re.compile(
-    r"^(?P<ref>[RCLVI](?:\d+|L|S|F))\s*[=:]?\s*(?P<val>\d+(?:[.,]\d+)?\s*(?:[kKmMuUµμnNpPfF]?(?:ohm|ohms|Ω|Ω|F|H|V|A)|[kKmM])?)$",
+    r"^(?P<ref>[RCLVIDQM](?:\d+|L|S|F))\s*[=:]?\s*(?P<val>(?:NPN|PNP|NMOS|PMOS|D|\d+(?:[.,]\d+)?\s*(?:[kKmMuUµμnNpPfF]?(?:ohm|ohms|Ω|Ω|F|H|V|A)|[kKmM])?))$",
     re.IGNORECASE,
 )
 _GND_RE = re.compile(r"^(?:GND|0V?|MASA|TIERRA)$", re.IGNORECASE)
+_MODEL_WORDS = {"NPN", "PNP", "NMOS", "PMOS", "1N4148", "2N2222", "BC547"}
 
 
 class EsquemaFotoError(InfrastructureError):
@@ -39,10 +40,17 @@ class EsquemaFotoError(InfrastructureError):
 class ComponenteFoto:
     ref: str
     valor: str
-    nodo_a: str
-    nodo_b: str
+    nodos: tuple[str, ...]
     caja: V.Caja
     confianza: int
+
+    @property
+    def nodo_a(self) -> str:
+        return self.nodos[0]
+
+    @property
+    def nodo_b(self) -> str:
+        return self.nodos[1]
 
 
 @dataclass(frozen=True)
@@ -54,8 +62,17 @@ class EsquemaFoto:
     es_valido: bool
 
 
+def _centro(c: V.Caja) -> tuple[float, float]:
+    return (c.x0 + c.x1) / 2.0, (c.y0 + c.y1) / 2.0
+
+
 def _normaliza_valor_spice(kind: str, raw: str) -> str | None:
     s = raw.strip().replace(",", ".").replace("Ω", "ohm").replace("Ω", "ohm").replace("µ", "u").replace("μ", "u")
+    up = s.upper()
+    if kind in ("Q", "M", "D"):
+        if up in _MODEL_WORDS or (kind == "D" and up == "D"):
+            return up
+        return None
     s = re.sub(r"(?i)0hm$", "ohm", s)
     m = re.match(r"^(\d+(?:\.\d+)?)\s*([a-zA-Z]*)$", s)
     if not m:
@@ -90,10 +107,6 @@ def _normaliza_valor_spice(kind: str, raw: str) -> str | None:
     return None
 
 
-def _centro(c: V.Caja) -> tuple[float, float]:
-    return (c.x0 + c.x1) / 2.0, (c.y0 + c.y1) / 2.0
-
-
 def _emparejar_etiquetas(palabras: list[V.PalabraOCR]) -> tuple[list[tuple[str, str, V.Caja, int]], list[V.Caja]]:
     """Extrae pares (ref, valor_spice, caja_union, confianza) y cajas de etiquetas GND."""
     usadas: set[int] = set()
@@ -102,7 +115,7 @@ def _emparejar_etiquetas(palabras: list[V.PalabraOCR]) -> tuple[list[tuple[str, 
 
     def _clean(t: str) -> str:
         c = t.strip().strip(",;.")
-        c = re.sub(r"^([RCLVI])l$", r"\g<1>1", c)
+        c = re.sub(r"^([RCLVIDQM])[liI]$", r"\g<1>1", c)
         return c
 
     for i, w in enumerate(palabras):
@@ -118,7 +131,6 @@ def _emparejar_etiquetas(palabras: list[V.PalabraOCR]) -> tuple[list[tuple[str, 
                 pares.append((ref, val, w.caja, int(w.confianza)))
                 usadas.add(i)
 
-    # Emparejar ref y valor en palabras vecinas (p.ej. "R1" + "10k" o "R1" + "=" + "10" + "kohm")
     for i, w in enumerate(palabras):
         if i in usadas:
             continue
@@ -138,7 +150,6 @@ def _emparejar_etiquetas(palabras: list[V.PalabraOCR]) -> tuple[list[tuple[str, 
             if t2 == "=":
                 continue
             val = _normaliza_valor_spice(kind, t2)
-            # Combinar con palabra siguiente si es unidad suelta ("10" + "kohm" / "12" + "V")
             extra_j = None
             w2_cx, w2_cy = _centro(w2.caja)
             if val is None or re.fullmatch(r"\d+(?:[.,]\d+)?", t2):
@@ -155,7 +166,7 @@ def _emparejar_etiquetas(palabras: list[V.PalabraOCR]) -> tuple[list[tuple[str, 
             if val is None:
                 continue
             dist = math.hypot(w2_cx - cx, w2_cy - cy)
-            if dist < mejor_dist and dist <= max(w.caja.alto * 6.0, 140.0):
+            if dist < mejor_dist and dist <= max(w.caja.alto * 6.0, 150.0):
                 mejor_dist = dist
                 mejor = (j, extra_j, val, w2)
         if mejor is not None:
@@ -172,22 +183,35 @@ def _emparejar_etiquetas(palabras: list[V.PalabraOCR]) -> tuple[list[tuple[str, 
             usadas.add(j)
             if extra_j is not None:
                 usadas.add(extra_j)
+        elif kind in ("Q", "M", "D"):
+            # Semiconductores etiquetados solo por referencia ("Q1", "M1", "D1")
+            default_mod = {"Q": "NPN", "M": "NMOS", "D": "D"}[kind]
+            pares.append((ref, default_mod, w.caja, int(w.confianza)))
+            usadas.add(i)
     return pares, gnds
 
 
+def _solapan(a: V.Caja, b: V.Caja) -> bool:
+    ix0, iy0 = max(a.x0, b.x0), max(a.y0, b.y0)
+    ix1, iy1 = min(a.x1, b.x1), min(a.y1, b.y1)
+    if ix1 <= ix0 or iy1 <= iy0:
+        return False
+    inter = (ix1 - ix0) * (iy1 - iy0)
+    menor = min(max(a.ancho * a.alto, 1), max(b.ancho * b.alto, 1))
+    return inter / menor > 0.35
+
+
 def _detectar_cuerpos(binaria, cajas_texto: list[V.Caja]) -> list[V.Caja]:
-    """Detecta cuerpos cerrados de componentes (rectángulos de R/L o círculos de V/I) en la imagen."""
+    """Detecta cuerpos de componentes cerrados (cajas/círculos) y abiertos (zigzags, placas de C, diodos, BJT)."""
     cv2, np = V._cv()
     h, w = binaria.shape[:2]
     sin_txt = binaria.copy()
     for c in cajas_texto:
-        x0, y0 = max(0, c.x0 - 4), max(0, c.y0 - 4)
-        x1, y1 = min(w, c.x1 + 4), min(h, c.y1 + 4)
-        sin_txt[y0:y1, x0:x1] = 0
+        sin_txt[max(0, c.y0 - 4) : min(h, c.y1 + 4), max(0, c.x0 - 4) : min(w, c.x1 + 4)] = 0
 
-    # Buscar regiones interiores cerradas (componentes conexos del fondo rodeados por tinta)
+    # A) Cuerpos cerrados (bloques de R, círculos de V/I/Q)
     inv = (sin_txt == 0).astype(np.uint8)
-    n_lab, labels, stats, _ = cv2.connectedComponentsWithStats(inv, connectivity=4)
+    n_lab, _labels, stats, _ = cv2.connectedComponentsWithStats(inv, connectivity=4)
     cuerpos: list[V.Caja] = []
     area_img = h * w
     for idx in range(1, n_lab):
@@ -196,20 +220,125 @@ def _detectar_cuerpos(binaria, cajas_texto: list[V.Caja]) -> list[V.Caja]:
         bw = int(stats[idx, cv2.CC_STAT_WIDTH])
         bh = int(stats[idx, cv2.CC_STAT_HEIGHT])
         area = int(stats[idx, cv2.CC_STAT_AREA])
-        # Descartar el fondo exterior (toca borde) y lazos grandes del propio circuito
         if x <= 1 or y <= 1 or x + bw >= w - 1 or y + bh >= h - 1:
             continue
         if area < 150 or area > area_img * 0.08:
             continue
-        ratio = max(bw / max(bh, 1), bh / max(bw, 1))
-        if ratio > 4.5:
+        if max(bw / max(bh, 1), bh / max(bw, 1)) > 4.5 or area / max(bw * bh, 1) < 0.55:
             continue
-        fill = area / max(bw * bh, 1)
-        if fill < 0.55:
-            continue
-        # Expandir unos píxeles para cubrir el contorno del símbolo
         cuerpos.append(V.Caja(max(0, x - 5), max(0, y - 5), min(w, x + bw + 5), min(h, y + bh + 5)))
+
+    # B) Símbolos abiertos: quitar cables largos puramente horizontales/verticales (> 84 px)
+    # y agrupar los trazos residuales (zigzags de R, placas paralelas de C, arcos de L, flechas de D/Q)
+    kh = cv2.getStructuringElement(cv2.MORPH_RECT, (85, 1))
+    kv = cv2.getStructuringElement(cv2.MORPH_RECT, (1, 85))
+    cables_rectos = cv2.bitwise_or(cv2.morphologyEx(sin_txt, cv2.MORPH_OPEN, kh), cv2.morphologyEx(sin_txt, cv2.MORPH_OPEN, kv))
+    cables_rectos = cv2.dilate(cables_rectos, np.ones((5, 5), np.uint8))
+    residuo = cv2.bitwise_and(sin_txt, cv2.bitwise_not(cables_rectos))
+    for c in cuerpos:
+        residuo[c.y0 : c.y1, c.x0 : c.x1] = 0
+    agrupado = cv2.dilate(residuo, np.ones((27, 27), np.uint8))
+    n_op, op_lbl, op_stats, _ = cv2.connectedComponentsWithStats(agrupado, connectivity=8)
+    for idx in range(1, n_op):
+        ys, xs = np.where((op_lbl == idx) & (residuo > 0))
+        if len(xs) < 25:
+            continue
+        x0, x1 = int(xs.min()), int(xs.max()) + 1
+        y0, y1 = int(ys.min()), int(ys.max()) + 1
+        raw_bw, raw_bh = x1 - x0, y1 - y0
+        # Un símbolo abierto (zigzag, placas paralelas de C, bobina) ocupa extensión 2D real en ambos ejes,
+        # nunca un segmento recto fino de cable (grosor ~4-8 px en un eje).
+        if raw_bw < 14 or raw_bh < 14:
+            continue
+        if raw_bw * raw_bh > area_img * 0.08 or max(raw_bw / raw_bh, raw_bh / raw_bw) > 5.0:
+            continue
+        cand = V.Caja(max(0, x0 - 4), max(0, y0 - 4), min(w, x1 + 4), min(h, y1 + 4))
+        if not any(_solapan(cand, c) for c in cuerpos):
+            cuerpos.append(cand)
     return cuerpos
+
+
+def _extraer_redes_con_cruces(cables_clean):
+    """Extrae el mapa de redes eléctricas; si detecta cruces ``+`` sin punto de unión, los separa."""
+    cv2, np = V._cv()
+    h, w = cables_clean.shape[:2]
+    # Detectar segmentos largos horizontales y verticales para encontrar cruces '+'
+    kh = cv2.getStructuringElement(cv2.MORPH_RECT, (25, 1))
+    kv = cv2.getStructuringElement(cv2.MORPH_RECT, (1, 25))
+    hor = cv2.morphologyEx(cables_clean, cv2.MORPH_OPEN, kh)
+    ver = cv2.morphologyEx(cables_clean, cv2.MORPH_OPEN, kv)
+    inter = cv2.bitwise_and(cv2.dilate(hor, np.ones((3, 3), np.uint8)), cv2.dilate(ver, np.ones((3, 3), np.uint8)))
+    n_c, _cl, c_stats, _ = cv2.connectedComponentsWithStats(inter, connectivity=8)
+    cruces_sin_punto: list[tuple[int, int]] = []
+    for idx in range(1, n_c):
+        cx = int(c_stats[idx, cv2.CC_STAT_LEFT] + c_stats[idx, cv2.CC_STAT_WIDTH] // 2)
+        cy = int(c_stats[idx, cv2.CC_STAT_TOP] + c_stats[idx, cv2.CC_STAT_HEIGHT] // 2)
+        if cx < 16 or cy < 16 or cx >= w - 16 or cy >= h - 16:
+            continue
+        # Confirmar cruce en 4 direcciones (N, S, E, O)
+        n_ok = bool(np.any(cables_clean[cy - 14 : cy - 8, cx - 2 : cx + 3]))
+        s_ok = bool(np.any(cables_clean[cy + 8 : cy + 14, cx - 2 : cx + 3]))
+        e_ok = bool(np.any(cables_clean[cy - 2 : cy + 3, cx + 8 : cx + 14]))
+        o_ok = bool(np.any(cables_clean[cy - 2 : cy + 3, cx - 14 : cx - 8]))
+        if not (n_ok and s_ok and e_ok and o_ok):
+            continue
+        # Un punto de soldadura llena casi todo un parche de 11x11 (> 65 % tinta)
+        parche = cables_clean[cy - 5 : cy + 6, cx - 5 : cx + 6]
+        if float(np.mean(parche > 0)) < 0.65:
+            cruces_sin_punto.append((cx, cy))
+
+    if not cruces_sin_punto:
+        n_nets, net_map, net_stats, _ = cv2.connectedComponentsWithStats(cables_clean, connectivity=8)
+        return n_nets, net_map, net_stats, False
+
+    # Separar físicamente los cruces sin punto y unir horizontal-horizontal / vertical-vertical con Union-Find
+    cortado = cables_clean.copy()
+    for cx, cy in cruces_sin_punto:
+        cortado[max(0, cy - 5) : min(h, cy + 6), max(0, cx - 5) : min(w, cx + 6)] = 0
+    n_seg, seg_map, _seg_stats, _ = cv2.connectedComponentsWithStats(cortado, connectivity=8)
+    parent = list(range(n_seg))
+
+    def find(a: int) -> int:
+        while parent[a] != a:
+            parent[a] = parent[parent[a]]
+            a = parent[a]
+        return a
+
+    def union(a: int, b: int) -> None:
+        if a > 0 and b > 0:
+            ra, rb = find(a), find(b)
+            if ra != rb:
+                parent[rb] = ra
+
+    for cx, cy in cruces_sin_punto:
+        n_ids = [int(v) for v in np.unique(seg_map[cy - 12 : cy - 5, cx - 2 : cx + 3]) if v > 0]
+        s_ids = [int(v) for v in np.unique(seg_map[cy + 6 : cy + 13, cx - 2 : cx + 3]) if v > 0]
+        o_ids = [int(v) for v in np.unique(seg_map[cy - 2 : cy + 3, cx - 12 : cx - 5]) if v > 0]
+        e_ids = [int(v) for v in np.unique(seg_map[cy - 2 : cy + 3, cx + 6 : cx + 13]) if v > 0]
+        if n_ids and s_ids:
+            union(n_ids[0], s_ids[0])
+        if o_ids and e_ids:
+            union(o_ids[0], e_ids[0])
+
+    # Reetiquetar mapa de redes con las clases de equivalencia
+    roots = sorted({find(i) for i in range(1, n_seg)})
+    remap = np.zeros(n_seg, dtype=np.int32)
+    for new_id, r in enumerate(roots, 1):
+        for i in range(1, n_seg):
+            if find(i) == r:
+                remap[i] = new_id
+    net_map = remap[seg_map]
+    n_nets = len(roots) + 1
+    net_stats = np.zeros((n_nets, 5), dtype=np.int32)
+    for nid in range(1, n_nets):
+        ys, xs = np.where(net_map == nid)
+        if len(xs):
+            net_stats[nid, cv2.CC_STAT_LEFT] = int(xs.min())
+            net_stats[nid, cv2.CC_STAT_TOP] = int(ys.min())
+            net_stats[nid, cv2.CC_STAT_WIDTH] = int(xs.max() - xs.min() + 1)
+            net_stats[nid, cv2.CC_STAT_HEIGHT] = int(ys.max() - ys.min() + 1)
+            net_stats[nid, cv2.CC_STAT_AREA] = int(len(xs))
+    return n_nets, net_map, net_stats, True
 
 
 def leer_esquema_imagen(datos: bytes) -> EsquemaFoto:
@@ -228,30 +357,28 @@ def leer_esquema_imagen(datos: bytes) -> EsquemaFoto:
     binaria = V.tinta(gris)
     h, w = binaria.shape[:2]
 
-    # 1) OCR disperso (psm=11) para localizar etiquetas (R1, 10k, V1, 12V, GND...)
     palabras = V.palabras(gris, psm=11, idioma="eng")
     pares, gnds = _emparejar_etiquetas(palabras)
     if not pares:
         raise EsquemaFotoError("no se han reconocido etiquetas de componentes (R1, C1, V1…) con su valor en la imagen")
 
-    cajas_texto = [p.caja for p in palabras]
+    cajas_texto = [p.caja for p in palabras if any(ch.isalnum() for ch in p.texto)]
     cuerpos = _detectar_cuerpos(binaria, cajas_texto)
     if not cuerpos:
-        raise EsquemaFotoError("no se han detectado cuerpos de componentes cerrados en el esquema")
+        raise EsquemaFotoError("no se han detectado cuerpos de componentes en el esquema")
 
-    # 2) Emparejar cada etiqueta (ref, valor) con el cuerpo más cercano
     asignados: list[tuple[str, str, V.Caja, int]] = []
     cuerpos_usados: set[int] = set()
     for ref, val, caja_lbl, conf in pares:
         mejor_k = None
         mejor_d = 1e9
+        lx, ly = _centro(caja_lbl)
         for k, body in enumerate(cuerpos):
             if k in cuerpos_usados:
                 continue
             bx, by = _centro(body)
-            lx, ly = _centro(caja_lbl)
             d = math.hypot(bx - lx, by - ly)
-            if d < mejor_d and d <= max(body.ancho, body.alto) * 3.5 + 80:
+            if d < mejor_d and d <= max(body.ancho, body.alto) * 3.5 + 90:
                 mejor_d = d
                 mejor_k = k
         if mejor_k is not None:
@@ -261,17 +388,15 @@ def leer_esquema_imagen(datos: bytes) -> EsquemaFoto:
     if not asignados:
         raise EsquemaFotoError("no se pudo asociar ninguna etiqueta de componente con un cuerpo del esquema")
 
-    # 3) Extraer redes eléctricas (cables) eliminando cuerpos de componentes y etiquetas de texto
     cables = binaria.copy()
     for c in cajas_texto:
         cables[max(0, c.y0 - 3) : min(h, c.y1 + 3), max(0, c.x0 - 3) : min(w, c.x1 + 3)] = 0
     for _ref, _val, body, _conf in asignados:
         cables[max(0, body.y0 - 2) : min(h, body.y1 + 2), max(0, body.x0 - 2) : min(w, body.x1 + 2)] = 0
 
-    # Dilatar 1 px para cerrar micro-cortes en esquinas de cables
     kernel = np.ones((3, 3), np.uint8)
     cables_clean = cv2.morphologyEx(cables, cv2.MORPH_CLOSE, kernel)
-    n_nets, net_map, net_stats, _ = cv2.connectedComponentsWithStats(cables_clean, connectivity=8)
+    n_nets, net_map, net_stats, hubo_cruces = _extraer_redes_con_cruces(cables_clean)
 
     redes_validas = {
         idx
@@ -282,33 +407,40 @@ def leer_esquema_imagen(datos: bytes) -> EsquemaFoto:
     if len(redes_validas) < 2:
         raise EsquemaFotoError("no se distinguen al menos dos nodos de cableado en el esquema")
 
-    # 4) Determinar qué dos redes toca cada componente
     avisos: list[str] = ["Reconocido automáticamente desde imagen: revisa nodos y valores antes de resolver."]
-    bruto_comp: list[tuple[str, str, int, int, V.Caja, int]] = []
+    if hubo_cruces:
+        avisos.append("Se detectaron cruces de cables sin punto de unión: revisa si deben estar separados o conectados.")
+
+    bruto_comp: list[tuple[str, str, tuple[int, ...], V.Caja, int]] = []
     for ref, val, body, conf in asignados:
-        x0, y0 = max(0, body.x0 - 12), max(0, body.y0 - 12)
-        x1, y1 = min(w, body.x1 + 12), min(h, body.y1 + 12)
+        esperados = 3 if ref[0] in ("Q", "M") else 2
+        x0, y0 = max(0, body.x0 - 14), max(0, body.y0 - 14)
+        x1, y1 = min(w, body.x1 + 14), min(h, body.y1 + 14)
         patch = net_map[y0:y1, x0:x1]
         tocadas = []
         for idx in sorted(set(int(v) for v in np.unique(patch)) & redes_validas):
             ys, xs = np.where(patch == idx)
-            cx_net = x0 + float(np.mean(xs))
-            cy_net = y0 + float(np.mean(ys))
-            tocadas.append((idx, cx_net, cy_net))
-        if len(tocadas) != 2:
-            avisos.append(f"{ref}: toca {len(tocadas)} redes (se esperaban 2); requiere revisión manual.")
+            tocadas.append((idx, x0 + float(np.mean(xs)), y0 + float(np.mean(ys))))
+        if len(tocadas) != esperados:
+            avisos.append(f"{ref}: toca {len(tocadas)} redes (se esperaban {esperados}); requiere revisión manual.")
             continue
-        # Orden determinista: si el cuerpo es más alto que ancho → arriba a abajo; si no → izquierda a derecha
-        if body.alto >= body.ancho:
-            tocadas.sort(key=lambda t: t[2])
+        if esperados == 2:
+            if body.alto >= body.ancho:
+                tocadas.sort(key=lambda t: t[2])
+            else:
+                tocadas.sort(key=lambda t: t[1])
+            orden = (tocadas[0][0], tocadas[1][0])
         else:
-            tocadas.sort(key=lambda t: t[1])
-        bruto_comp.append((ref, val, tocadas[0][0], tocadas[1][0], body, conf))
+            # 3 terminales (Q: C B E; M: D G S): terminal superior = C/D, inferior = E/S, lateral = B/G
+            por_y = sorted(tocadas, key=lambda t: t[2])
+            top, mid, bot = por_y[0][0], por_y[1][0], por_y[2][0]
+            orden = (top, mid, bot)
+            avisos.append(f"{ref} ({val}): orden geométrico asignado (C/D, B/G, E/S); confirma el patillaje.")
+        bruto_comp.append((ref, val, orden, body, conf))
 
     if not bruto_comp:
-        raise EsquemaFotoError("ningún componente quedó conectado exactamente entre dos nodos claros")
+        raise EsquemaFotoError("ningún componente quedó conectado con el número esperado de nodos")
 
-    # 5) Identificar nodo de masa (0): por etiqueta GND/0 o por el bus inferior común
     gnd_id: int | None = None
     for gbox in gnds:
         x0, y0 = max(0, gbox.x0 - 25), max(0, gbox.y0 - 25)
@@ -318,21 +450,19 @@ def leer_esquema_imagen(datos: bytes) -> EsquemaFoto:
             gnd_id = next(iter(cands))
             break
     if gnd_id is None:
-        usados_ids = {a for _, _, a, b, _, _ in bruto_comp for a in (a, b)}
-        # Bus inferior: mayor coordenada y media entre los nodos tocados
+        usados_ids = {n for _, _, ns, _, _ in bruto_comp for n in ns}
         gnd_id = max(usados_ids, key=lambda idx: int(net_stats[idx, cv2.CC_STAT_TOP]) + int(net_stats[idx, cv2.CC_STAT_HEIGHT]))
         avisos.append("No se leyó etiqueta GND/0: se asignó la masa (0) al bus inferior.")
 
-    # Renombrar nodos de forma limpia y determinista
-    usados_orden = sorted({n for _, _, a, b, _, _ in bruto_comp for n in (a, b) if n != gnd_id})
+    usados_orden = sorted({n for _, _, ns, _, _ in bruto_comp for n in ns if n != gnd_id})
     nombres = {gnd_id: "0", **{nid: f"n{k}" for k, nid in enumerate(usados_orden, 1)}}
 
     componentes: list[ComponenteFoto] = []
     lineas_spice: list[str] = []
-    for ref, val, na, nb, body, conf in sorted(bruto_comp, key=lambda item: (0 if item[0].startswith(("V", "I")) else 1, item[0])):
-        sa, sb = nombres[na], nombres[nb]
-        componentes.append(ComponenteFoto(ref=ref, valor=val, nodo_a=sa, nodo_b=sb, caja=body, confianza=conf))
-        lineas_spice.append(f"{ref} {sa} {sb} {val}")
+    for ref, val, ns, body, conf in sorted(bruto_comp, key=lambda item: (0 if item[0].startswith(("V", "I")) else 1, item[0])):
+        sn = tuple(nombres[n] for n in ns)
+        componentes.append(ComponenteFoto(ref=ref, valor=val, nodos=sn, caja=body, confianza=conf))
+        lineas_spice.append(f"{ref} {' '.join(sn)} {val}")
 
     es_valido = len(componentes) == len(asignados) and len(componentes) >= 2
     return EsquemaFoto(

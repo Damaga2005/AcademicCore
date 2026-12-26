@@ -89,6 +89,124 @@ def test_circuits_photo_schematic_end_to_end_voltage_divider(qapp):
     assert volts == [Fraction(6, 1), Fraction(12, 1)], (esquema.netlist, ans.table.tensiones)
 
 
+def _render_rc_abierto_png() -> bytes:
+    """Circuito RC con símbolos abiertos reales: resistencia en zigzag sin caja y condensador de placas paralelas."""
+    img = QImage(900, 620, QImage.Format.Format_ARGB32)
+    img.fill(QColor("white"))
+    p = QPainter(img)
+    p.setPen(QPen(QColor("black"), 4))
+    font = QFont("Arial")
+    font.setPixelSize(28)
+    p.setFont(font)
+
+    # Cable izq arriba: V1(180,220) -> (180,110) -> (330,110) inicio del zigzag R1
+    p.drawLine(180, 220, 180, 110)
+    p.drawLine(180, 110, 330, 110)
+    # Zigzag abierto R1 de x=330 a x=470 en y=110 (sin rectángulo)
+    pts = [(330, 110), (345, 86), (365, 134), (385, 86), (405, 134), (425, 86), (445, 134), (460, 110), (470, 110)]
+    for (x0, y0), (x1, y1) in zip(pts[:-1], pts[1:], strict=True):
+        p.drawLine(x0, y0, x1, y1)
+    # Cable superior der: (470,110) -> (640,110) -> (640,265) placa superior de C1
+    p.drawLine(470, 110, 640, 110)
+    p.drawLine(640, 110, 640, 265)
+    # Condensador abierto C1: dos placas horizontales paralelas con hueco (y=265 y y=290)
+    p.drawLine(608, 265, 672, 265)
+    p.drawLine(608, 290, 672, 290)
+    # Cable inferior (masa): V1(180,340) -> (180,490) -> (640,490) -> (640,290) placa inferior de C1
+    p.drawLine(180, 340, 180, 490)
+    p.drawLine(180, 490, 640, 490)
+    p.drawLine(640, 490, 640, 290)
+
+    # Fuente V1 (círculo)
+    p.drawEllipse(120, 220, 120, 120)
+
+    p.drawText(20, 275, "V1")
+    p.drawText(20, 310, "10V")
+    p.drawText(360, 60, "R1 1k")
+    p.drawText(695, 275, "C1")
+    p.drawText(695, 310, "100nF")
+    p.drawText(390, 535, "GND")
+
+    p.end()
+    buf = QBuffer()
+    buf.open(QIODevice.OpenModeFlag.WriteOnly)
+    img.save(buf, "PNG")
+    return bytes(buf.data())
+
+
+def _render_bjt_3_pines_png() -> bytes:
+    """Esquema con transistor Q1 de 3 terminales (C arriba, B izquierda, E abajo) + V1 + R1 + R2."""
+    img = QImage(960, 640, QImage.Format.Format_ARGB32)
+    img.fill(QColor("white"))
+    p = QPainter(img)
+    p.setPen(QPen(QColor("black"), 4))
+    font = QFont("Arial")
+    font.setPixelSize(28)
+    p.setFont(font)
+
+    # V1 (izquierda): círculo (100..200, 240..340)
+    p.drawEllipse(100, 240, 100, 100)
+    # Bus Vcc arriba: (150,240) -> (150,90) -> (720,90)
+    p.drawLine(150, 240, 150, 90)
+    p.drawLine(150, 90, 720, 90)
+    # Rama base: desde (340,90) baja a R1(315..365, 150..250) -> baja a (340,300) -> derecha a base de Q1 (665,300)
+    p.drawLine(340, 90, 340, 150)
+    p.drawRect(315, 150, 50, 100)
+    p.drawLine(340, 250, 340, 300)
+    p.drawLine(340, 300, 665, 300)
+    # Rama colector: desde (720,90) baja a R2(695..745, 130..210) -> baja a colector de Q1 (720,250)
+    p.drawLine(720, 90, 720, 130)
+    p.drawRect(695, 130, 50, 80)
+    p.drawLine(720, 210, 720, 250)
+    # Q1: círculo (665..775, 250..360) con 3 cables (arriba C, izquierda B, abajo E)
+    p.drawEllipse(665, 250, 110, 110)
+    # Bus masa: V1(150,340) -> (150,510) -> (720,510) -> emisor de Q1 (720,360)
+    p.drawLine(150, 340, 150, 510)
+    p.drawLine(150, 510, 720, 510)
+    p.drawLine(720, 510, 720, 360)
+
+    p.drawText(15, 290, "V1")
+    p.drawText(15, 325, "12V")
+    p.drawText(380, 195, "R1")
+    p.drawText(380, 230, "100k")
+    p.drawText(760, 170, "R2")
+    p.drawText(760, 205, "2k")
+    p.drawText(790, 305, "Q1")
+    p.drawText(790, 340, "NPN")
+    p.drawText(410, 555, "GND")
+
+    p.end()
+    buf = QBuffer()
+    buf.open(QIODevice.OpenModeFlag.WriteOnly)
+    img.save(buf, "PNG")
+    return bytes(buf.data())
+
+
+def test_circuits_photo_open_symbols_zigzag_and_capacitor(qapp):
+    if vision.tesseract() is None:
+        pytest.skip("tesseract no disponible")
+    esquema = CF.leer_esquema_imagen(_render_rc_abierto_png())
+    assert esquema.es_valido, (esquema.netlist, esquema.avisos)
+    por_ref = {c.ref: c for c in esquema.componentes}
+    assert set(por_ref) == {"V1", "R1", "C1"}
+    assert por_ref["R1"].valor == "1k"
+    assert por_ref["C1"].valor == "100n"
+    assert "0" in esquema.nodos and len(esquema.nodos) == 3
+
+
+def test_circuits_photo_three_terminal_bjt(qapp):
+    if vision.tesseract() is None:
+        pytest.skip("tesseract no disponible")
+    esquema = CF.leer_esquema_imagen(_render_bjt_3_pines_png())
+    assert esquema.es_valido, (esquema.netlist, esquema.avisos)
+    por_ref = {c.ref: c for c in esquema.componentes}
+    assert set(por_ref) == {"V1", "R1", "R2", "Q1"}
+    assert len(por_ref["Q1"].nodos) == 3
+    assert len(set(por_ref["Q1"].nodos)) == 3
+    assert por_ref["Q1"].nodos[2] == "0"  # emisor a masa
+    assert any("patillaje" in a for a in esquema.avisos)
+
+
 def test_circuits_photo_schematic_fails_closed_on_blank_image(qapp):
     if vision.tesseract() is None:
         pytest.skip("tesseract no disponible")
