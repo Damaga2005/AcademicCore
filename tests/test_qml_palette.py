@@ -360,6 +360,12 @@ def test_it_opens_there_already_solved(screen, text, page, bridge, good):  # noq
     ("transformada de Fourier de rect(t)", "engineering/fourier", lambda c: c("fou")._texts["signal"] == "rect(t)" and c("fou")._texts["period"] == ""),
     ("Un LED de 2 V y 20 mA se alimenta con 5 V. ¿Qué resistencia hace falta?", "engineering/devices", lambda c: c("kit").tool == "led-serie" and any(v["value"] == "150 Ω" for v in c("kit").result["values"])),
     ("Pasa a estrella un triángulo de 30, 60 y 90 Ω", "engineering/calculators", lambda c: c("kit").tool == "delta-y" and [v["value"] for v in c("kit").result["values"]][:3] == ["15 Ω", "10 Ω", "30 Ω"]),
+    ("Escribe -5 en complemento a dos con 8 bits", "engineering/digital-logic", lambda c: c("logic")._place == "calcs" and c("logickit")._tool == "codificar" and c("logickit").result["headline"] == "1111 1011"),
+    ("Diseña un contador módulo 10", "engineering/digital-logic", lambda c: c("logic")._place == "states" and c("logicstates")._way == "counter" and len(c("logicstates")._machine.estados) == 10),
+    ("Detecta 1001 con una máquina de Mealy sin solapamiento", "engineering/digital-logic", lambda c: c("logicstates")._way == "detector" and c("logicstates")._det == {"pattern": "1001", "overlap": False, "kind": "mealy"}),
+    ("Una señal de 7 kHz se muestrea a 10 kHz, ¿qué alias aparece?", "engineering/multiplex", lambda c: c("mux")._mode == "tones" and any("3 kHz" in cell for row in c("mux")._found.table for cell in row)),
+    ("¿A qué frecuencia hay que muestrear una señal de 3,4 kHz?", "engineering/multiplex", lambda c: c("mux")._mode == "band" and any("6,8 kHz" in k["value"] for k in c("mux")._found.kpi)),
+    ("Relación señal ruido de un cuantificador de 12 bits", "engineering/analog", lambda c: c("kit").tool == "adc" and any(v["value"].startswith("74") for v in c("kit").result["values"])),
     ("G(s) = 10/(s(s+2))", "engineering/control", lambda c: c("loop")._mode == "tf" and c("loop")._texts == {"g": "10/(s(s+2))", "kind": "none"}),
 ])
 def test_it_goes_to_its_own_laboratory(screen, text, page, good):  # noqa: F811

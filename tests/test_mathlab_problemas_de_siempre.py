@@ -47,6 +47,9 @@ CASES = {
     "redondea 3.14159 a las centésimas": ("Redondeado", "3,14"),
     "redondea 2345 a las centenas": ("Redondeado", "2300"),
     "trunca 2,71828 a 3 decimales": ("Truncado", "2,718"),
+    "Se mezclan 20 litros de aceite de 4 euros el litro con otros 10 litros de otro aceite y sale a 5 euros el litro. ¿A cuánto está el litro del segundo?": ("Precio de la otra parte", "7"),
+    "Mezclo 5 kg de té de 8 euros el kg con 5 kg de otro té y la mezcla sale a 7 euros el kg. ¿Cuánto cuesta el kg del otro?": ("Precio de la otra parte", "6"),
+    "Se mezclan 2 litros de una disolución al 10 % con 3 litros de otra y se obtiene una mezcla al 25 %. ¿Qué concentración tenía la segunda?": ("Concentración (%) de la otra parte", "35"),
 }
 
 

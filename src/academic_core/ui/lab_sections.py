@@ -116,6 +116,11 @@ _TELL = {
     "corr": ("engineering/convolution", (("conv", "setKind", "{2}"), ("conv", "setMode", "corr"), ("conv", "put", "first", "{0}"), ("conv", "put", "second", "{1}"))),
     "dft": ("engineering/dft", (("dft", "setMode", "make"), ("dft", "put", "text", "{0}"), ("dft", "put", "window", "rect"), ("dft", "put", "L", "{1}"), ("dft", "put", "N", "{2}"), ("dft", "put", "fm", ""))),
     "fourier": ("engineering/fourier", (("fou", "put", "period", ""), ("fou", "setFilter", "none"), ("fou", "put", "signal", "{0}"))),
+    "digital": (_LOGIC, (("logic", "go", "calcs"), ("logickit", "fill", "{0}", "{1}"))),
+    "counter": (_LOGIC, (("logic", "go", "states"), ("logicregisters", "show", "states"), ("logicstates", "way", "counter"), ("logicstates", "count", "values", "{0}"), ("logicstates", "count", "direction", "{1}"))),
+    "detector": (_LOGIC, (("logic", "go", "states"), ("logicregisters", "show", "states"), ("logicstates", "way", "detector"), ("logicstates", "detect", "pattern", "{0}"), ("logicstates", "detect", "overlap", "{1}"), ("logicstates", "detect", "kind", "{2}"))),
+    "nyquist": ("engineering/multiplex", (("mux", "setMode", "band"), ("mux", "put", "unit", "{3}"), ("mux", "put", "lo", "{0}"), ("mux", "put", "hi", "{1}"), ("mux", "put", "fm", "{2}"))),
+    "alias": ("engineering/multiplex", (("mux", "setMode", "tones"), ("mux", "put", "unit", "{2}"), ("mux", "put", "text", "{0}"), ("mux", "put", "fm", "{1}"))),
     "tool": ("{0}", (("kit", "fill", "{1}", "{2}"),)),
     "loop": ("engineering/control", (("loop", "study_plant", "{0}", {"kind": "none"}),)),
 }

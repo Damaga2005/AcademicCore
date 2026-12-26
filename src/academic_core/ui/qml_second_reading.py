@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""La segunda lectura del enunciado, con la IA de este equipo (``application.statement_ai``): propone lo que la primera no entiende y, en Física, compara lo que sí.
+"""La segunda lectura del enunciado, con la IA de este equipo (``application.statement_ai``): propone lo que la primera no entiende y, en Física y en Matemáticas, compara lo que sí.
 
 Tarda (decenas de segundos sin tarjeta gráfica), así que va por su cuenta: la primera respuesta no la espera nunca.
 """
@@ -12,6 +12,7 @@ from PySide6.QtCore import Property, Signal, Slot
 
 from academic_core.application import physics_detect as D
 from academic_core.application import statement_ai as A
+from academic_core.application import statement_ai_equations as Q
 from academic_core.application import statement_ai_tools as X
 from academic_core.application.app_settings import AppSettings
 
@@ -35,7 +36,7 @@ class LocalReading(Bridge):
     def ask(self, text: str, first=None) -> None:
         """``first``: lo que ya se ha leído, para compararlo; ``None`` si no se ha entendido."""
         self._found, self._text = None, text
-        if self._reader is None or not self._store.get("ai_read") or not D.amounts(text):
+        if self._reader is None or not self._store.get("ai_read") or not self._worth(text):
             self._next = self._asked = None
             self._say("")
             return
@@ -44,6 +45,10 @@ class LocalReading(Bridge):
             self._next = (text, first)
         else:
             self._go(text, first)
+
+    def _worth(self, text: str) -> bool:
+        """Sin cantidades no hay nada que leer."""
+        return bool(D.amounts(text))
 
     def forget(self) -> None:
         self._next = self._asked = self._found = None
@@ -158,4 +163,44 @@ class ToolReader(LocalReading):
             self.opened.emit("tell:tool|" + json.dumps([f"calculator:{self._found.tool}", self._found.tool, json.dumps(self._found.texts, ensure_ascii=False)], ensure_ascii=False))
 
 
-__all__ = ["SecondReading", "ToolReader"]
+class EquationReader(LocalReading):
+    """La de Matemáticas: los problemas que se resuelven planteando una ecuación."""
+    changed = Signal()
+    proposed = Signal(object)                               # una ecuación para un enunciado que nadie entendía
+    chosen = Signal(object)
+
+    def _worth(self, text: str) -> bool:
+        return Q.worth(text)
+
+    def _look(self, text: str, first: tuple[str, object] | None) -> tuple[str, Q.Equation | None]:
+        if first is not None:
+            return Q.second(self._reader.choose, text, *first)
+        got = Q.agreed(self._reader.choose, text)
+        return ("read", got) if got else ("none", None)
+
+    def _seen(self, first) -> None:
+        state, got = self._found
+        self._say(state if got else "unchecked" if first else "unread")
+        if state == "read":
+            self.proposed.emit(got)
+
+    @Property("QVariantMap", notify=changed)
+    def view(self) -> dict:
+        s, got = self._state, self._found[1] if self._found else None
+        value = str(got.value) if got else ""
+        text = {"failed": _FAILED, "reading": "No lo reconocen las reglas de la app. La IA de este equipo está intentando plantear la ecuación…",
+                "comparing": "La IA de este equipo lo está planteando por su cuenta, para comparar…",
+                "same": f"✓ La IA ha planteado la ecuación por su cuenta y llega a lo mismo: {value}.",
+                "other": f"La IA lo plantea de otra manera y le sale {value}: {got.why}. Compara las dos con el enunciado antes de fiarte." if got else "",
+                "read": "La ecuación la ha planteado la IA, no las reglas de la app, y se puede equivocar. Resolverla es cosa del motor: comprueba que dice lo mismo que el enunciado.",
+                "unchecked": "La IA no lo plantea con seguridad, así que esta respuesta no está comprobada por otro camino.",
+                "unread": "La IA tampoco lo plantea con seguridad."}.get(s, "")
+        return {"state": s, "text": text, "waiting": s in ("reading", "comparing"), "warn": s in ("other", "read"), "other": s == "other"}
+
+    @Slot()
+    def show(self) -> None:
+        if self._found is not None and self._state == "other":
+            self.chosen.emit(self._found[1])
+
+
+__all__ = ["EquationReader", "SecondReading", "ToolReader"]

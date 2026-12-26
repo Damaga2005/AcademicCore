@@ -83,3 +83,12 @@ def test_not_guessed(text):
 
 def test_a_missing_value_is_said_by_its_name():
     assert "Falta R1" in circuit_tools.run("oscilador", {"tipo": "555-monoestable", "c": "10u"}).error
+
+
+@pytest.mark.parametrize("text, tool, key, value", [
+    ("Relación señal ruido de un cuantificador de 12 bits", "adc", "SQNR_dB", "74 dB"),                                                          # 6,02·12 + 1,76
+    ("Un DAC de 8 bits con 5 V de referencia y entrada 128, ¿qué salida da?", "dac", "Vo_magnitud", "2,5 V"),                                     # 5·128/256
+])
+def test_converters(text, tool, key, value):
+    r, values = read(text)
+    assert r.tool == tool and next(v["value"] for v in circuit_tools.run(tool, values).values if v["key"] == key) == value

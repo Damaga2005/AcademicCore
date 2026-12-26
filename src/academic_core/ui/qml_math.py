@@ -8,7 +8,7 @@ import re
 import math
 from decimal import Decimal
 
-from PySide6.QtCore import Property, Signal, Slot
+from PySide6.QtCore import Property, QObject, Signal, Slot
 from PySide6.QtGui import QGuiApplication
 
 from academic_core.application import math_catalog as K
@@ -21,6 +21,7 @@ from academic_core.errors import ValidationError
 
 from .plot import Curva, Ejes, limites_redondos
 from .qml_devices import _Saved
+from .qml_second_reading import EquationReader
 
 #: A dónde se manda un resultado: operación, cómo se dice y la entrada.
 SEND = (("derivar", "Derivar", lambda t, v: {"expr": t, "var": v}), ("primitiva", "Integrar", lambda t, v: {"expr": t, "var": v}), ("limite", "Límite en 0", lambda t, v: {"expr": t, "var": v, "punto": "0"}), ("simplificar", "Simplificar", lambda t, v: t), ("factorizar", "Factorizar", lambda t, v: {"expr": t, "var": v}),
@@ -105,6 +106,9 @@ class MathBridge(_Saved):
         self._told: tuple[object, str, str] | None = None    # de qué enunciado viene lo que se calcula, y cómo se ha leído
         self._place, self._search = "desk", ""
         super().__init__(nav, parent)
+        self._second = EquationReader(nav.core, self)
+        self._second.proposed.connect(self._proposed)
+        self._second.chosen.connect(self._chosen)
 
     # -- lo que se guarda
     def _load(self, d: dict) -> None:
@@ -147,6 +151,8 @@ class MathBridge(_Saved):
 
     def _set(self, op: str, entry: object, solve: bool = True, told: tuple[str, str] | None = None) -> None:
         self._told = None
+        if told is None:                                    # otro problema: lo que dijera la IA era del anterior
+            self._second.forget()
         self._op, self._model, self._texts, self._as_text, self._raw = op, entry, {}, False, ""
         self._found, self._message, self._place = None, "", "desk"
         self.asked.emit()
@@ -256,6 +262,7 @@ class MathBridge(_Saved):
     def again(self, i: int) -> None:
         if 0 <= i < len(self._recent):
             r = self._recent[i]
+            self._second.forget()
             self._set(r["op"], r["entry"], told=(str(r["q"]), str(r.get("why", ""))) if r.get("q") else None)
 
     # -- detectar
@@ -266,6 +273,24 @@ class MathBridge(_Saved):
         self._unread = D.unread(text, self._guesses)
         self._other_lab = elsewhere(text, "Matemáticas") if text.strip() and not self._guesses else {}
         self.guessed.emit()
+        g = self._guesses[0] if self._guesses else None
+        if g is None and not self._other_lab or len(self._guesses) == 1 and g.op == "resolver":
+            self._second.ask(text, (g.op, g.entry) if g else None)
+        else:                                               # no es de plantear una ecuación, o es de otro laboratorio
+            self._second.forget()
+
+    @Property(QObject, constant=True)
+    def second(self) -> EquationReader:
+        return self._second
+
+    def _proposed(self, got) -> None:
+        """La ecuación de la IA, para un enunciado que no se entendía: se enseña como las demás propuestas, sin resolverla sola."""
+        self._typed, self._guess, self._unread = self._second.text, 0, ()
+        self._guesses = [D.Guess("resolver", got.entry, f"Leído por la IA de este equipo: {got.why}")]
+        self.guessed.emit()
+
+    def _chosen(self, got) -> None:
+        self._proposed(got)
 
     @Slot(int)
     def other(self, i: int) -> None:
@@ -288,6 +313,7 @@ class MathBridge(_Saved):
     @Slot()
     def forget(self) -> None:
         self._guesses, self._typed = [], ""
+        self._second.forget()
         self.guessed.emit()
 
     @Property("QVariant", notify=guessed)

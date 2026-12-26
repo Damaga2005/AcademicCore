@@ -41,10 +41,12 @@ def _circuits(text: str) -> Entry | None:
 def where(text: str) -> list[Entry]:
     """Las pantallas que saben resolver ``text``; ninguna si no trae ni un número ni una cuenta."""
     text = " ".join(text.split())
-    if len(text) < 3 or not re.search(r"\d|[=^+*/∫√()⊕]|\b(?:AND|OR|XOR|NOT|NAND|NOR|XNOR)\b", text):
+    if len(text) < 3 or not re.search(r"\d|[=^+*/∫√()⊕]|\b(?:AND|OR|XOR|NOT|NAND|NOR|XNOR)\b|\b[A-F]{2,}\b", text):
         return []
     own = list(found(text))
     said = [e for look in (_physics, _maths, _circuits) if (e := look(text))]
+    if any(e.note == NOTE + "Matemáticas" for e in said):          # un cambio de base que Matemáticas ya lee, con sus pasos
+        own = [e for e in own if not e.go.startswith('tell:digital|["bases"')]
     # «F = A·B» también se puede leer como una ecuación: primero, la pantalla que es suya
     return [*own, *(e for e in said if not (own and e.title == "Una ecuación"))]
 

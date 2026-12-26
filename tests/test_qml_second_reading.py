@@ -170,3 +170,71 @@ def test_a_circuit_only_the_model_understands_opens_its_calculator(core, screen,
     assert kit.tool == "zener" and nav.current != "engineering/circuits"
     bench.interpret("Una pila de 9 V con una resistencia de 100 Ω. ¿Qué corriente circula?", "")
     assert bench.second.view["text"] == ""                  # esto lo entiende la app
+
+
+# -- Matemáticas: plantear la ecuación
+
+AGES = "Las edades de Ana y Juan suman 30 y Ana tiene 4 más que Juan. ¿Cuántos años tiene Ana?"
+HENS = "En un corral hay conejos y gallinas: 35 cabezas y 94 patas. ¿Cuántos conejos hay?"
+
+
+class Setter(Reader):
+    def __init__(self, one, two, **more):
+        super().__init__(**more)
+        self.one, self.two = one, two
+
+    def choose(self, system, message, schema):
+        if self.gate:
+            self.gate.wait(5)
+        self.seen.append(message)
+        return {"x_es": "lo pedido", "ecuacion": self.one} if "ecuacion" in schema["properties"] else {"x_es": "lo pedido", "y_es": "lo otro", "ecuaciones": self.two}
+
+
+@pytest.fixture
+def sums(core, screen):  # noqa: F811
+    def open_(reader, w=1440, h=900, **theme):
+        core.statement_reader = reader
+        widget, nav = screen("home", w, h, **theme)
+        nav.go("learn/math")
+        QTest.qWait(80)
+        maths = widget.rootContext().contextProperty("maths")
+        _wait(maths)
+        return widget, maths
+    return open_
+
+
+@pytest.mark.parametrize("w, h, mode", [(1440, 900, "light"), (390, 844, "dark")])
+def test_an_equation_only_the_model_sets_up(sums, w, h, mode):
+    widget, maths = sums(Setter("x + (x - 4) = 30", ["x + y = 30", "x = y + 4"]), w, h, mode=mode)
+    maths.detect(AGES)
+    assert not maths.guess["found"] and maths.second.view["waiting"]
+    assert "se puede equivocar" in _until(maths, "read")["text"]
+    QTest.qWait(80)
+    assert maths.guess["found"] and "IA" in maths.guess["why"] and "lo pedido" in maths.guess["why"]
+    assert _all(widget, "physSecond") and not _all(widget, "mathMissed") and not _overflowing(_page(widget))
+    maths.accept()
+    _wait(maths)
+    assert [r["text"] for r in maths.view["rows"]] == ["x = 17"] and maths.second.view["state"] == "read"
+    maths.choose("derivar")
+    assert maths.second.view["state"] == ""
+
+
+def test_the_equation_of_the_rules_is_compared(sums):
+    _w, maths = sums(Setter("4x + 2(35 - x) = 94", []))
+    maths.detect(HENS)
+    assert maths.guess["found"] and "12" in _until(maths, "same")["text"]
+
+
+def test_another_way_to_set_it_up_can_be_seen(sums):
+    _w, maths = sums(Setter("4x + 2(35 + x) = 94", ["4x + 2y = 94", "y = 35 + x"]))
+    maths.detect(HENS)
+    assert "4" in _until(maths, "other")["text"]
+    maths.second.show()
+    assert "IA" in maths.guess["why"]
+
+
+def test_formulas_are_not_sent_to_the_model(sums):
+    reader = Setter("", [])
+    _w, maths = sums(reader)
+    maths.detect("derivada de x^2")
+    assert maths.second.view["state"] == "" and not reader.seen

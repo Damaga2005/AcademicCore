@@ -2,6 +2,14 @@
 
 ## 2026-12-25 — Matemáticas: problemas de curso, en la rama `ui/qml-base`
 
+- El buscador entiende preguntas corrientes de Lógica digital («pasa 0x3F a binario», «−5 en complemento a dos con 8 bits», «¿cuántos chips de 16K × 4…?», «diseña un
+  contador módulo 10», «detecta 1001 con una máquina de Mealy») y de muestreo («una señal de 7 kHz se muestrea a 10 kHz, ¿qué alias aparece?»), y abre la calculadora
+  o la pantalla ya rellena. De 50 frases escritas antes de empezar, 13 llevaban a algún sitio y ahora unas 40. Si no está claro de qué es un número, no se ofrece.
+- Matemáticas, respuesta equivocada corregida: en «20 l de aceite de 4 € con otros 10 l y sale a 5 €, ¿a cuánto está el segundo?» el 5 se tomaba por el precio del
+  segundo. También con concentraciones, que antes no se leían.
+- La segunda lectura con IA, también en Matemáticas: plantea la ecuación de los problemas que las reglas no entienden («suman 30 y Ana tiene 4 más que Juan») y
+  comprueba las que sí. Aquí el modelo escribe la ecuación, así que se revisa antes de resolverla: ningún número que no esté en el enunciado, ningún dato sin usar, y
+  dos planteamientos distintos que tienen que dar lo mismo.
 - Segunda lectura de los enunciados con la IA de este equipo (Ollama con `qwen3:4b`; si no está, nada cambia). En Física lee los que la app no entiende y comprueba
   por su cuenta los que sí; en Circuitos, los que no entiende, y abre la calculadora rellena. El modelo solo elige de listas cerradas: ni calcula ni escribe
   números. Lee dos veces y, si no coincide consigo mismo, calla. Lo medido y sus límites, en `docs/ux/LECTURA_CON_IA.md`. Se apaga en Ajustes › Enunciados.

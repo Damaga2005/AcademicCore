@@ -136,6 +136,17 @@ def _mixtures(t: str) -> list[Guess]:
         if not min(Fraction(p), Fraction(q)) < Fraction(r) < max(Fraction(p), Fraction(q)):
             return []
         return _system([f"{c}*{p} + x*{q} = ({c} + x)*{r}", f"y = {c} + x"], {"x": "Hay que añadir", "y": "Cantidad total"}, "Lo que hay de sustancia en cada parte suma lo que hay en la mezcla")
+    if out := re.search(rf"\b(?:sale|salen|queda|quedan|resulta|resultan|obtien\w+|obtenemos|consig\w+|obtener|conseguir|la mezcla)\b[^\d?]*?\b(?:a|al|de|del) ({_N}) ?(%|por ciento|€|euros)", t):
+        # «20 l de 4 € con otros 10 l y sale a 5 €»: ese 5 es de la mezcla, no del segundo; lo que falta es lo del otro
+        first = re.search(rf"({_N}) ?{_AMOUNT} (?:de [a-z ]+? )?(?:al|del|con un|con|a|de) ({_N}) ?(?:%|por ciento|€|euros)", t[:out.start()])
+        other = re.search(rf"\b(?:con|y|a) (?:otr[oa]s )?({_N}) ?{_AMOUNT}\b", t[first.end():out.start()]) if first else None
+        if not other or len(_numbers(t)) != 4:
+            return []
+        c, p, d, r = (_v(x) for x in (first[1], first[2], other[1], out[1]))
+        if (Fraction(c) + Fraction(d)) * Fraction(r) < Fraction(c) * Fraction(p):
+            return []
+        what = "Precio" if out[2] in ("€", "euros") else "Concentración (%)"
+        return _system([f"{c}*{p} + {d}*x = ({c} + {d})*{r}", f"y = {c} + {d}"], {"x": f"{what} de la otra parte", "y": "Cantidad total"}, "Lo que aporta cada parte suma lo de la mezcla")
     for found, unit, why in ((parts, "Concentración (%)", "La media de las concentraciones, pesada por la cantidad de cada una"), (prices, "Precio de la mezcla", "La media de los precios, pesada por la cantidad de cada uno")):
         if len(found) > 1 and len(_numbers(t)) == 2 * len(found):
             top = " + ".join(f"{_v(c)}*{_v(p)}" for c, p in found)

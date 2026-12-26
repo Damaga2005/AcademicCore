@@ -5,7 +5,8 @@ import QtQuick
 Rectangle {
     id: root
     objectName: "physSecond"
-    readonly property var v: physics.second.view
+    property var second                                     // physics.second o maths.second
+    readonly property var v: second.view
     visible: v.text !== ""
     height: words.implicitHeight + 20
     radius: 8
@@ -16,6 +17,6 @@ Rectangle {
         width: parent.width - 24
         spacing: 8
         AcText { objectName: "physSecondText"; width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 13; color: root.v.warn ? Theme.warning_ink : Theme.ink; text: root.v.text; Accessible.role: Accessible.AlertMessage; Accessible.name: text }
-        AcButton { objectName: "physSecondShow"; visible: root.v.other; small: true; text: "Ver la lectura de la IA"; onClicked: physics.second.show() }
+        AcButton { objectName: "physSecondShow"; visible: root.v.other; small: true; text: "Ver la lectura de la IA"; onClicked: root.second.show() }
     }
 }

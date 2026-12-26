@@ -108,6 +108,13 @@ class LogicCalcsBridge(_Saved):
             self._choose()
 
     @Slot(str, str)
+    def fill(self, tool: str, texts: str) -> None:
+        """Una calculadora ya rellena, desde un enunciado: ``texts`` va en JSON."""
+        if tool in L.CALCS:
+            self._tool, self._texts[tool] = tool, {str(k): str(v) for k, v in json.loads(texts).items()}
+            self._choose()
+
+    @Slot(str, str)
     def put(self, name: str, text: str) -> None:
         self._texts.setdefault(self._tool, {})[name] = text.strip()
         self._choose()
