@@ -185,6 +185,9 @@ def live(text: str, setup: Setup, probes: list[str], meters=(), single: bool = F
     base = {"signals": setup.signals, **({"end": str(end)} if end else {})}
     _waves, tails, freqs, start, window, _slow, _swing = S._setup(r, probes, base)
     if freqs:
+        from academic_core.application import circuit_real_opamp as A
+        if A.wild(r):                                        # un Schmitt: con el op-amp ideal no hay solución
+            r = A.moving(r, {})[0]
         period = 1 / min(freqs)
         if any((f * period) % 1 for f in freqs):
             raise RigError("las señales no tienen un periodo común: pon frecuencias que sean múltiplos")

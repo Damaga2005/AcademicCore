@@ -240,6 +240,13 @@ def test_statement(bench):
     assert bench.statement["error"]
 
 
+def test_the_wiring_of_the_example_is_not_the_one_of_another_statement(bench):
+    bench.interpret("Una pila de 9 V alimenta dos resistencias de 100 Ω y 200 Ω en serie. Calcula la intensidad.", qml_bench.STATEMENT[1])
+    _wait(bench)
+    assert bench.statement["wiring"] == "" and not bench.statement["error"] and bench.answers[0]["text"].startswith("30 mA")
+    assert bench.sketch.part("R2") is not None and bench.statement["read"][-1].startswith("Unión: R1 + R2")
+
+
 def test_files(bench, monkeypatch, tmp_path):
     source = tmp_path / "filtro.cir"
     source.write_text("Filtro\nV1 in 0 AC 1\nR1 in out 1k\nC1 out 0 1u\n.end\n", encoding="utf-8")
@@ -380,7 +387,7 @@ def test_opened_from_the_palette_and_a_project(opened):
     _wait(b)
     assert b.circuit["empty"]
     assert {f"do:{ROUTE}|blank"} <= {a[2] for a in __import__("academic_core.ui.qml_palette", fromlist=["ACTIONS"]).ACTIONS}
-    assert len(X.TITLES) == 14
+    assert len(X.TITLES) == 17
 
 
 def test_a_failed_check_goes_to_the_error_notebook(bench):

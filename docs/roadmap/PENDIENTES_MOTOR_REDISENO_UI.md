@@ -608,6 +608,11 @@ Lo que falta:
 - Los cables no se pueden arrastrar sueltos: se borran y se ponen otra vez.
 - No se ha medido con circuitos grandes.
 
+##### Circuitos contados con palabras
+
+`application/circuit_told.py` (`tests/test_circuit_told.py`) lee en «Desde el enunciado» redes serie-paralelo con una fuente, sin escribir conexiones. No lee: figuras, dos
+fuentes, ramas descritas en frases separadas («la primera rama tiene…»), bombillas dadas por su potencia, transistores, ni condensadores en serie en continua. Sin exámenes oficiales.
+
 ##### Simular y medir
 
 Mide el circuito que esté abierto en «Resolver»; no guarda otro. Comparado a ojo con `tools/ui_compara.py engineering/analysis circuits/sim` (solo se abre en Punto de trabajo; los otros cinco análisis se han mirado en la app a 1440, y algunos a 1100 en oscuro, 800 y 480 en alto contraste). Que nada se sale de la página se comprueba a 1440, 1100, 800 y 480 px con los seis análisis de un circuito (`tests/test_qml_sim.py`). Todo en Linux sin pantalla, no en Windows.
@@ -622,6 +627,7 @@ Más allá de la maqueta:
 
 - **Sondas de corriente** en cualquier pieza, y generador de señales por fuente (continua, senoidal, cuadrada, triangular o la escrita en la netlist) sin cambiar el circuito de Resolver.
 - **Osciloscopio:** empezar en reposo, en el punto de trabajo o en régimen permanente; cursores A y B; pico a pico, eficaz, frecuencia, subida, sobreimpulso; armónicos y THD; X-Y.
+- **Op-amps de verdad en el transitorio** (`application/circuit_opamp_swing.py`, `tests/test_circuit_opamp_swing.py`): topes, velocidad máxima, ancho de banda y offset. Entra solo si con el ideal no hay solución (Schmitt, astable, Wien, comparador). Contrastado con el mismo macromodelo en ngspice 42 y con cuentas a mano; no con un integrado medido.
 - **Bode** de tensiones y corrientes (estas, partidas por la tensión de entrada) con fase, cortes a −3 dB, ancho de banda y Q; se elige el nodo de entrada.
 - **Monte Carlo** de una tensión o de una frecuencia de corte: tolerancia por tipo de pieza, reparto uniforme o normal, cuántos cumplen unos límites, peor caso y qué pieza manda.
 - **Paramétrico** de una pieza o de la temperatura, y «¿qué valor necesito?», que propone el valor E24 y E96 más cercano con su resultado y lo pone en el circuito.
@@ -641,6 +647,7 @@ Qué comprueba cada análisis se dice debajo: el punto lineal y sus extremos por
 Lo que falta:
 
 - El ruido no se enseña (el motor no lo hace con transistores).
+- El op-amp de verdad del transitorio no tiene corriente de entrada, límite de corriente de salida ni salida lenta de saturación. En régimen permanente solo se ha probado en tres circuitos.
 - El peor caso de Monte Carlo prueba esquinas de la tolerancia. Si alguna muestra lo pasa, se avisa; si ninguna lo pasa, no demuestra que sea el peor.
 - La temperatura cambia las resistencias solo en el paramétrico, con unos ppm/°C comunes o `TC=` en la netlist; en los demás análisis y en Resolver, `TC=` no hace nada.
 - Un RLC con polos muy separados tarda unos 7 s en el transitorio. No se ha medido con circuitos grandes.

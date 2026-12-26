@@ -72,6 +72,12 @@ Column {
         }
     }
     AcCard {
+        objectName: "realCard"
+        visible: root.d.amps ?? false
+        width: parent.width
+        SimReal { width: parent.width; said: "los topes de la salida, lo deprisa que puede cambiar y su ancho de banda" }
+    }
+    AcCard {
         visible: (root.d.signals ?? []).length > 0
         width: parent.width
         AcCardHead { width: parent.width; title: "Generador de señales"; note: "Solo para esta prueba: el circuito de Resolver no cambia" }

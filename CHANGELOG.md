@@ -38,6 +38,16 @@
 - Física: «un transformador de 1000 y 50 espiras a 230 V» contestaba 230 V con un problema de condensadores (son 11,5 V); una lectura al revés que devuelve el
   mismo dato que se le da ya no se enseña. Curva con peralte sin rozamiento, energía de un disco que gira, vueltas por minuto de una rueda, resistencia
   equivalente sin tensión, foco que emite en todas direcciones, «grados» como °C cuando se habla de calor (`tests/test_physics_phrases_short_forms.py`, a mano).
+- Circuitos, «Simular y medir»: transitorio con op-amps de verdad (`circuit_opamp_swing.py`): topes, velocidad máxima, ancho de banda y offset de la hoja, editables.
+  Entra solo cuando con el ideal no hay solución: un Schmitt daba una recta de ±20 V y un astable o un Wien, 0 V, sin avisar. Tres ejemplos dibujados (Schmitt, astable,
+  Wien). «Resolver» y los demás análisis avisan de que ahí los números del ideal no se verían. A un oscilador se le miden frecuencia, ciclo útil y armónicos.
+  Corregido: el punto de trabajo fallaba con un op-amp o una fuente dependiente y una fuente `SIN(…)`/`PULSE(…)`. Si el paso no basta se prueba uno más corto antes de
+  pasar al motor exacto (un Wien, de 55 a 9 s). Contrastado con el mismo macromodelo en ngspice 42 en circuitos al azar de diez formas; eso comprueba la integración,
+  no que el macromodelo sea un integrado concreto. No entran la corriente de entrada, el límite de corriente de salida ni la salida lenta de saturación.
+- Circuitos, «Desde el enunciado»: se leen circuitos contados con palabras, sin escribir conexiones (`circuit_told.py`): serie, paralelo y sus mezclas, divisores,
+  resistencia interna, RC/RL/RLC, alterna, LED con caída fija, inversor y no inversor. Antes, doce frases corrientes de prueba daban las doce error. Si sobra un número,
+  falta una pieza, hay dos fuentes o la unión tiene dos lecturas, no se lee y se dice por qué. Las conexiones del ejemplo ya no se aplican a otro enunciado.
+  Comprobado con frases hechas a mano y 60 redes al azar con cuenta aparte (`tests/test_circuit_told.py`); no con exámenes oficiales.
 - Circuitos, en alterna, también comparado con ngspice: la capacidad de un bipolar con `VAF` o `IKF` salía hasta 4 veces la buena; `XTF` ya se admite; el motor
   rápido no contaba los solapes ni las uniones del MOS; y con dos dispositivos en paralelo se podían cruzar sus datos.
 - Circuitos, lectura de SPICE: se perdían `VJE`, `MJE`, `VJC` y `MJC` del bipolar; `CBD` y `CBS` de un MOS de nivel 2 se tomaban por metro cuadrado;

@@ -144,6 +144,14 @@ def study(text: str) -> Facts:
     f.notes = mega_notes(lines)
     if before is not None:
         f.notes.append("Un interruptor cambia en t = 0: las continuas son las de después; x(C) y x(L) parten del circuito de antes")
+    if any(x.kind == "O" for x in lines):
+        from academic_core.application.circuit_real_opamp import WILD, wild
+        from academic_core.application.circuit_rig import RigError, rig
+        try:
+            if wild(rig(text)):
+                f.notes.append(f"Los números son los del op-amp ideal, y no se verían en el laboratorio. {WILD} El transitorio de «Simular y medir» lo enseña.")
+        except RigError:
+            pass
     try:
         f.table = tabla_operacion(after)
     except Exception as exc:  # noqa: BLE001 — sin continua (un nodo al aire): el resto se puede pedir igual
@@ -508,7 +516,19 @@ def here_net(facts: Facts, a: str, b: str = "", sources: int = 1) -> list[str]:
 
 def from_statement(statement: str, wiring: str) -> dict:
     """``{"text", "asks", "read"}``: la netlist y los pedidos que se entienden del enunciado."""
+    from academic_core.application import circuit_told
     from academic_core.domain.circuits.circuits.resolutor import resolver_enunciado
+    if not wiring.strip():                                       # sin conexiones: un circuito contado con palabras
+        try:
+            if told := circuit_told.read(statement):
+                return told
+        except circuit_told.NotTold as why:
+            try:
+                r = resolver_enunciado(statement, wiring)
+            except Exception:  # noqa: BLE001 — lo que ha visto el lector de palabras explica más
+                raise why from None
+            readings, lines, asks = r.interpretacion
+            return {"text": "\n".join(lines), "asks": list(dict.fromkeys(asks)), "read": [pretty(x) for x in dict.fromkeys(readings)]}
     r = resolver_enunciado(statement, wiring)
     readings, lines, asks = r.interpretacion
     return {"text": "\n".join(lines), "asks": list(dict.fromkeys(asks)), "read": [pretty(x) for x in dict.fromkeys(readings)]}

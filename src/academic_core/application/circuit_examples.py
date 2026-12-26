@@ -49,6 +49,19 @@ _E = {  # clave: (netlist, pedidos, piezas, cables, masa, nombres)
               {"V1": (10, 9, 10, 14), "R1": (6, 6, 6, 14), "R2": (6, 3, 19, 3), "O1": (12, 8, 12, 6, 19, 7)},
               [(12, 6, 6, 6), (6, 6, 6, 3), (19, 3, 19, 7), (19, 7, 23, 7), (12, 8, 10, 8, 10, 9), (6, 14, 10, 14)], (8, 14),
               {"in": (10, 8), "n": (6, 3), "out": (23, 7)}),
+    "schmitt": ("V1 in 0 SIN(0 10 500)\nR1 out p 10k\nR2 p 0 10k\nO1 p in out", "V(out)",
+                {"V1": (8, 6, 8, 16), "R1": (20, 11, 13, 11), "R2": (13, 11, 13, 16), "O1": (13, 8, 13, 6, 20, 7)},
+                [(8, 6, 13, 6), (20, 7, 24, 7), (20, 7, 20, 11), (13, 8, 13, 11), (8, 16, 13, 16)], (10, 16),
+                {"in": (8, 6), "p": (13, 10), "out": (24, 7)}),
+    "astable": ("R1 out p 10k\nR2 p 0 10k\nO1 p n out\nR3 out n 10k\nC1 n 0 100n", "V(out)",
+                {"R1": (21, 11, 13, 11), "R2": (13, 11, 13, 16), "O1": (13, 8, 13, 6, 20, 7), "R3": (21, 2, 11, 2), "C1": (7, 6, 7, 16)},
+                [(7, 6, 13, 6), (11, 6, 11, 2), (21, 2, 21, 7), (20, 7, 25, 7), (21, 7, 21, 11), (13, 8, 13, 11), (7, 16, 13, 16)], (10, 16),
+                {"n": (8, 6), "p": (13, 10), "out": (25, 7)}),
+    "wien": ("R1 out a 10k\nC1 a p 10n\nR2 p 0 10k\nC2 p 0 10n\nO1 p n out\nR3 n 0 10k\nR4 out n 22k", "V(out)",
+             {"R1": (24, 11, 18, 11), "C1": (18, 11, 13, 11), "R2": (13, 11, 13, 17), "C2": (9, 11, 9, 17), "O1": (13, 8, 13, 6, 20, 7),
+              "R3": (4, 6, 4, 17), "R4": (24, 2, 11, 2)},
+             [(4, 6, 13, 6), (11, 6, 11, 2), (24, 2, 24, 7), (20, 7, 28, 7), (24, 7, 24, 11), (13, 8, 13, 11), (9, 11, 13, 11), (4, 17, 13, 17)], (11, 17),
+             {"n": (5, 6), "p": (13, 10), "a": (18, 11), "out": (28, 7)}),
     "and": ("VCC vcc 0 5\nVA a 0 5\nVB b 0 0\nR1 vcc y 10k\nD1 y a DMOD\nD2 y b DMOD\n.model DMOD D(Is=1e-14)", "V(y), I(R1)",
             {"VCC": (3, 3, 3, 17), "VA": (8, 8, 8, 17), "VB": (12, 11, 12, 17), "R1": (16, 3, 16, 8), "D1": (16, 8, 8, 8), "D2": (16, 11, 12, 11)},
             [(3, 3, 16, 3), (16, 8, 16, 11), (16, 8, 20, 8), (3, 17, 12, 17)], (6, 17), {"vcc": (8, 3), "a": (8, 8), "b": (12, 11), "y": (20, 8)}),
@@ -65,7 +78,7 @@ _E = {  # clave: (netlist, pedidos, piezas, cables, masa, nombres)
 GROUPS = (("Resistivos", (("divisor", "Divisor de tensión"), ("puente", "Red con dos fuentes"), ("wheat", "Puente de Wheatstone"))),
           ("RC, RL y RLC", (("rc", "Carga de un RC"), ("rl", "Corriente en un RL"), ("rcpa", "RC paso alto"), ("rlc", "RLC serie"))),
           ("Diodos y transistores", (("diodo", "Diodo y resistencia"), ("bjt", "Emisor común (BJT)"))),
-          ("Amplificador operacional", (("opamp", "Inversor"), ("noinv", "No inversor"))),
+          ("Amplificador operacional", (("opamp", "Inversor"), ("noinv", "No inversor"), ("schmitt", "Disparador de Schmitt"), ("astable", "Astable (onda cuadrada)"), ("wien", "Oscilador de Wien"))),
           ("Puertas lógicas", (("and", "AND de diodos"), ("rtl", "Inversor con transistor"), ("nand", "NAND CMOS"))))
 TITLES = {key: name for _g, items in GROUPS for key, name in items}
 

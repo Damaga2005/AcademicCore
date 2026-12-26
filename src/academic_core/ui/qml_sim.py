@@ -167,7 +167,7 @@ class SimBridge(DataBridge):
                 if self._kind != "par" or old == "values":
                     mine.pop(old, None)
         if key == "amp":                                      # otro integrado: los datos del anterior no valen
-            for old in ("vos", "ib", "ios", "top", "bottom", "a0", "gbw", "ro"):
+            for old in ("vos", "ib", "ios", "top", "bottom", "a0", "gbw", "ro", "sr"):
                 mine.pop(old, None)
         if key == "target":
             mine.pop("low", None)

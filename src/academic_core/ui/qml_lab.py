@@ -19,6 +19,7 @@ from academic_core.application import circuit_breadboard as B
 from academic_core.application import circuit_examples as X
 from academic_core.application import circuit_instruments as I
 from academic_core.application import circuit_notebook as N
+from academic_core.application import circuit_real_opamp as A
 from academic_core.application import circuit_rig as G
 from academic_core.application import circuit_sketch as K
 from academic_core.application.circuit_scene import G as STEP
@@ -65,7 +66,7 @@ def _head(text: str, setup: B.Setup) -> dict:
     try:
         r = G.rig(text)
         out = {"nodes": r.nodes, "parts": [{"id": x.ref, "kind": x.kind} for x in r.lines if x.ref not in r.names], "signals": [], "suspects": B.suspects(text),
-               "usual": G.default_probes(r), "error": "", "notes": G.mega_notes(r.lines)}
+               "usual": G.default_probes(r), "error": "", "notes": [*G.mega_notes(r.lines), *A.lab_notes(r)]}
     except (ValueError, ArithmeticError) as exc:
         return _EMPTY | {"usual": [], "error": str(exc)}
     try:

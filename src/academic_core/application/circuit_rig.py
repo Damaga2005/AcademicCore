@@ -271,8 +271,14 @@ def load(r: Rig, probes: list[str], tails: dict[str, str] | None = None, text: s
     return found
 
 
-def execute(circuit, kind: str, params: dict):
-    """``corre`` con el motor rápido y, si no puede con el circuito, con el exacto."""
+def coarse(exc: Exception) -> bool:
+    """¿Es de los errores que se arreglan con un paso más corto?"""
+    return "difieren" in str(exc) or "oscilación" in str(exc)
+
+
+def execute(circuit, kind: str, params: dict, finer_first: bool = False):
+    """``corre`` con el motor rápido y, si no puede con el circuito, con el exacto. ``finer_first``: si lo que falla es el paso, se dice
+    en vez de pasar al exacto, que con ese mismo paso tarda cien veces más y suele fallar igual."""
     from academic_core.domain.circuits.circuits.sim_control import SimulacionCancelada, SimulacionTiempoAgotado
     from academic_core.domain.circuits.circuits.simulacion import Analisis, corre
     from academic_core.domain.circuits.mna.rapido import NoSoportado, SingularRapido
@@ -280,9 +286,11 @@ def execute(circuit, kind: str, params: dict):
         return corre(circuit, Analisis(kind, {**params, "motor": "rapido"}))
     except (SimulacionCancelada, SimulacionTiempoAgotado):
         raise
-    except (NoSoportado, SingularRapido, ValueError, ArithmeticError):
+    except (NoSoportado, SingularRapido, ValueError, ArithmeticError) as exc:
+        if finer_first and coarse(exc):
+            raise
         return corre(circuit, Analisis(kind, {**params, "motor": "exacto"}))
 
 
-__all__ = ["MAX_PROBES", "SHAPES", "UNITS", "Loaded", "Rig", "RigError", "Wave", "default_probes", "execute", "load", "mega_notes", "number",
+__all__ = ["MAX_PROBES", "SHAPES", "UNITS", "Loaded", "Rig", "RigError", "Wave", "coarse", "default_probes", "execute", "load", "mega_notes", "number",
            "positive", "rig", "round_nice", "shape_of", "wave_of", "written"]

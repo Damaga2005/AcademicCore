@@ -1270,9 +1270,11 @@ def _frecuencia(c: Circuit, que: str, args: list, res: Resolucion, usados: list)
 
 
 def _equivalente_continua(c: Circuit):
-    """(circuito de continua, {bobina: fuente de 0 V que la sustituye}). Sin C ni L devuelve el mismo circuito."""
+    """(circuito de continua, {bobina: fuente de 0 V que la sustituye}). Un SIN o un PULSE vale su continua. Sin nada de eso, el mismo circuito."""
     from academic_core.domain.circuits.circuit import Component
+    from academic_core.domain.circuits.circuits.ondas_spice import sin_ondas
     from academic_core.domain.circuits.units import Quantity, parse_unit
+    c = sin_ondas(c)
     if not any(x.type.upper() in ("C", "L") for x in c.components):
         return c, {}
     dc = Circuit(c.name)

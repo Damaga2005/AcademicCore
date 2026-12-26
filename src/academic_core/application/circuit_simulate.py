@@ -89,6 +89,10 @@ def simulate(text: str, kind: str, probes: list[str], asked: dict) -> Run:
         probes = [p for p in probes if r.is_probe(p)] or G.default_probes(r)
         run = {"op": _point, "dc": _sweep, "ac": _bode, "tr": _scope, "mc": _monte_carlo, "par": _family, "gate": _gate}[kind](r, probes, asked)
         run.notes += G.mega_notes(r.lines)
+        if kind in ("op", "dc", "ac", "mc", "par") and not run.data.get("real") and any(x.kind == "O" for x in r.lines):
+            from academic_core.application.circuit_real_opamp import WILD, wild
+            if wild(r):
+                run.notes.append(f"Estos números son los del op-amp ideal, y no se verían en el laboratorio. {WILD} El transitorio lo enseña.")
         return run
     except (ValueError, ArithmeticError, KeyError) as exc:
         return Run(kind, error=_say(exc))
@@ -432,14 +436,15 @@ def _seed(circuit) -> dict | None:
     return {c.ref.upper(): volts.get(c.pins["1"], Decimal(0)) - volts.get(c.pins["2"], Decimal(0)) for c in circuit.components if c.type.upper() == "C"}
 
 
-def _integrate(rig: G.Loaded, probes: list[str], end: Decimal, start: str, ic: dict, top: Decimal | None, period: Decimal | None, swing: float = 0.0):
+def _integrate(rig: G.Loaded, probes: list[str], end: Decimal, start: str, ic: dict, top: Decimal | None, period: Decimal | None, swing: float = 0.0,
+               span: float = 0.0):
     """El transitorio con todas las sondas; si al partir el paso no sale lo mismo, se afina y se repite."""
     from academic_core.domain.circuits.circuits.ondas_spice import con_ondas
     where = list(dict.fromkeys(rig.where[p] for p in probes))
     steps = STEPS if not top else min(MAX_STEPS // 16, max(STEPS, int(end * top * 80)))
     if swing and period is None:                             # el trapecio se retrasa en cada oscilación: para perder 10⁻³ hacen falta ~150·n^1,5 pasos
         steps = min(MAX_STEPS // 4, max(steps, int(40 * (float(end) / swing) ** 1.5)))
-    edge = _edge(rig.circuit)                                # cuatro puntos por flanco, si caben: si no, sus picos no se ven
+    edge = min((x for x in (_edge(rig.circuit), span) if x), default=0.0)   # cuatro puntos por flanco, si caben: si no, sus picos no se ven
     if edge and 4 * float(end) / edge <= MAX_STEPS // 16:
         steps = max(steps, int(4 * float(end) / edge) + 1)
     params = {"tstop": end, "mira": where[:1], "sondas": where, "tolerancia": "pico"}
@@ -455,34 +460,69 @@ def _integrate(rig: G.Loaded, probes: list[str], end: Decimal, start: str, ic: d
     else:
         params |= {"inicio": "op" if start == "op" else "reposo", "ic": {k: str(v) for k, v in ic.items()}}
     last = None
-    tries = [(min(steps * finer, MAX_STEPS), "TR") for finer in (1, 4, 16)]
-    for count, method in dict.fromkeys([*tries, (tries[-1][0], "BE")]):
+    tries = [(min(steps * finer, MAX_STEPS), "TR", True) for finer in (1, 4, 16)]
+    tries.append((tries[-1][0], "BE", True))
+    for count, method, fast in [*dict.fromkeys(tries), (tries[0][0], "TR", False)]:      # el exacto, al final: es mucho más lento
         h = params["tstop"] / count
         try:
-            return G.execute(con_ondas(rig.circuit, params["tstop"], h), "TRAN", params | {"h": h, "metodo": method})
-        except ValueError as exc:
-            if "difieren" not in str(exc) and "oscilación" not in str(exc):
-                raise
-            last = exc
+            return G.execute(con_ondas(rig.circuit, params["tstop"], h), "TRAN", params | {"h": h, "metodo": method}, finer_first=fast)
         except Exception as exc:  # noqa: BLE001 — la oscilación numérica tiene su propia clase
-            if "oscilación" not in str(exc):
+            if type(exc).__name__ in ("SimulacionCancelada", "SimulacionTiempoAgotado") or not G.coarse(exc):
                 raise
             last = exc
     raise last
 
 
 def _scope(r: Rig, probes: list[str], asked: dict) -> Run:
+    """Con op-amps, el ideal si el circuito tiene solución con él; si no (un comparador, un Schmitt, un astable), uno de verdad."""
+    from academic_core.application import circuit_real_opamp as A
+    if not any(x.kind == "O" for x in r.lines):
+        return _record(r, probes, asked)
+    if asked.get("real") or A.wild(r):
+        run = _record(r, probes, asked, real=True)
+        if not asked.get("real"):
+            run.notes.insert(0, "Con el op-amp ideal este circuito no tiene solución: manda la realimentación a la entrada +. Se calcula con uno de verdad.")
+        return run
+    try:
+        run = _record(r, probes, asked)
+    except Exception as exc:
+        if type(exc).__name__ in ("SimulacionCancelada", "SimulacionTiempoAgotado"):
+            raise
+        try:
+            run = _record(r, probes, asked, real=True)
+        except (ValueError, ArithmeticError):
+            raise exc from None
+        run.notes.insert(0, "Con el op-amp ideal no se encuentra solución (la salida tendría que irse al infinito, o saltar de golpe). Se calcula con uno de verdad.")
+    run.data["amps"] = True
+    return run
+
+
+def _record(r: Rig, probes: list[str], asked: dict, real: bool = False) -> Run:
+    from academic_core.application import circuit_opamp_swing as W
+    from academic_core.application import circuit_real_opamp as A
+    drawn, panel, extra, span = r, None, {}, 0.0
     waves, tails, freqs, start, end, slow, swing = _setup(r, probes, asked)
+    if real:
+        r, panel, extra = A.moving(drawn, asked)
+        span = panel.pop("span")
+        if not freqs and not slow and not swing and not asked.get("end") and drawn.storage:
+            end = Decimal(repr(G.round_nice(5 * W.slowest(G.load(drawn, []).circuit)))) or end
     if freqs and end * max(freqs) > 2000:
         raise RigError(f"en {magnitud(end, 's')} caben {int(end * max(freqs))} periodos: acorta el tiempo")
     rig = G.load(r, probes, tails, waves=True)
-    ic = _initial(r, rig, start) if start != "steady" else {}
+    ic = _initial(drawn, rig, start) if start != "steady" else {}
     period = 1 / min(freqs) if start == "steady" else None
     if period is not None and any((f * period) % 1 for f in freqs):
         raise RigError("las señales no tienen un periodo común: el régimen permanente no se repite")
-    res = _integrate(rig, probes, end, start, ic, max(freqs, default=None), period, swing)
+    try:
+        res = _integrate(rig, probes, end, start, ic, max(freqs, default=None), period, swing, span)
+    except (ValueError, ArithmeticError):
+        if not real or freqs or asked.get("end"):
+            raise
+        end /= 10                                            # un astable mucho más rápido que sus R·C: en la ventana propuesta no caben tantos cambios
+        res = _integrate(rig, probes, end, start, ic, None, None, swing, span)
     ts = [p[0] for p in res.puntos]
-    run = Run("tr", used={"end": written(end), "start": start}, checked="Repetido con la mitad de paso: sale lo mismo")
+    run = Run("tr", used={"end": written(end), "start": start} | extra, checked="Repetido con la mitad de paso: sale lo mismo")
     if period is not None:                                   # dos periodos, para ver que se repite
         t0 = ts[0]
         ts = [t - t0 for t in ts]
@@ -491,18 +531,21 @@ def _scope(r: Rig, probes: list[str], asked: dict) -> Run:
     for k, p in enumerate(probes):
         ys = list(res.medidas["sondas"][rig.where[p]])
         run.curves.append(Curve(p, ts + [t + period for t in ts[1:]], ys + ys[1:], _unit(p), k) if period is not None else Curve(p, ts, ys, _unit(p), k))
-    run.data |= {"signals": [_signal_row(r, x, waves[x.ref]) for x in r.sources], "start": start, "measures": _measures(run.curves, bool(freqs)),
+    run.data |= {"signals": [_signal_row(r, x, waves[x.ref]) for x in drawn.sources], "start": start, "measures": _measures(run.curves, bool(freqs)),
                  "last": [{"name": c.name, "probe": c.probe, "value": magnitud(_tidy(c.y[-1], max(map(abs, c.y))), c.unit)} for c in run.curves],
                  "end": magnitud(run.curves[0].x[-1], "s")}
-    if freqs:
-        run.data["harmonics"] = _harmonics(run.curves, min(freqs))
+    if panel is not None:
+        run.data |= {"amps": True, "real": panel}
+    own = None if freqs else next(filter(None, map(_rhythm, run.curves)), None)
+    if freqs or own:
+        run.data["harmonics"] = _harmonics(run.curves, min(freqs) if freqs else 1 / own[0])
     if slow:
         run.notes.append(f"Constante de tiempo más lenta ≈ {magnitud(slow, 's')}" + (" en torno al punto de trabajo." if r.nonlinear else "."))
     if swing:
         run.notes.append(f"Oscila por su cuenta con un periodo de unos {magnitud(swing, 's')}."
                          + (f" Se enseñan las primeras oscilaciones: tarda unos {magnitud(5 * slow, 's')} en calmarse." if slow and end < Decimal(repr(4 * slow)) and not asked.get("end") else ""))
-    if not r.storage:
-        run.notes.append("Sin condensadores ni bobinas: la respuesta es instantánea.")
+    if not drawn.storage:
+        run.notes.append("Sin condensadores ni bobinas: la respuesta es instantánea." if panel is None else "Sin condensadores ni bobinas: solo tarda lo que tarda el op-amp.")
     elif start == "rest" and not ic:
         run.notes.append("Condensadores descargados y bobinas sin corriente en t = 0.")
     elif start == "op":
@@ -528,6 +571,27 @@ def _signal_row(r: Rig, x, w: G.Wave | None) -> dict:
             "freq": written(w.freq) if periodic else "", "duty": f"{float(w.duty * 100):g}" if w.shape == "square" else ""}
 
 
+def _rhythm(c: Curve) -> tuple[Decimal, Decimal] | None:
+    """El periodo y la parte del tiempo que pasa arriba, si la curva acaba repitiéndose sola (un oscilador, un astable)."""
+    low, high = min(c.y), max(c.y)
+    middle, up, down = (low + high) / 2, [], []
+    if high - low <= Decimal("1e-9") * max(abs(high), abs(low), Decimal("1e-12")):
+        return None
+    for i in range(1, len(c.x)):
+        a, b = c.y[i - 1] - middle, c.y[i] - middle
+        if (a < 0) != (b < 0):
+            (up if a < 0 else down).append(c.x[i - 1] + (c.x[i] - c.x[i - 1]) * a / (a - b))
+    if len(up) < 3 or not down:
+        return None
+    last, before = up[-1] - up[-2], up[-2] - up[-3]
+    if abs(last - before) > last / 50 or c.x[-1] - up[-1] > last * Decimal("1.1"):
+        return None
+    swing = [max(ys) - min(ys) for ys in ([y for x, y in zip(c.x, c.y, strict=True) if a <= x <= b] for a, b in ((up[-3], up[-2]), (up[-2], up[-1])))]
+    if abs(swing[1] - swing[0]) > swing[1] / 50:               # se apaga, o todavía crece
+        return None
+    return last, (next(t for t in down if t > up[-2]) - up[-2]) / last
+
+
 def _measures(curves: list[Curve], periodic: bool) -> list[dict]:
     from academic_core.domain.circuits.circuits.sim_medidas import mide_completo
     out = []
@@ -538,9 +602,12 @@ def _measures(curves: list[Curve], periodic: bool) -> list[dict]:
         cells = [(label, magnitud(_tidy(m[key], top), u)) for label, key in (("Pico a pico", "pico_a_pico"), ("Máximo", "pico"), ("Mínimo", "valle"),
                                                                             ("Media", "media"), ("Eficaz (RMS)", "rms"))]
         flat = m["pico_a_pico"] <= Decimal("1e-9") * max(top, Decimal("1e-12"))
+        own = None if periodic else _rhythm(c)
         if periodic:
             cells += [("Frecuencia", "—" if flat or "frecuencia" not in m else magnitud(m["frecuencia"], "Hz")),
                       ("Ciclo útil", "—" if flat or "duty" not in m else f"{_short(m['duty'] * 100)} %")]
+        elif own:
+            cells += [("Frecuencia", magnitud(1 / own[0], "Hz")), ("Ciclo útil", f"{_short(_tidy(own[1] * 100, 1))} %")]
         else:
             # si acaba casi donde empezó no hay escalón: subida y sobreoscilación no significan nada
             step = abs(c.y[-1] - c.y[0]) > m["pico_a_pico"] / 20

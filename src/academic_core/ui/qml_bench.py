@@ -794,6 +794,8 @@ class BenchBridge(DataBridge):
 
     @Slot(str, str)
     def interpret(self, text: str, wiring: str) -> None:
+        if wiring.strip() == STATEMENT[1] and text.strip() != STATEMENT[0]:       # las conexiones del ejemplo no son las de otro enunciado
+            wiring = ""
         self._statement = {"text": text, "wiring": wiring, "read": [], "netlist": "", "error": ""}
         try:
             found = D.from_statement(text, wiring)

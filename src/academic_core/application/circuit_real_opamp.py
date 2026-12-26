@@ -18,7 +18,8 @@ from academic_core.domain.circuits.circuits.opamp_lab import OPAMPS, realimentac
 
 KINDS = "RCLVIOEGFH"                                              # lo que el macromodelo admite: todo lineal
 FIELDS = {"op": (("vos", "V_os", "V"), ("ib", "I_b", "A"), ("ios", "I_os", "A"), ("bottom", "la salida va de", "V"), ("top", "a", "V")),
-          "ac": (("a0", "A_0", ""), ("gbw", "GBW", "Hz"), ("ro", "R_o", "Ω"))}
+          "ac": (("a0", "A_0", ""), ("gbw", "GBW", "Hz"), ("ro", "R_o", "Ω")),
+          "tr": (("bottom", "la salida va de", "V"), ("top", "a", "V"), ("sr", "velocidad máx.", "V/s"), ("gbw", "GBW", "Hz"), ("vos", "V_os", "V"))}
 #: el LM358 de la tabla está alimentado con 5 V y masa; los demás, con ±15 V
 SINGLE = ("LM358",)
 SPLIT = Decimal(1)                                                # dB de diferencia con el ideal que ya se nota
@@ -32,12 +33,12 @@ def _data(asked: dict, kind: str) -> tuple[dict, dict]:
     """Los datos del op-amp elegido con lo que se haya cambiado a mano, y cómo se escriben."""
     amp = asked.get("amp") if asked.get("amp") in OPAMPS else "741"
     sheet = OPAMPS[amp]
-    base = {k: Decimal(sheet[k]) for k in ("vos", "ib", "ios", "a0", "gbw", "ro", "ri")}
+    base = {k: Decimal(sheet[k]) for k in ("vos", "ib", "ios", "a0", "gbw", "ro", "ri", "sr")}
     base |= {"top": Decimal(sheet["vsat"]), "bottom": Decimal(0) if amp in SINGLE else -Decimal(sheet["vsat"])}
     for key, name, _unit in FIELDS[kind]:
         if asked.get(key):
             what = {"top": "la salida más alta", "bottom": "la salida más baja"}.get(key, name)
-            base[key] = positive(asked[key], what) if key in ("a0", "gbw") else number(asked[key], what)
+            base[key] = positive(asked[key], what) if key in ("a0", "gbw", "sr") else number(asked[key], what)
             if key in ("vos", "ib", "ios", "ro") and base[key] < 0:
                 raise RigError(f"{what} se escribe sin signo: el cálculo ya prueba los dos")
     if base["bottom"] >= base["top"]:
@@ -55,6 +56,17 @@ def _steady(circuit) -> bool:
         return realimentacion_estable(circuit)[0]
     except (ValueError, ArithmeticError, InvarianteRota):
         return True                                               # sin polos que mirar no se acusa a nadie
+
+
+def wild(r: Rig) -> bool:
+    """¿Manda la realimentación a la entrada +? Se mira con los diodos y transistores quitados: solo se conducen después."""
+    from dataclasses import replace
+    if not any(x.kind == "O" for x in r.lines):
+        return False
+    try:
+        return not _steady(G.load(replace(r, lines=[x for x in r.lines if x.kind in KINDS]), []).circuit)
+    except RigError:
+        return False
 
 
 WILD = ("Con un op-amp de verdad este circuito no se queda quieto: la salida se va a un extremo u oscila, porque manda la realimentación a la entrada +. "
@@ -141,4 +153,24 @@ def bode(r: Rig, asked: dict, rig: G.Loaded, base: dict, outs: list, ideal: list
     return panel, used, curves
 
 
-__all__ = ["FIELDS", "bode", "fits", "point"]
+def lab_notes(r: Rig) -> list[str]:
+    """Lo que hay que saber en el laboratorio virtual cuando el op-amp ideal no vale."""
+    if not wild(r):
+        return []
+    if r.sources:
+        return ["Manda la realimentación a la entrada +: con señal, el op-amp es un 741 típico con ±15 V, no el ideal."]
+    return ["Este circuito oscila solo y aquí sale quieto, porque se usa el op-amp ideal. El transitorio de «Simular y medir» lo enseña."]
+
+
+def moving(r: Rig, asked: dict) -> tuple[Rig, dict, dict]:
+    """Para el transitorio: el circuito con el macromodelo de cada op-amp, el panel con sus datos y lo que se ha usado."""
+    from academic_core.application.circuit_opamp_swing import swap
+    d, used = _data(asked, "tr")
+    panel = _panel("tr", used)
+    panel["span"] = float((d["top"] - d["bottom"]) / d["sr"])      # lo que tarda en ir de un tope al otro
+    panel["notes"].append(f"De un tope al otro tarda {magnitud(panel['span'], 's')}. Datos típicos de la hoja; no entran la corriente de entrada, el límite de corriente de salida "
+                          "ni lo que tarda en salir del tope.")
+    return swap(r, d), panel, used
+
+
+__all__ = ["FIELDS", "bode", "fits", "lab_notes", "moving", "point", "wild"]

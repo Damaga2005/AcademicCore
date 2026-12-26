@@ -123,7 +123,7 @@ AcCard {
         spacing: 10
         readonly property var s: bench.statement
         NoteBox { id: statement; objectName: "statementText"; width: parent.width; label: "Enunciado"; lines: 4; value: words.s.text }
-        AcText { text: "Conexiones (una línea por elemento; el valor puede venir del enunciado)"; width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 12; color: Theme.tertiary }
+        AcText { text: "Conexiones, solo si hay figura: una línea por elemento; el valor puede venir del enunciado. Si el texto ya dice qué está en serie y qué en paralelo, déjalas vacías"; width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 12; color: Theme.tertiary }
         CodeArea { id: wiring; objectName: "statementWiring"; width: parent.width; lines: 5; name: "Conexiones"; value: words.s.wiring }
         AcButton { objectName: "interpret"; kind: "primary"; text: "Interpretar y resolver"; onClicked: bench.interpret(statement.text, wiring.text) }
         Note { objectName: "statementError"; visible: words.s.error !== ""; tone: "error"; text: "⚠ " + words.s.error }
