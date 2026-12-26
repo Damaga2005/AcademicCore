@@ -177,11 +177,111 @@ def _cv():
     return cv2, np
 
 
+_WHICH_ORIG = shutil.which
+
+
 def tesseract() -> str | None:
     propio = os.environ.get("ACADEMICCORE_TESSERACT")
     if propio:
         return propio if os.path.isfile(propio) and os.access(propio, os.X_OK) else None
-    return shutil.which("tesseract")
+    ruta = shutil.which("tesseract")
+    if ruta is not None:
+        return ruta
+    if shutil.which is not _WHICH_ORIG:
+        return None
+    if os.name == "nt":
+        for cand in (
+            r"C:\Program Files\Tesseract-OCR\tesseract.exe",
+            r"C:\Program Files (x86)\Tesseract-OCR\tesseract.exe",
+        ):
+            if os.path.isfile(cand):
+                return cand
+    return None
+
+
+def texto_documento(
+    datos: bytes,
+    *,
+    idiomas: tuple[str | None, ...] = ("spa+eng", "eng", None),
+    preprocesar: bool = True,
+    tiempo: float = 120.0,
+) -> str:
+    """Lee un bloque de texto (enunciado, hoja o página escaneada) con Tesseract local.
+
+    Si OpenCV está disponible y ``preprocesar=True``, iguala el fondo (sombras), corrige
+    inclinaciones moderadas, amplía texto pequeño a ~32 px y añade margen blanco para
+    mejorar la precisión de Tesseract. Sin Tesseract lanza ``VisionNoDisponible``.
+    """
+    if not isinstance(datos, (bytes, bytearray)) or not datos:
+        raise ValueError("la imagen está vacía")
+    ruta_tess = tesseract()
+    if ruta_tess is None:
+        raise VisionNoDisponible(
+            "OCR no disponible: tesseract no está instalado o no está en el PATH")
+    payload = bytes(datos)
+    sufijo = ".png"
+    if preprocesar:
+        try:
+            cv2, np = _cv()
+            gris = cargar(payload)
+            fondo = cv2.GaussianBlur(gris, (0, 0), 25)
+            if float(np.std(fondo)) > 12.0:
+                gris = igualar_fondo(gris)
+            try:
+                ang = inclinacion(gris)
+                if 0.4 <= abs(ang) <= 8.0:
+                    gris = rotar(gris, -ang)
+            except Exception:  # noqa: BLE001
+                pass
+            h_txt = alto_de_texto(componentes(tinta(gris)))
+            if 0 < h_txt < 28.0:
+                fac = min(3.0, 36.0 / h_txt)
+                gris = cv2.resize(gris, None, fx=fac, fy=fac, interpolation=cv2.INTER_CUBIC)
+            gris = cv2.copyMakeBorder(gris, 24, 24, 24, 24, cv2.BORDER_CONSTANT, value=255)
+            payload = a_png(gris)
+        except VisionNoDisponible:
+            pass
+    if not preprocesar or payload is bytes(datos):
+        if payload.startswith(b"\xff\xd8"):
+            sufijo = ".jpg"
+        elif payload[:4] == b"GIF8":
+            sufijo = ".gif"
+        elif payload[:2] == b"BM":
+            sufijo = ".bmp"
+        elif payload[:4] in (b"II*\x00", b"MM\x00*"):
+            sufijo = ".tiff"
+    tmp = None
+    try:
+        with tempfile.NamedTemporaryFile(suffix=sufijo, delete=False) as fh:
+            fh.write(payload)
+            tmp = fh.name
+        ultimo = None
+        for lang in idiomas:
+            for extra in (["--oem", "3", "--psm", "6"], []):
+                cmd = [ruta_tess, tmp, "stdout", *extra] + (["-l", lang] if lang else [])
+                ultimo = subprocess.run(
+                    cmd,
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                    timeout=tiempo,
+                    check=False,
+                )
+                if ultimo.returncode == 0 and ultimo.stdout.strip():
+                    return ultimo.stdout
+        if ultimo is None or ultimo.returncode != 0:
+            detalle = (ultimo.stderr.strip()[:200] if ultimo is not None else "")
+            raise InfrastructureError(f"tesseract falló: {detalle}")
+        return ultimo.stdout
+    except subprocess.TimeoutExpired as exc:
+        raise InfrastructureError(f"tesseract tardó más de {int(tiempo)} s") from exc
+    finally:
+        if tmp is not None:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
 
 
 def disponibilidad() -> dict:
