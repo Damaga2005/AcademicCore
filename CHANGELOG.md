@@ -59,6 +59,11 @@
   (`whole_amounts`, `tests/test_statement_whole_amounts.py`). Se encontró comparando lo que contestan Física y Matemáticas a los mismos enunciados.
 - Matemáticas: cajas y litros, hipotenusa contada, horas de salida y llegada, y millas, pies, pulgadas, nudos, libras, atm, mmHg, bar, kWh, CV y kelvin
   (`tests/test_math_phrases_boxes_and_timetables.py`, a mano).
+- Física, dos respuestas falsas: a «la Luna da una vuelta a 384 000 km» le faltaba el 2π, y «20 oscilaciones en 10 segundos» daba 0,1 Hz en vez de 2. Un satélite
+  con altura y periodo dados decía que los datos se contradecían (chocaban con la masa supuesta de la Tierra).
+- Física entiende además: la presión que hace un peso sobre varios apoyos (tema nuevo `presion_de_un_peso`), el gasto al mes de un aparato, millas náuticas, nudos y
+  pulgadas, preguntas de una palabra («¿Potencia?»), señales de radio, y otras (`tests/test_physics_everyday_measures.py`, 28 casos a mano; sin exámenes oficiales).
+  Un tramo con dos velocidades y dos masas que hay que sumar siguen sin leerse.
 - Circuitos contados con palabras: ramas en paralelo («la primera tiene 4 Ω y 8 Ω en serie y la segunda 12 Ω»), pilas iguales en serie «la corriente total es de 4 A», «dos de ellas en paralelo
   y la tercera en serie» y «en paralelo con R2 se conecta una carga». Dos lecturas falsas corregidas: una reactancia o impedancia en ohmios se tomaba por resistencia, y la
   penúltima frase salía como las tres en paralelo.

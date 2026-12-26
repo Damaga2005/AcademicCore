@@ -6,8 +6,8 @@ from __future__ import annotations
 _G = (r"^(?!.*(?:\bluna\b|\bmarte\b|gravedad|horizontal))", "g", 9.8, "la gravedad en la Tierra")
 
 CHASES: tuple[tuple[str, str, dict], ...] = (
-    ("alcanzar", r"(?=.*\balcanz)(?=.*(?:por delante|de ventaja|delante|detras|separad|a una distancia))", {
-        "cues": {"d": r"#[^@#]{0,6}(?:por |mas )?(?:delante|detras|de ventaja|de distancia)|(?:ventaja|separad\w*|distancia)[^@#]{0,16}#", "v1": r"^[^@#]*#(?!.*(?:persigue|detras va|por detras))|(?:persigue|policia|perseguidor|detras)[^@#]{0,24}#", "v2": r"(?:otro|delante|que va|huye|ladron|camion)[^@#]{0,24}#"},
+    ("alcanzar", r"(?=.*\balcanz)(?=.*(?:por delante|de ventaja|delante|detras|separad|a una distancia|le lleva|persigue))", {
+        "cues": {"d": r"#[^@#]{0,6}(?:por |mas )?(?:delante|detras|de ventaja|de distancia)|(?:ventaja|separad\w*|distancia|le lleva)[^@#]{0,16}#", "v1": r"^[^@#]*#(?!.*(?:persigue|detras va|por detras))|(?:persigue|policia|perseguidor|detras)[^@#]{0,24}#", "v2": r"(?:otro|delante|que va|huye|ladron|camion)[^@#]{0,24}#"},
         "asks": {"t": r"cuanto (?:tiempo )?(?:tarda|tardara)|cuando|que tiempo", "x1": r"(?:que|a que) distancia|cuanto recorre|donde"},
         "never": r"aceler|fren|reposo|parad|sale(?:n)? a las|horas? (?:despues|mas tarde)|minutos (?:despues|mas tarde)|°|angulo|altura|sentido contrario|hacia el otro"}),
     ("separarse", r"(?=.*(?:se (?:separa|divide|parte|rompe|fragmenta)|explota|estalla))(?=.*(?:dos|2) )?(?=.*(?:se (?:separa|divide|parte|rompe|fragmenta)\w* en (?:dos|2)|en (?:dos|2) (?:partes|trozos|fragmentos|pedazos)))", {

@@ -82,6 +82,10 @@ _SECONDS = r"s(?:egundos?|eg)?"
 _PIECES = re.compile(rf"(?i)(?<![\w.,])(?:(\d{{1,3}}) ?h(?:oras?)? (?:y )?)?(\d{{1,3}}) ?{_MINUTES} (?:y )?(\d{{1,2}}) ?{_SECONDS}\b(?!/)|(?<![\w.,])(\d{{1,3}}) ?h(?:oras?)? (?:y )?(\d{{1,2}}) ?{_MINUTES}\b(?!/)")
 
 
+#: lo que mide cada una, exacto; «pies» no está: también son los de una persona
+_FOREIGN = {r"millas? n[aá]uticas?": (1.852, "km"), r"millas? por hora": (1.609344, "km/h"), "mph": (1.609344, "km/h"), "millas?": (1.609344, "km"), "nudos?": (1.852, "km/h"), "pulgadas?": (2.54, "cm")}
+
+
 def whole_amounts(text: str) -> str:
     """Una cantidad dicha en trozos, en uno solo: «2 horas y media» → «2,5 horas», «3 min 26 s» → «206 s», «1:30 h» → «90 min»."""
     def half(m: re.Match) -> str:
@@ -100,6 +104,9 @@ def whole_amounts(text: str) -> str:
             return f"{int(m[4]) * 60 + int(m[5])} min" if int(m[5]) < 60 else m[0]
         return f"{int(m[1] or 0) * 3600 + int(m[2]) * 60 + int(m[3])} s" if int(m[3]) < 60 else m[0]
     text = _QUARTERS.sub(lambda m: (f"{15 if m['k'].lower() == 'un' else 45} min" if m["u"].lower() == "hora" else f"{0.25 if m['k'].lower() == 'un' else 0.75} {m['u']}".replace(".", ",")), text)
+    text = re.sub(r"(?i)\b(\d)/(\d{1,2}) de hora\b", lambda m: f"{60 * int(m[1]) // int(m[2])} min" if int(m[2]) and 60 * int(m[1]) % int(m[2]) == 0 else m[0], text)
+    for name, (k, unit) in _FOREIGN.items():
+        text = re.sub(rf"(?i)(?<![\w.,])(\d+(?:[.,]\d+)?) ?{name}\b", lambda m, k=k, unit=unit: f"{float(m[1].replace(',', '.')) * k:.10g} {unit}".replace(".", ","), text)
     return _PIECES.sub(pieces, _CLOCK.sub(clock, _AND_HALF.sub(half, text)))
 
 

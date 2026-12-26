@@ -110,7 +110,22 @@ def _amounts(text: str) -> list[D.Amount]:
         if not a.unit and re.search(r"(?:[^\W\d]{3,}-|\b[A-Z][a-z]?-|_)$", text[:k]) and a.value == int(a.value):       # «Radón-222», «M_222»: es un nombre
             continue
         out.append(a)
-    return _areas(text, out)
+    return _cubes(text, _areas(text, out))
+
+
+_CUBE = re.compile(r"\bcubo\b(?: (?:macizo|solido|homogeneo))?(?: (?:de|con) [a-zñ]+)?,? (?:de|que tiene|con|tiene|mide) $")
+
+
+def _cubes(text: str, found: list[D.Amount]) -> list[D.Amount]:
+    """«Un cubo de hierro de 10 cm de lado», si se habla de su densidad o de su masa, tiene 1000 cm³."""
+    said = D.fold(text)
+    if "densidad" not in said:
+        return found
+    for i, a in enumerate(found):
+        k = text.find(a.text)
+        if text.count(a.text) == 1 and a.unit and (size := convertir(a.value, a.unit, "m")) and _CUBE.search(said[:k]) and (tail := re.match(r"\s*de (?:lado|arista)\b", said[k + len(a.text):])):
+            return [*found[:i], replace(a, text=text[k:k + len(a.text) + tail.end()], unit="m³", value=size ** 3), *found[i + 1:]]
+    return found
 
 
 def _areas(text: str, found: list[D.Amount]) -> list[D.Amount]:
@@ -280,7 +295,7 @@ _FADING = ("campo_que_se_apaga", "carga_rc", "radiactividad", "actividad")
 def _read(rule: Rule, text: str, loose: bool = False) -> D.Reading | None:
     said = re.sub(r"\s+", " ", D.fold(text))
     m = re.search(rule.said, said)
-    if not m or rule.never and re.search(rule.never, said) or loose and re.search(_SPOILS, said):
+    if not m or rule.never and re.search(rule.never, said) or loose and re.search(_SPOILS, said if rule.topic != "empuje" else re.sub(r"\bempuje\b", "", said)):
         return None
     if re.search(r"\be ?\^ ?\(? ?[−-]", said) and rule.topic not in _FADING:
         return None                                         # algo se va apagando, y este tema lo tomaría como fijo
@@ -307,6 +322,8 @@ def _read(rule: Rule, text: str, loose: bool = False) -> D.Reading | None:
         half = by_letter[k].nombre.startswith("Radio") and abs(2 * x / (_value(found[i], by_letter[k], rule.topic) or x) - 1) < 1e-9
         taken.append(D.Taken(by_letter[k].clave, by_letter[k].nombre, f"la mitad de {found[i].text}" if half else said_as, x, True))
     for words, k, x, why in rule.given:
+        if rule.topic == "orbita" and k == "M" and "T" in placed and placed.keys() & {"r", "h"}:
+            continue                                        # con el periodo y la distancia ya está todo dicho: la masa supuesta chocaría con el redondeo de los datos
         if k not in placed and k not in asked and entry[by_letter[k].clave] is None and re.search(words, said):
             entry[by_letter[k].clave] = x
             taken.append(D.Taken(by_letter[k].clave, by_letter[k].nombre, why, x))
@@ -386,6 +403,8 @@ def _each_with_its_unit(m: re.Match) -> str:
 
 #: «de 0 a 300 rpm»: el 0 también son rpm
 _FROM_REST = re.compile(rf"(\bde 0)( (?:a|hasta) {_NUM} ?)(rpm|rad/s)\b")
+#: «¿Potencia?», «¿Velocidad media?»
+_BARE_ASK = re.compile(r"¿\s*((?:potencia|velocidad|fuerza|aceleraci[oó]n|distancia|tiempo|presi[oó]n|energ[ií]a|masa|altura|densidad|volumen|temperatura|corriente|intensidad)(?: (?:media|final|total|necesaria|consumida))?)(?=\s*\?)", re.IGNORECASE)
 #: «para hacer hielo a 0 °C»: congelada está a 0, no es otro dato
 _ICE_AT_ZERO = re.compile(r"(\b(?:en|hacer|obtener|tener) hielo) a 0 ?°C\b")
 #: «2 h 30 min» es un solo tiempo
@@ -414,12 +433,25 @@ _INERTIA_TOO = re.compile(r"(\binercia (?:baja|pasa|se reduce|disminuye|sube|aum
 #: «da 300 vueltas en 1 minuto», «tarda 5 s en dar 10 vueltas»: lo que gira cada segundo (si no va cada vez más deprisa o más despacio)
 _TURNS_IN = re.compile(rf"\b(?:da|dan|dio|dando|hace|completa|realiza)\s+({_NUM})\s+(?:vueltas|revoluciones)(?: \w+)?\s+(?:en|cada)\s+({_NUM})\s?(s|segundos?|min|minutos?|h|horas?)\b", re.IGNORECASE)
 _IN_TURNS = re.compile(rf"\btarda\s+({_NUM})\s?(s|segundos?|min|minutos?|h|horas?)\s+en\s+(?:dar|hacer|completar)\s+({_NUM})\s+(?:vueltas|revoluciones)(?: completas)?", re.IGNORECASE)
+#: «hace 20 oscilaciones en 10 segundos», «tarda 10 s en hacer 20 oscilaciones», «vibra 20 veces en 10 s»
+_SWINGS = re.compile(rf"(?:\b(?:hace|realiza|da|completa|efect[uú]a|haciendo|oscila|vibra)\s+(?P<n>{_NUM})\s+(?:oscilaciones|vibraciones|veces|balanceos)(?: completas)?\s+(?:en|cada)\s+(?P<t>{_NUM})\s?(?P<u>s|segundos?|min|minutos?)\b|\btarda\s+(?P<t2>{_NUM})\s?(?P<u2>s|segundos?|min|minutos?)\s+en\s+(?:dar|hacer|realizar|completar)\s+(?P<n2>{_NUM})\s+(?:oscilaciones|vibraciones|balanceos)(?: completas)?)", re.IGNORECASE)
 _NOT_STEADY = r"aceler|fren|repos|para\b|deten|detien|arranca|espira|bobina|solenoide|toroid|cuerda|muelle|satelite|orbita|planeta"
 #: «lanzo una piedra», «dejo caer», «hemos calentado»: lo mismo que «se lanza una piedra»
 _SAID_BY_ME = tuple((re.compile(rf"\b(?:{me})\b", re.IGNORECASE), it) for me, it in (
     ("tiro de|tiramos de", "se tira de"), ("lanzo|lanzamos|he lanzado|tiro|tiramos|arrojo|arrojamos", "se lanza"), ("dejo caer|dejamos caer|suelto|soltamos", "se deja caer"), ("caliento|calentamos", "se calienta"), ("mezclo|mezclamos", "se mezcla"),
     ("echo|echamos|meto|metemos|vierto|vertemos", "se echa"), ("cuelgo|colgamos", "se cuelga"), ("conecto|conectamos", "se conecta"), ("empujo|empujamos", "se empuja"), ("estiro|estiramos", "se estira"), ("comprimo|comprimimos", "se comprime"),
     ("levanto|levantamos|subo|subimos", "se sube"), ("arrastro|arrastramos", "se arrastra"), ("disparo|disparamos", "se dispara"), ("sumerjo|sumergimos", "se sumerge"), ("ilumino|iluminamos", "se ilumina")))
+
+
+def _swinging(m: re.Match, said: str) -> str:
+    """Lo que oscila en ese tiempo, dicho con la magnitud que no se pregunta."""
+    n, t, u = (float((m[k] or m[k + "2"]).replace(",", ".")) if k != "u" else m["u"] or m["u2"] for k in "ntu")
+    if not n or not t:
+        return m[0]
+    period = t * (60 if u.lower().startswith("m") else 1) / n
+    often, long = "frecuencia" in said, "periodo" in said
+    how = f"una pulsación de {2 * math.pi / period:.12g} rad/s" if often and long and "pendulo" not in said else f"un periodo de {period:.12g} s" if often else f"una frecuencia de {1 / period:.12g} Hz"
+    return f"oscila con {how}".replace(".", ",")
 
 
 def _turning(turns: str, time: str, unit: str, asks_frequency: bool) -> str:
@@ -445,6 +477,9 @@ def _listed(text: str) -> str:
     text = re.sub(rf"({_NUM}) ?(?:rev/s|rps|r\.p\.s\.?)(?!\w|²|\^)", r"\1 vueltas por segundo", text)
     text = re.sub(rf"\bde 0 (a|hasta) ({_NUM}) vueltas por segundo", r"de 0 vueltas por segundo \1 \2 vueltas por segundo", text)
     text = _MU.sub(r"coeficiente de rozamiento \1", text)
+    if not re.search(r"amortigu|\bonda", D.fold(text)):
+        said = D.fold(text)
+        text = _SWINGS.sub(lambda m: _swinging(m, said), text)
     if not re.search(_NOT_STEADY, D.fold(text)):
         often = "frecuencia" in D.fold(text)
         text = _IN_TURNS.sub(lambda m: _turning(m[3], m[1], m[2], often), _TURNS_IN.sub(lambda m: _turning(m[1], m[2], m[3], often), text))
@@ -452,6 +487,7 @@ def _listed(text: str) -> str:
         text = _INERTIA_TOO.sub(r"\1 kg·m²", text)
     if "transformador" in D.fold(text):
         text = re.sub(r"\bde (\d+) y (\d+) (espiras|vueltas)\b", r"con \1 \3 en el primario y \2 \3 en el secundario", text)
+    text = _BARE_ASK.sub(lambda m: f"¿Qué {m[1].lower()}", text)
     text = _FROM_REST.sub(r"\1 \3\2\3", text)
     text = _ICE_AT_ZERO.sub(r"\1", text)
     text = _HOURS_AND.sub(lambda m: f"{int(m[1]) * 60 + int(m[2])} min", text)

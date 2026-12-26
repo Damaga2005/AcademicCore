@@ -2,7 +2,7 @@
 """Más temas para ``formulas_por_tema``, con la misma escritura.
 
 Tirar de algo con la cuerda inclinada, el primer principio, el hielo que acaba en agua, las franjas de dos rendijas, los tubos que suenan,
-mover una carga entre dos puntos, los átomos que hay en un trozo de un elemento y lo que pesa un volumen.
+mover una carga entre dos puntos, los átomos que hay en un trozo de un elemento, lo que pesa un volumen y la presión que hace un peso.
 """
 
 CALOR_LUZ_Y_TIRONES = """
@@ -42,6 +42,10 @@ m = n*Mm ; N = n*6.02214076e23
 V:volumen_m3:+:Volumen:m³ ; rho:densidad_kg_m3:+:Densidad:kg/m³:\\rho ; m:masa_kg:+:Masa:kg ; P:peso_N:+:Peso:N ; {g}
 m = rho*V ; P = m*g
 > V=0.001 rho=1000 g=9.8 | la densidad es la misma en todo él
+# presion_de_un_peso | La presión que hace un peso al apoyarse
+m:masa_kg:+:Masa:kg ; n:apoyos:+:Cuántos apoyos::n ; S1:superficie_de_un_apoyo_m2:+:Superficie de cada apoyo:m²:S_1 ; P:peso_N:+:Peso:N ; p:presion_Pa:+:Presión:Pa ; {g}
+P = m*g ; p*n*S1 = P
+> m=70 n=2 S1=0.02 g=9.8 | el suelo es llano y el peso se reparte por igual entre los apoyos
 """
 
 __all__ = ["CALOR_LUZ_Y_TIRONES"]

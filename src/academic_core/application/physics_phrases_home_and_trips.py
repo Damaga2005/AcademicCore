@@ -18,7 +18,7 @@ HOME_AND_TRIPS: tuple[tuple[str, str, dict], ...] = (
     ("encuentro", r"(?=.*\b(?:dos|uno)\b)(?=.*(?:separad|distan\b|distantes|distancia))(?=.*(?:se cruzan|se encuentran|se encontraran|se cruzaran))", {
         "cues": {"d": r"#", "v1": r"\b(?:a|de) #(?= y (?:a )?@)|(?:uno|el primero|primera)[^@#]{0,14}#", "v2": r"@ y (?:a |el otro a |otro a |la otra a )?#|(?:el otro|el segundo|la otra)[^@#]{0,14}#", "x": r"$^", "t": r"$^"},
         "asks": {"t": r"cuando|cuanto (?:tiempo )?(?:tarda|tardaran)|que tiempo", "x": r"donde|a que distancia"},
-        "never": r"mismo sentido|misma direccion|aceler|reposo|mas tarde|despues|antes|carga|proton|electron|minutos|sale(?:n)? a las|sentidos? contrari|uno hacia el otro|al encuentro"}),
+        "never": r"mismo sentido|misma direccion|aceler|reposo|mas tarde|despues|antes|carga|proton|electron|minutos|sale(?:n)? a las|sentidos? contrari|uno hacia (?:el )?otro|al encuentro"}),
     ("gasolina", r"(?=.*\blitros)(?=.*(?:cada|a los|/|por) ?@? ?100 ?k(?:m|ilometros))(?=.*\b(?:coche|moto|furgoneta|camion|autobus|gasolina|gasoil))", {
         "cues": {"c": r"#(?=[^@#]{0,12}(?:cada|a los|/|por))", "d": r"(?:en|recorr\w*|viaje de|hacer|para) (?:unos )?#", "p": r"(?:cuesta|vale|precio|a) (?:el litro )?(?:a )?#|#.{0,12}(?:el |por |/ ?)litro", "V": r"(?:deposito|tiene|quedan|con)[^@#]{0,14}#", "C": r"$^"},
         "asks": {"V": r"cuantos litros|cuanta gasolina|cuanto (?:gasta|consume|gastara)(?!.{0,20}(?:dinero|euros))", "C": r"cuanto cuesta|cuanto dinero|cuantos euros", "d": r"cuantos kilometros|que distancia|cuanto puede recorrer"},
@@ -45,6 +45,31 @@ HOME_AND_TRIPS: tuple[tuple[str, str, dict], ...] = (
         "cues": {"L": r"#", "I": r"#", "E": r"#", "F": r"$^"}, "asks": {"E": r"energia", "I": r"que (?:corriente|intensidad)", "L": r"autoinduccion(?! (?:de|es) ?\d)"}, "never": r"condensador|resistencia|alterna|hz\b|espiras|varia|\bkwh|horas|baja|pasa de"}),
     ("ascensor", r"(?=.*(?:cuelga|colgad|suspendid)\w* (?:del techo|de una cuerda|de un (?:hilo|cable)|de la cuerda))(?=.*\btension)", {
         "cues": {"m": r"#", "a": r"$^", "T": r"$^"}, "asks": {"T": r"\btension"}, "given": (_G, (r"", "a", 0.0, "está quieto")), "never": r"dos |acelera|sube|baja|gira|oscila|pendulo|angulo|°|campo|carga|vuelta|suelta|agua|liquido|polea|\bpesa \d|\d ?n\b"}),
+    ("circular", r"(?=.*\b(?:una|la|cada) vuelta\b)(?=.*(?:alrededor|\bluna\b|satelite|planeta|circular|circunferencia|\bradio\b|diametro))(?=.*velocidad)", {
+        "cues": {"r": r"#", "T": r"#", "f": r"$^", "v": r"$^", "w": r"$^", "ac": r"$^", "F": r"$^", "m": r"$^"}, "asks": {"v": r"velocidad(?! angular)", "w": r"velocidad angular"},
+        "never": r"altura|sobre la superficie|\bmasa\b|\bkg\b|aceler|rpm|vueltas|perimetro|longitud"}),
+    ("consumo", r"(?=.*\d ?k?w\b)(?=.*horas? (?:al|cada|por) dia)(?=.*(?:energia|consum\w*|gasta))", {
+        "cues": {"P": r"#", "td": r"#", "D": r"(?:durante|en) (?:un mes de )?#", "t": r"$^", "E": r"$^", "K": r"$^", "p": r"$^", "C": r"$^"}, "asks": {"K": r"(?:que|cuanta|la) energia|cuanto (?:consume|gasta)"},
+        "given": ((r"\b(?:un|al|cada) mes\b(?! de)", "D", 2592000.0, "un mes de 30 días"), (r"\b(?:un|al|cada) ano\b(?! de)", "D", 31536000.0, "un año de 365 días"), (r"\b(?:una|a la|cada) semana\b", "D", 604800.0, "una semana")),
+        "never": r"rendimiento|%|m²|w/m|€|euros|cuesta|\bplacas\b|\bpaneles\b|\b(?:dos|tres|cuatro|cinco|\d+) (?:bombillas|lamparas|radiadores|placas|focos)"}),
+    ("presion_de_un_peso", r"(?=.*\bpresion)(?=.*\d ?(?:kg|g|t|toneladas|kilos)\b)(?=.*(?:\bcm²|\bm²|\bmm²|cm2|m2))", {
+        "cues": {"m": r"#", "S1": r"#", "n": r"$^", "p": r"$^", "P": r"$^"}, "asks": {"p": r"presion"},
+        "given": (_G, (r"^(?!.*(?:cada un[oa]|cada (?:pie|pata|rueda|apoyo|zapato|esqui)))", "n", 1.0, "toda la superficie en un solo apoyo"),
+                  *((rf"\b{w} \w+(?: \w+)?(?: de| tienen)? .*(?:cada un[oa])", "n", float(k), f"{w} apoyos iguales") for w, k in (("dos", 2), ("tres", 3), ("cuatro", 4), ("seis", 6)))),
+        "never": r"agua|liquido|profundidad|gas\b|embolo|prensa|\bfuerza\b|atmosferica|radio|diametro|inclinad|aceler"}),
+    ("impulso", r"(?=.*\b(?:golpea|chuta|patea|da una patada|remata|saca)\b)(?=.*\bsale\b)(?=.*(?:contacto|dura)\b)(?=.*fuerza)", {      # la bola estaba quieta: no se dice que llegue
+        "cues": {"m": r"#", "v": r"sale[^@#]{0,24}#", "t": r"(?:contacto|dura)[^@#]{0,24}#", "v0": r"$^", "F": r"$^", "J": r"$^"}, "asks": {"F": r"fuerza"},
+        "given": ((r"", "v0", 0.0, "se supone que estaba parada"),), "never": r"llega|viene|venia|\biba\b|devuelve|rebot|inicial|contrario|hacia atras"}),
+    ("elevar", r"(?=.*(?:ciclista|escalador|montaner|excursionista|corredor|persona|alpinista))(?=.*\bsub\w*)(?=.*(?:desnivel|altura|\balto\b|escaleras))(?=.*potencia)", {
+        "cues": {"m": r"#", "h": r"#", "t": r"#", "P": r"$^", "W": r"$^", "v": r"$^"}, "asks": {"P": r"potencia"}, "given": (_G,), "never": r"rozamiento|rendimiento|km/h|m/s|aceler|pendiente|%|km\b"}),
+    ("empuje", r"(?=.*\bempuje)(?=.*(?:sumerg|dentro del? agua|hunde))(?=.*(?:kg|\bg\b))", {      # la masa no hace falta
+        "cues": {"V": r"#", "rho": r"densidad[^@#]{0,20}#", "P": r"$^", "Pa": r"$^", "E": r"$^"}, "asks": {"E": r"empuje"}, "apart": r"#(?= y (?:de )?volumen)",
+        "given": ((r"\bagua\b(?! (?:de mar|salada))(?!.{0,20}densidad)", "rho", 1000.0, "la densidad del agua"), (r"agua de mar|agua salada|\bmar\b", "rho", 1025.0, "la densidad del agua de mar (unos 1025 kg/m³)"), _G), "never": r"flota|parte|fraccion|mitad|hueco|densidad del (?:cuerpo|objeto|solido)|peso aparente|acelera|cuerda|tension"}),
+    ("empuje", r"(?=.*\bempuje)(?=.*\bglobo)", {
+        "cues": {"V": r"#", "rho": r"densidad del aire[^@#]{0,14}#", "P": r"$^", "Pa": r"$^", "E": r"$^"}, "asks": {"E": r"empuje"},
+        "given": ((r"^(?!.*densidad)", "rho", 1.2, "la densidad del aire a 20 °C (unos 1,2 kg/m³)"), _G), "never": r"agua|°|presion|altitud|\bkg\b(?!/)|radio|diametro"}),
+    ("central_hidroelectrica", r"(?=.*(?:salto de agua|catarata|cascada))(?=.*(?:m³/s|m\^?3/s|litros por segundo|l/s|metros cubicos por segundo))(?=.*\bpotencia)", {
+        "cues": {"q": r"#", "h": r"#", "eta": r"$^", "Pa": r"$^", "P": r"$^", "rho": r"$^"}, "asks": {"Pa": r"potencia"}, "given": ((r"", "rho", 1000.0, "la densidad del agua"), _G), "never": r"presion|velocidad|bomba|rendimiento|%"}),
     ("mru", r"(?=.*\brayo\b)(?=.*\btrueno\b)", {
         "cues": {"t": r"#", "v": r"#", "d": r"#"}, "asks": {"d": r"a que distancia|que distancia|como de lejos", "t": r"cuanto (?:tiempo )?tarda"}, "given": ((r"^(?!.*(?:m/s|km/h))", "v", 340.0, "la velocidad del sonido en el aire (unos 340 m/s); la luz llega casi al instante"),), "never": r"temperatura|frecuencia"}),
     ("muelle", r"(?=.*(?:muelle|resorte))(?=.*(?:estira|comprime|alarga|encoge))(?=.*energia)(?=.*\d ?n/c?m)", {
