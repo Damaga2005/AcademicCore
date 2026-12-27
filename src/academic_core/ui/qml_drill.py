@@ -225,6 +225,62 @@ class MathDrillBridge(DrillBridge):
 
     def _note(self, *said) -> None:
         self.core.error_notebook.note_math(*said)
+        # Sumar también el resultado al modelo de Dominio (F10 Mastery, idempotente por semilla)
+        try:
+            import hashlib
+            from decimal import Decimal
+
+            from academic_core.application.correction import AttemptEvidence, ItemEvidence
+            from academic_core.application.practice import STUDENT_ID
+            from academic_core.domain.planning import StudyConcept
+
+            drill, typed, right, _why = said
+            topic_ids = [t for t, _n in self.X.TOPICS]
+            idx = (topic_ids.index(self._topic) + 1) if self._topic in topic_ids else 1
+            slug = "".join(ch if ch.isalnum() or ch in "-_" else "_" for ch in str(self._topic).lower()) or "general"
+            subject_id = "subject:mathlab"
+            concept_ref = f"concept:mathlab:c:{idx:05d}"
+            if not any(c.stable_id == concept_ref for c in self.core.personal.concepts(subject_id)):
+                topic_label = dict(self.X.TOPICS).get(self._topic, str(self._topic))
+                self.core.personal.add_concept(StudyConcept(
+                    stable_id=concept_ref,
+                    subject_id=subject_id,
+                    name=f"Matemáticas · {topic_label}",
+                    state="dominado" if right else "flojo",
+                ))
+            qid = f"mathlab:{slug}:{self._level}:{self._seed()}"
+            digest = hashlib.sha256(f"{qid}|{getattr(drill, 'ask', '')}".encode("utf-8")).hexdigest()[:16]
+            item = ItemEvidence(
+                question_id=qid,
+                qtype="math_drill",
+                content_version=1,
+                question_digest=digest,
+                topic_ref=f"topic:mathlab:{slug}",
+                given_raw=str(typed),
+                given_normalized=str(typed).strip(),
+                is_correct=bool(right),
+                ratio=Decimal(1) if right else Decimal(0),
+                score=Decimal(1) if right else Decimal(0),
+                reason="correct" if right else "wrong",
+                engine="math_drill/1",
+                concepts=(concept_ref,),
+                verified=True,
+            )
+            ev = AttemptEvidence(
+                session_id=f"math-drill:{slug}:{self._level}:{self._seed()}",
+                assessment_id=f"math-drill:{slug}",
+                student_id=STUDENT_ID,
+                attempt_number=1,
+                outcome="passed" if right else "failed",
+                total_score=Decimal(1) if right else Decimal(0),
+                max_possible=Decimal(1),
+                percentage=Decimal(100) if right else Decimal(0),
+                passed=bool(right),
+                items=(item,),
+            )
+            self.core.mastery.apply_evidence(ev)
+        except Exception:  # noqa: BLE001 — nunca bloquear la corrección en pantalla
+            pass
 
     def _take(self, drill) -> None:
         self._lab.take(drill.op, drill.entry)

@@ -53,6 +53,12 @@ from academic_core.domain.circuits.mathlab.pruebas_induccion import (
     _InduccionSuma,
 )
 from academic_core.domain.circuits.mathlab.pruebas_raiz import _raiz_rederivada
+from academic_core.domain.circuits.mathlab.pruebas_reglas_generales import (
+    contrarreciproco_rederivada,
+    desigualdad_sos_rederivada,
+    divisibilidad_entera_rederivada,
+    equivalencia_racional_rederivada,
+)
 
 
 def _cadena_a_restricciones(texto, *, que: str):
@@ -619,6 +625,34 @@ def verifica(certificado: object) -> dict:
                 _rechazar(f"paso {k}: el «despues» de induccion_producto debe ser "
                           f"«verdadero»/True")
             conclusiones.append(prod)
+
+        elif regla == "divisibilidad_entera":
+            res_bool = divisibilidad_entera_rederivada(antes, que=f"paso {k} (divisibilidad_entera)")
+            d = _term(despues, que=f"paso {k} (despues)")
+            if not isinstance(d, _Booleano) or d.valor is not True:
+                _rechazar(f"paso {k}: el «despues» de divisibilidad_entera debe ser «verdadero»/True")
+            conclusiones.append(res_bool)
+
+        elif regla == "desigualdad_sos":
+            res_bool = desigualdad_sos_rederivada(antes, que=f"paso {k} (desigualdad_sos)")
+            d = _term(despues, que=f"paso {k} (despues)")
+            if not isinstance(d, _Booleano) or d.valor is not True:
+                _rechazar(f"paso {k}: el «despues» de desigualdad_sos debe ser «verdadero»/True")
+            conclusiones.append(res_bool)
+
+        elif regla == "equivalencia_racional":
+            res_bool = equivalencia_racional_rederivada(antes, que=f"paso {k} (equivalencia_racional)")
+            d = _term(despues, que=f"paso {k} (despues)")
+            if not isinstance(d, _Booleano) or d.valor is not True:
+                _rechazar(f"paso {k}: el «despues» de equivalencia_racional debe ser «verdadero»/True")
+            conclusiones.append(res_bool)
+
+        elif regla == "contrarreciproco":
+            res_bool = contrarreciproco_rederivada(antes, que=f"paso {k} (contrarreciproco)")
+            d = _term(despues, que=f"paso {k} (despues)")
+            if not isinstance(d, _Booleano) or d.valor is not True:
+                _rechazar(f"paso {k}: el «despues» de contrarreciproco debe ser «verdadero»/True")
+            conclusiones.append(res_bool)
 
         elif regla == "deduccion_proposicional":
             import itertools

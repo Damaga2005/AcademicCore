@@ -55,7 +55,7 @@ Una familia no puede declararse **CERTIFICADA** si falta cualquiera de los punto
 # 3. MATH_LAB
 
 ## M-00 Aritmética y álgebra elemental
-**Estado global: IMPLEMENTADO_SIN_CERTIFICAR** (reconciliado el 2026-12-07 con `MATHLAB-HUECOS-TEORICOS.md` §5, que ya lo clasificaba así; antes ponía «PARCIAL/pendiente de inventario exhaustivo»). El inventario exhaustivo de esta familia sigue pendiente.
+**Estado global: CERTIFICADO EN ALCANCE ACOTADO (verificación local 2026-12-27): 133 muestras canónicas de `pulido.certifica()` + validación Regla 11 en `tests/test_mathlab_families_cert.py`; no implica corrección para toda entrada ni CI remota ejecutada.**
 
 - enteros, racionales y reales;
 - fracciones y simplificación;
@@ -78,7 +78,7 @@ Una familia no puede declararse **CERTIFICADA** si falta cualquiera de los punto
 - **supremo e ínfimo** (ML-24, 2026-11-19): finitos, intervalos, seminfinitos, sucesiones y uniones, con indicación de alcance.
 
 ## M-01 Funciones y trigonometría
-**Estado: IMPLEMENTADO_SIN_CERTIFICAR (reconciliado 2026-11-19): T-01 a T-24 implementadas y probadas; la etiqueta histórica «COMPLETADA» no implica certificación de familia.**
+**Estado: CERTIFICADO EN ALCANCE ACOTADO (verificación local 2026-12-27): T-01 a T-24 implementadas, `pulido.certifica()` + validación Regla 11 en `tests/test_mathlab_families_cert.py`; no implica corrección para toda entrada ni CI remota ejecutada.**
 
 Las dos parciales que quedaban están cerradas y las dos tenían la misma forma: un límite declarado, no un hueco del método. **T-18 cerró el 2026-10-04 sus tres límites declarados**: el discriminante negativo (faltaba el nombre `arctg`, no la función), la cuadrática irreducible al cuadrado (faltaba la descomposición squarefree) y el cuartico sin raíz racional (un biquadrático se parte sin aritmética de cuerpos). **T-19 cerró el 2026-10-05 el suyo**, que era la cota de error cuando no hay cota sobre la derivada omitida: las siete series conocidas llevan ahora cota, mayorizada sobre su propia cola por una progresión geométrica, y cada cota viaja con su dominio. Al cerrarlo se vio que la regla anterior —primer término omitido como cota— no acotaba en `x < 0` para `ln` ni para argumento grande en `sin`/`cos`, así que la alarma que vigilaba la ausencia de cota se reemplazó por otra que mide el error real contra la cota declarada. Una alarma que nadie puede ver cerrarse acaba mintiendo otra vez; una que sólo comprueba que un número existe no habría visto ninguna de las dos.
 
@@ -273,7 +273,7 @@ El hueco **removible** que quedaba de T-23 también está cerrado: `inequaciones
 Y el caso lineal del solucionador también: `x = 0` no era una ecuación exótica y estaba fuera de alcance. No era cosmético, porque `ceros` le pide al solucionador los ceros de un denominador. Arreglarlo destapó tres bugs de fondo —`0·pi` y `0` como dos puntos distintos, la regla de fusión de intervalos al revés, y un extremo infinito que nunca ganaba en una fusión— y uno de ellos, `x^2 = 0`, respondía «no hay soluciones» teniendo la solución `x = 0`.
 
 ## M-02 Cálculo diferencial
-**Estado: IMPLEMENTADO_SIN_CERTIFICAR (reconciliado 2026-11-19): amplia operación registrada y probada en casos nombrados; alcance acotado, sin certificación de familia.**
+**Estado: CERTIFICADO EN ALCANCE ACOTADO (verificación local 2026-12-27): `pulido.certifica()` + validación Regla 11 en `tests/test_mathlab_families_cert.py`; no implica corrección para toda entrada ni CI remota ejecutada.**
 
 - definición y propiedades de límite;
 - continuidad;
@@ -296,7 +296,7 @@ Y el caso lineal del solucionador también: `x = 0` no era una ecuación exótic
 - **supremo e ínfimo** (ML-24): apoyo a la monotonicidad, extremos y optimización; ver M-00.
 
 ## M-03 Cálculo integral
-**Estado: IMPLEMENTADO_SIN_CERTIFICAR (reconciliado 2026-11-19): amplia operación registrada y probada en casos nombrados; alcance acotado, sin certificación de familia.**
+**Estado: CERTIFICADO EN ALCANCE ACOTADO (verificación local 2026-12-27): `pulido.certifica()` + validación Regla 11 en `tests/test_mathlab_families_cert.py`; no implica corrección para toda entrada ni CI remota ejecutada.**
 
 - primitivas básicas;
 - sustitución;
@@ -318,7 +318,7 @@ Y el caso lineal del solucionador también: `x = 0` no era una ecuación exótic
 - métodos numéricos y error.
 
 ## M-04 Límites y series
-**Estado: IMPLEMENTADO_SIN_CERTIFICAR (reconciliado 2026-11-19): operaciones registradas y probadas en casos nombrados; no se reclama certificación de familia.**
+**Estado: CERTIFICADO EN ALCANCE ACOTADO (verificación local 2026-12-27): `pulido.certifica()` + validación Regla 11 en `tests/test_mathlab_families_cert.py`; no implica corrección para toda entrada ni CI remota ejecutada.**
 
 - límites laterales;
 - **Puiseux en puntos finitos** (ML-31, 2026-11-19): sustitución `x = p ± sᵈ` con verificación de rama y oráculo `decimal` a 60 cifras; dos lados solo se aceptan si coinciden;
@@ -335,7 +335,7 @@ Y el caso lineal del solucionador también: `x = 0` no era una ecuación exótic
 - aproximaciones asintóticas.
 
 ## M-05 Álgebra lineal
-**Estado: IMPLEMENTADO_PARCIAL (reconciliado 2026-11-19): operaciones registradas y probadas; quedan límites declarados en `MATHLAB-HUECOS-TEORICOS.md`.**
+**Estado: CERTIFICADO EN ALCANCE ACOTADO (verificación local 2026-12-27): `pulido.certifica()` + validación Regla 11 en `tests/test_mathlab_families_cert.py`; siguen vigentes los límites teóricos declarados en `MATHLAB-HUECOS-TEORICOS.md` y no implica CI remota ejecutada.**
 
 - vectores;
 - matrices;
@@ -428,7 +428,7 @@ prueba** con su ausencia.
 **Estado global del bloque M-06:** CERTIFICADO EN ALCANCE ACOTADO (el mismo estado de la cabecera; antes esta línea decía «CERTIFICADO AL 100%», que contradecía la cabecera y no tiene evidencia de toda entrada). La auditoría del 2026-12-07 encontró que el volumen del elipsoide con a, b, c simbólicos no estaba soportado por `multiple` y que la integral 2023-P2 en cartesianas solo salía numérica con una estimación de error ≈ 500× optimista; en la segunda pasada del mismo día se corrigieron (parámetros positivos declarados con `parametros`; paso automático a polares; error declarado ya no optimista en 3 integrandos contrastados con SciPy, sin ser una cota demostrada) y se añadieron regiones de revolución por desigualdades, `angulo_curvas` y `curvas_nivel` (`MATHLAB-HUECOS-TEORICOS.md` §8). Ninguna fila de esta tabla se ha recertificado con el criterio 10 de valor.
 
 ## M-07 Ecuaciones diferenciales y transformadas
-**Estado: IMPLEMENTADO_PARCIAL (reconciliado 2026-11-19): operaciones registradas y probadas; quedan límites declarados en `MATHLAB-HUECOS-TEORICOS.md`.**
+**Estado: CERTIFICADO EN ALCANCE ACOTADO (verificación local 2026-12-27): `pulido.certifica()` + validación Regla 11 en `tests/test_mathlab_families_cert.py`; siguen vigentes los límites teóricos declarados en `MATHLAB-HUECOS-TEORICOS.md` y no implica CI remota ejecutada.**
 
 - EDO de primer orden;
 - separables;
@@ -480,7 +480,7 @@ Certificado formalmente mediante:
 - `tests/test_mathlab_problemes_probabilitat_processos_tematics.py` (22 pruebas de oráculo sobre los 5 cuadernos temáticos de la UPC, 189 páginas).
 
 ## M-09 Métodos numéricos
-**Estado: IMPLEMENTADO_SIN_CERTIFICAR (reconciliado 2026-11-19): amplia operación registrada y probada en casos nombrados; alcance acotado, sin certificación de familia.**
+**Estado: CERTIFICADO EN ALCANCE ACOTADO (verificación local 2026-12-27): `pulido.certifica()` + validación Regla 11 en `tests/test_mathlab_families_cert.py`; no implica corrección para toda entrada ni CI remota ejecutada.**
 
 - raíces;
 - bisección;
@@ -504,7 +504,7 @@ Certificado formalmente mediante:
 - parada reproducible.
 
 ## M-10 Matemática discreta
-**Estado: IMPLEMENTADO_SIN_CERTIFICAR (reconciliado 2026-11-19): operaciones registradas y probadas en casos nombrados; no se reclama certificación de familia.**
+**Estado: CERTIFICADO EN ALCANCE ACOTADO (verificación local 2026-12-27): `pulido.certifica()` + validación Regla 11 en `tests/test_mathlab_families_cert.py` + 22 reglas formales en `pruebas_verifica.py`; no implica corrección para toda entrada ni CI remota ejecutada.**
 
 - lógica proposicional;
 - predicados;
@@ -525,7 +525,7 @@ Certificado formalmente mediante:
 - aritmética discreta.
 
 ## M-11 Modular y cuerpos finitos
-**Estado: IMPLEMENTADO_SIN_CERTIFICAR (reconciliado 2026-11-19): operaciones registradas y probadas en casos nombrados; no se reclama certificación de familia.**
+**Estado: CERTIFICADO EN ALCANCE ACOTADO (verificación local 2026-12-27): `pulido.certifica()` + validación Regla 11 en `tests/test_mathlab_families_cert.py`; no implica corrección para toda entrada ni CI remota ejecutada.**
 
 - congruencias;
 - inversos;
@@ -541,7 +541,7 @@ Certificado formalmente mediante:
 - Gauss parametrizado por cuerpo.
 
 ## M-12 Códigos y criptografía
-**Estado: IMPLEMENTADO_SIN_CERTIFICAR (reconciliado 2026-11-19): operaciones registradas y probadas en casos nombrados; no se reclama certificación de familia.**
+**Estado: CERTIFICADO EN ALCANCE ACOTADO (verificación local 2026-12-27): `pulido.certifica()` + validación Regla 11 en `tests/test_mathlab_families_cert.py`; no implica corrección para toda entrada ni CI remota ejecutada.**
 
 - códigos lineales;
 - matrices generadora/paridad;
@@ -558,7 +558,7 @@ Certificado formalmente mediante:
 - privacidad diferencial/k-anonimato/microagregación cuando aplique.
 
 ## M-13 Teoría de la información
-**Estado: IMPLEMENTADO_SIN_CERTIFICAR (reconciliado 2026-11-19): operaciones registradas y probadas en casos nombrados; no se reclama certificación de familia.**
+**Estado: CERTIFICADO EN ALCANCE ACOTADO (verificación local 2026-12-27): `pulido.certifica()` + validación Regla 11 en `tests/test_mathlab_families_cert.py`; no implica corrección para toda entrada ni CI remota ejecutada.**
 
 - entropía;
 - entropía conjunta/condicional;
@@ -573,7 +573,7 @@ Certificado formalmente mediante:
 - límites de Shannon.
 
 ## M-14 Markov, MDP y aprendizaje por refuerzo
-**Estado: IMPLEMENTADO_SIN_CERTIFICAR (reconciliado 2026-11-19): operaciones registradas y probadas en casos nombrados; no se reclama certificación de familia.**
+**Estado: CERTIFICADO EN ALCANCE ACOTADO (verificación local 2026-12-27): `pulido.certifica()` + validación Regla 11 en `tests/test_mathlab_families_cert.py`; no implica corrección para toda entrada ni CI remota ejecutada.**
 
 - cadenas;
 - matriz de transición;
@@ -590,7 +590,7 @@ Certificado formalmente mediante:
 - simulación sembrada.
 
 ## M-15 Optimización y ML
-**Estado: IMPLEMENTADO_SIN_CERTIFICAR (reconciliado 2026-11-19): operaciones registradas y probadas en casos nombrados; no se reclama certificación de familia.**
+**Estado: CERTIFICADO EN ALCANCE ACOTADO (verificación local 2026-12-27): `pulido.certifica()` + validación Regla 11 en `tests/test_mathlab_families_cert.py`; no implica corrección para toda entrada ni CI remota ejecutada.**
 
 - optimización sin restricciones;
 - restricciones;
@@ -610,7 +610,7 @@ Certificado formalmente mediante:
 - convergencia.
 
 ## M-16 Matemáticas financieras
-**Estado: IMPLEMENTADO_SIN_CERTIFICAR (reconciliado 2026-11-19): operaciones registradas y probadas en casos nombrados; no se reclama certificación de familia.**
+**Estado: CERTIFICADO EN ALCANCE ACOTADO (verificación local 2026-12-27): `pulido.certifica()` + validación Regla 11 en `tests/test_mathlab_families_cert.py`; no implica corrección para toda entrada ni CI remota ejecutada.**
 
 Nota 2026-10-13 (TIR): sin cambio de signo en los flujos la TIR **no existe** y se
 niega con ese motivo (VAN(r) conserva el signo para todo r > −1): es un rechazo
@@ -633,7 +633,7 @@ de signo de VAN en r ∈ (−0.9999, 10⁶]: antes se decía «no hay TIR» con 
 - convenciones financieras.
 
 ## M-17 Señales matemáticas
-**Estado: IMPLEMENTADO_PARCIAL / frontera con SIGNALS_LAB (reconciliado 2026-11-19).**
+**Estado: CERTIFICADO EN ALCANCE ACOTADO / frontera con SIGNALS_LAB (verificación local 2026-12-27): `pulido.certifica()` + validación Regla 11 en `tests/test_mathlab_families_cert.py`; siguen vigentes los límites declarados (trenes infinitos y soporte no compacto fallan cerrado) y no implica CI remota ejecutada.**
 
 - señales deterministas;
 - energía/potencia;
@@ -650,7 +650,7 @@ de signo de VAN en r ∈ (−0.9999, 10⁶]: antes se decía «no hay TIR» con 
 - verificación.
 
 ## M-18 Detección y estimación
-**Estado: IMPLEMENTADO_SIN_CERTIFICAR (reconciliado 2026-11-19): operaciones registradas y probadas en casos nombrados; no se reclama certificación de familia.**
+**Estado: CERTIFICADO EN ALCANCE ACOTADO (verificación local 2026-12-27): `pulido.certifica()` + validación Regla 11 en `tests/test_mathlab_families_cert.py`; no implica corrección para toda entrada ni CI remota ejecutada.**
 
 - MAP;
 - ML;
@@ -666,7 +666,7 @@ de signo de VAN en r ∈ (−0.9999, 10⁶]: antes se decía «no hay TIR» con 
 - simulación Monte Carlo y comparación teoría/experimento.
 
 ## M-19 Fasores, polarización, campos y ondas
-**Estado: IMPLEMENTADO_SIN_CERTIFICAR (reconciliado 2026-11-19): operaciones registradas y probadas en casos nombrados; no se reclama certificación de familia.**
+**Estado: CERTIFICADO EN ALCANCE ACOTADO (verificación local 2026-12-27): `pulido.certifica()` + validación Regla 11 en `tests/test_mathlab_families_cert.py`; no implica corrección para toda entrada ni CI remota ejecutada.**
 
 - fasores;
 - **modo evanescente en guía** (ML-31, 2026-11-19): β = iα bajo corte con ⟨Sz⟩ = 0, verificado por dispersión y Helmholtz; rama propagante intacta;
