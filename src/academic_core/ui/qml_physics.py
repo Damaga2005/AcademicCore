@@ -322,8 +322,33 @@ class PhysicsBridge(_Saved):
 
     def _chained_text(self, base: str) -> str:
         """Añade resultados de apartados ya resueltos cuando el apartado actual necesita encadenarse."""
+        from academic_core.application.physics_parts import enrich_text
+
         prev = [item for idx, items in sorted(self._parts_results.items()) if idx != self._part for item in items]
-        return f"{base} Datos anteriores: {'; '.join(prev)}." if prev else base
+        return enrich_text(base, prev)
+
+    @Slot()
+    def solveAllParts(self) -> None:  # noqa: N802
+        """Resuelve en cadena todos los apartados a) -> b) -> c) propagando resultados verificados."""
+        from academic_core.application.physics_parts import format_results, solve_chained_parts
+
+        if not self._parts:
+            return
+        chain = solve_chained_parts(self._typed)
+        last_solved: P.Solved | None = None
+        for item in chain:
+            if item.solved is not None:
+                self._parts_done.add(item.index)
+                self._parts_results[item.index] = format_results(item.solved)
+                last_solved = item.solved
+                self._part = item.index
+        if last_solved is not None:
+            self._op, self._case, self._entry = last_solved.op, last_solved.case, last_solved.entry
+            self._put(last_solved)
+            self.asked.emit()
+            self.changed.emit()
+            self.figured.emit()
+        self.guessed.emit()
 
     @Slot(int)
     def part(self, i: int) -> None:

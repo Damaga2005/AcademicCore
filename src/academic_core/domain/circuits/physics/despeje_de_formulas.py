@@ -281,70 +281,214 @@ def _seguir(tema: Tema, valores: dict[str, float], pasos: tuple, holgura: float,
                 choques.append((len(pasos), f"{lejos}ningún valor de {_en_minuscula(por_letra[letra].nombre)} cumple {_dicha(tema, i)}"))
             return out[:_MAX_RAMAS]
         # con estos datos esa fórmula se cumple valga lo que valga la letra: puede que otra sí la dé
-    por_par = _resolver_sistema_2x2(tema, valores, pasos, holgura, choques)
-    if por_par is not None:
-        return por_par
+    por_sistema = _resolver_sistema_nxn(tema, valores, pasos, holgura, choques)
+    if por_sistema is not None:
+        return por_sistema
     return [(valores, pasos)]
 
 
-def _resolver_sistema_2x2(tema: Tema, valores: dict[str, float], pasos: tuple, holgura: float, choques: list) -> list[tuple[dict[str, float], tuple]] | None:
-    """Cuando ninguna fórmula tiene una sola incógnita, resuelve un par de fórmulas algebraicas que comparten exactamente 2 incógnitas."""
+def _resolver_lineal_pequeno(J: list[list[float]], rhs: list[float]) -> list[float] | None:
+    """Resuelve J·dx = rhs para n = 2 o n = 3 con pivoteo parcial; devuelve None si es singular."""
+    n = len(rhs)
+    A = [row[:] + [rhs[i]] for i, row in enumerate(J)]
+    for col in range(n):
+        piv = max(range(col, n), key=lambda r: abs(A[r][col]))
+        if abs(A[piv][col]) < 1e-14:
+            return None
+        if piv != col:
+            A[col], A[piv] = A[piv], A[col]
+        d = A[col][col]
+        for j in range(col, n + 1):
+            A[col][j] /= d
+        for r in range(n):
+            if r != col and A[r][col]:
+                f = A[r][col]
+                for j in range(col, n + 1):
+                    A[r][j] -= f * A[col][j]
+    out = [A[i][n] for i in range(n)]
+    return out if all(math.isfinite(x) for x in out) else None
+
+
+def _semillas_variable(v: Letra, ejemplo_val: float | None) -> list[float]:
+    """Semillas deterministas dentro del dominio declarado de la variable."""
+    base: list[float] = []
+    if ejemplo_val is not None and _admite(v, ejemplo_val):
+        base.append(ejemplo_val)
+    if v.signo in ("<", "n"):
+        base += [0.35, 0.78, 1.2]
+    elif v.signo == "o":
+        base += [0.5, 1.57, 2.5]
+    elif v.signo == "1":
+        base += [0.25, 0.5, 0.8]
+    elif v.signo == ">":
+        base += [1.3, 2.0, 5.0]
+    elif v.signo in ("+", "0"):
+        base += [1.0, 10.0, 0.1, 100.0]
+    else:
+        base += [1.0, -1.0, 10.0, 0.1]
+    dedup: list[float] = []
+    for x in base:
+        if _admite(v, x) and not any(math.isclose(x, y, rel_tol=1e-3, abs_tol=1e-6) for y in dedup):
+            dedup.append(x)
+    return dedup[:4]
+
+
+def _newton_sistema(tema: Tema, idxs: tuple[int, ...], incog: tuple[str, ...], valores: dict[str, float], ecs: list[Any], syms: list[Any], holgura: float) -> list[tuple[float, ...]]:
+    """Newton-Raphson amortiguado multi-start para sistemas trascendentes 2×2 y 3×3 (fail-closed)."""
+    import sympy as sp
+
+    n = len(incog)
+    por_letra = {v.letra: v for v in tema.letras}
+    residuos = [ec.lhs - ec.rhs for ec in ecs]
+    jac = [[sp.diff(r, s) for s in syms] for r in residuos]
+    try:
+        f_fn = sp.lambdify(syms, residuos, "math")
+        j_fn = sp.lambdify(syms, jac, "math")
+    except Exception:  # noqa: BLE001
+        return []
+
+    def eval_f(x: list[float]) -> list[float] | None:
+        try:
+            vals = [float(v) for v in f_fn(*x)]
+        except (ValueError, ZeroDivisionError, OverflowError, TypeError):
+            return None
+        return vals if all(math.isfinite(v) for v in vals) else None
+
+    def eval_j(x: list[float]) -> list[list[float]] | None:
+        try:
+            mat = [[float(c) for c in row] for row in j_fn(*x)]
+        except (ValueError, ZeroDivisionError, OverflowError, TypeError):
+            return None
+        return mat if all(math.isfinite(c) for row in mat for c in row) else None
+
+    por_clave_inv = {v.clave: v.letra for v in tema.letras}
+    ejemplo_por_letra = {por_clave_inv[k]: val * _escala(por_letra[por_clave_inv[k]]) for k, val in tema.ejemplo.items() if k in por_clave_inv}
+    listas = [_semillas_variable(por_letra[u], ejemplo_por_letra.get(u)) for u in incog]
+    # Producto cartesiano acotado (<= 16 semillas para mantener latencia < 20 ms)
+    semillas: list[tuple[float, ...]] = []
+    if n == 2:
+        for a in listas[0]:
+            for b in listas[1]:
+                semillas.append((a, b))
+    else:
+        for a in listas[0][:2]:
+            for b in listas[1][:2]:
+                for c in listas[2][:2]:
+                    semillas.append((a, b, c))
+
+    encontradas: list[tuple[float, ...]] = []
+    for x0 in semillas:
+        x = list(x0)
+        fx = eval_f(x)
+        if fx is None:
+            continue
+        norma = math.sqrt(sum(v * v for v in fx))
+        for _ in range(40):
+            if norma < 1e-13:
+                break
+            jx = eval_j(x)
+            if jx is None:
+                break
+            dx = _resolver_lineal_pequeno(jx, [-v for v in fx])
+            if dx is None:
+                break
+            # Backtracking amortiguado
+            paso = 1.0
+            mejoro = False
+            for _bt in range(10):
+                cand = [x[k] + paso * dx[k] for k in range(n)]
+                fc = eval_f(cand)
+                if fc is not None:
+                    nc = math.sqrt(sum(v * v for v in fc))
+                    if nc < norma * (1.0 - 1e-4) or nc < 1e-13:
+                        x, fx, norma = cand, fc, nc
+                        mejoro = True
+                        break
+                paso *= 0.5
+            if not mejoro:
+                break
+        if not all(_admite(por_letra[incog[k]], x[k]) for k in range(n)):
+            continue
+        prueba = {**valores, **{incog[k]: x[k] for k in range(n)}}
+        if all(_error_de(tema.ident, idx, prueba) <= holgura for idx in idxs):
+            tup = tuple(x)
+            if not any(all(math.isclose(tup[k], prev[k], rel_tol=1e-7, abs_tol=1e-10) for k in range(n)) for prev in encontradas):
+                encontradas.append(tup)
+                if len(encontradas) >= _MAX_RAMAS:
+                    break
+    return encontradas
+
+
+def _resolver_sistema_nxn(tema: Tema, valores: dict[str, float], pasos: tuple, holgura: float, choques: list) -> list[tuple[dict[str, float], tuple]] | None:
+    """Resuelve sistemas acoplados 2×2 o 3×3 (algebraicos exactos y trascendentes numéricos verificados fail-closed)."""
+    from itertools import combinations
     import sympy as sp
 
     por_letra = {v.letra: v for v in tema.letras}
-    pares: dict[frozenset[str], list[int]] = {}
-    for i in range(len(tema.formulas)):
-        faltan = frozenset(_de(tema.ident, i) - valores.keys())
-        if len(faltan) == 2:
-            pares.setdefault(faltan, []).append(i)
-    if not any(len(idxs) >= 2 for idxs in pares.values()):
+    faltantes = {i: frozenset(_de(tema.ident, i) - valores.keys()) for i in range(len(tema.formulas))}
+    candidatas_2 = [i for i, f in faltantes.items() if len(f) == 2]
+    candidatas_3 = [i for i, f in faltantes.items() if 2 <= len(f) <= 3]
+
+    grupos: list[tuple[tuple[int, ...], tuple[str, ...]]] = []
+    for i, j in combinations(candidatas_2, 2):
+        union = faltantes[i] | faltantes[j]
+        if len(union) == 2:
+            grupos.append(((i, j), tuple(sorted(union))))
+    for i, j, k in combinations(candidatas_3, 3):
+        union = faltantes[i] | faltantes[j] | faltantes[k]
+        if len(union) == 3:
+            grupos.append(((i, j, k), tuple(sorted(union))))
+    if not grupos:
         return None
+
     letras, ecuaciones = _simbolos(tema.ident)
     conocidas = {letras[k]: sp.nsimplify(_numero(k, valores), rational=True) for k in letras if k in valores or k in CONSTANTES}
-    for faltan, idxs in pares.items():
-        if len(idxs) < 2:
+    trascendentes = (sp.sin, sp.cos, sp.tan, sp.exp, sp.log)
+
+    for idxs, incog in grupos:
+        n = len(incog)
+        syms = [letras[u] for u in incog]
+        ecs = [ecuaciones[idx].subs(conocidas) for idx in idxs]
+        if any(ec in (sp.true, sp.false) for ec in ecs):
             continue
-        u, v = sorted(faltan)
-        su, sv = letras[u], letras[v]
-        for a in range(len(idxs)):
-            for b in range(a + 1, len(idxs)):
-                i, j = idxs[a], idxs[b]
-                ec_i = ecuaciones[i].subs(conocidas)
-                ec_j = ecuaciones[j].subs(conocidas)
-                if ec_i in (sp.true, sp.false) or ec_j in (sp.true, sp.false):
-                    continue
-                # Solo sistemas algebraicos (sin trascendentes en las incógnitas) para mantener resolución exacta y rápida
-                if any(ec.has(fn) for ec in (ec_i, ec_j) for fn in (sp.sin, sp.cos, sp.tan, sp.exp, sp.log)):
+        es_trascendente = any(ec.has(fn) for ec in ecs for fn in trascendentes)
+        salen: list[tuple[tuple[float, ...], tuple[Any, ...]]] = []
+
+        if not es_trascendente:
+            try:
+                brutas = sp.solve(ecs, syms, dict=True)
+            except (NotImplementedError, ValueError, TypeError):
+                brutas = []
+            for sol in brutas:
+                if not all(s in sol for s in syms):
                     continue
                 try:
-                    brutas = sp.solve([ec_i, ec_j], [su, sv], dict=True)
-                except (NotImplementedError, ValueError, TypeError):
+                    coords_c = [complex(sol[s].evalf()) for s in syms]
+                except (TypeError, ValueError):
                     continue
-                salen: list[tuple[float, float, Any, Any]] = []
-                for sol in brutas:
-                    if su not in sol or sv not in sol:
-                        continue
-                    try:
-                        cu, cv = complex(sol[su].evalf()), complex(sol[sv].evalf())
-                    except (TypeError, ValueError):
-                        continue
-                    if abs(cu.imag) > 1e-11 or abs(cv.imag) > 1e-11:
-                        continue
-                    xu, xv = float(cu.real), float(cv.real)
-                    if not (_admite(por_letra[u], xu) and _admite(por_letra[v], xv)):
-                        continue
-                    prueba = {**valores, u: xu, v: xv}
-                    if _error_de(tema.ident, i, prueba) > holgura or _error_de(tema.ident, j, prueba) > holgura:
-                        continue
-                    if not any(math.isclose(xu, yu, rel_tol=1e-9, abs_tol=1e-12) and math.isclose(xv, yv, rel_tol=1e-9, abs_tol=1e-12) for yu, yv, _eu, _ev in salen):
-                        salen.append((xu, xv, sol[su], sol[sv]))
-                if not salen:
+                if any(abs(c.imag) > 1e-11 for c in coords_c):
                     continue
-                out: list[tuple[dict[str, float], tuple]] = []
-                for xu, xv, eu, ev in sorted(salen, key=lambda p: (p[0], p[1]))[:_MAX_RAMAS]:
-                    out += _seguir(tema, {**valores, u: xu, v: xv}, (*pasos, (i, u, eu), (j, v, ev)), holgura, choques)
-                if out:
-                    return out[:_MAX_RAMAS]
+                coords = tuple(float(c.real) for c in coords_c)
+                if not all(_admite(por_letra[incog[k]], coords[k]) for k in range(n)):
+                    continue
+                prueba = {**valores, **{incog[k]: coords[k] for k in range(n)}}
+                if any(_error_de(tema.ident, idx, prueba) > holgura for idx in idxs):
+                    continue
+                if not any(all(math.isclose(coords[k], prev[k], rel_tol=1e-9, abs_tol=1e-12) for k in range(n)) for prev, _e in salen):
+                    salen.append((coords, tuple(sol[s] for s in syms)))
+        else:
+            for coords in _newton_sistema(tema, idxs, incog, valores, ecs, syms, holgura):
+                salen.append((coords, tuple(sp.Float(c) for c in coords)))
+
+        if not salen:
+            continue
+        out: list[tuple[dict[str, float], tuple]] = []
+        for coords, exprs in sorted(salen, key=lambda p: p[0])[:_MAX_RAMAS]:
+            nuevos = {**valores, **{incog[k]: coords[k] for k in range(n)}}
+            nuevos_pasos = (*pasos, *((idxs[k], incog[k], exprs[k]) for k in range(n)))
+            out += _seguir(tema, nuevos, nuevos_pasos, holgura, choques)
+        if out:
+            return out[:_MAX_RAMAS]
     return None
 
 
@@ -459,7 +603,7 @@ def despejar_formulas(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
                 lineas = [_tex_formula(ident, formula), f"{v.latex} = {_tex(ident, expr)}", f"{v.latex} = {_tex(ident, expr, antes)} = {fin}"]
             traza.add(kind="metodo", rule=f"despeje.{ident}", label=v.nombre + (" (otra solución)" if n else ""), before="", after="",
                       latex=r"\begin{gathered}" + r" \\ ".join(lineas) + r"\end{gathered}",
-                      why="Se sustituyen los datos" if sola else ("Se resuelve el sistema de dos ecuaciones con dos incógnitas" if es_sistema else "En esa fórmula solo falta ese dato: se despeja"))
+                      why="Se sustituyen los datos" if sola else ("Se resuelve el sistema acoplado de ecuaciones" if es_sistema else "En esa fórmula solo falta ese dato: se despeja"))
     usadas = {str(s) for i, _l, _e in pasos for s in _simbolos(ident)[1][i].free_symbols} - {v.letra for v in tema.letras}
     if usadas:
         traza.add(kind="metodo", rule="constantes", label="Constantes", before="", after="; ".join(CONSTANTES[k][2] for k in CONSTANTES if k in usadas), latex="", why="Valores de las constantes que aparecen")

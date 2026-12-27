@@ -9,8 +9,8 @@ La prueba solo copia el enunciado común y el apartado, y compara con la soluci�
 cifras y usa constantes redondeadas (G = 6,67·10⁻¹¹, h = 6,63·10⁻³⁴, c = 3·10⁸). La fracción que
 queda se publica con dos cifras (0,28) y se compara a ±0,005. La unidad de la respuesta oficial se pasa con ``convertir``.
 
-Cuenta de los 20 apartados por este camino: 14 resueltos y coincidentes, 1 parcial, 0 que no coincidan y 5 que no se saben hacer. Que esos
-14 coincidan no prueba nada de otros enunciados.
+Cuenta de los 20 apartados por este camino: 15 resueltos y coincidentes, 0 parciales, 0 que no coincidan y 5 que no se saben hacer. Que esos
+15 coincidan no prueba nada de otros enunciados.
 """
 
 from __future__ import annotations
@@ -54,11 +54,9 @@ RESUELTOS = [
     ("B1b", B1.format("Dónde habría que situar otra masa m₃ para que la fuerza sobre ella debida a las masas m₁ y m₂ fuese cero cuando estas están separadas 80 cm."), {"x1": (0.591, "m")}),
     ("B4a", B4.format("Calcule el tamaño de la imagen de un objeto de 10 cm de alto y situado a 30 cm a la izquierda del sistema."), {"y2": (0.10, "m")}),
     ("B5b", B5.format("El tiempo que ha de transcurrir para que la concentración inicial de isótopos se reduzca a la mitad y el tanto por ciento de isótopo que permanece en el cuerpo del paciente después de 24 horas."), {"T": (13.2, "h"), "x": (0.28, "", 0.005)}),
-]
-#: A4b: se contesta el índice (1,33) pero no si hay reflexión total.
-PARCIALES = [
     ("A4b", A4.format("El índice de refracción del medio y si es posible que se produzca reflexión total interna cuando el rayo de luz pasa del vacío al medio."), {"n": (1.33, "")}),
 ]
+PARCIALES: list[tuple] = []
 NO_SOPORTADOS = [
     ("A3a", A3.format("La cantidad de carga suministrada a cada esfera y el signo que deben tener ambas.")),
     ("A3b", A3.format("El valor del potencial eléctrico en el punto P de la figura y que se encuentra a la misma distancia de ambas y el valor del campo eléctrico en el interior de las esferas.")),
@@ -86,5 +84,14 @@ def test_lo_que_no_se_sabe_hacer_no_se_contesta(apartado, enunciado):
     assert by_topic(enunciado) is None
 
 
+def test_a4b_contesta_reflexion_total():
+    enunciado = A4.format("El índice de refracción del medio y si es posible que se produzca reflexión total interna cuando el rayo de luz pasa del vacío al medio.")
+    r = by_topic(enunciado)
+    assert r is not None
+    filas = {f.key: f for f in P.solve(r.op, r.entry, r.case).rows}
+    assert "reflexion_total_desde_vacio" in filas
+    assert filas["reflexion_total_desde_vacio"].text.lower().startswith("no")
+
+
 def test_la_cuenta():
-    assert (len(RESUELTOS), len(PARCIALES), len(NO_SOPORTADOS)) == (14, 1, 5)
+    assert (len(RESUELTOS), len(PARCIALES), len(NO_SOPORTADOS)) == (15, 0, 5)

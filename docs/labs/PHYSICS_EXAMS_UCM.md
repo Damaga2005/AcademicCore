@@ -13,7 +13,7 @@ Prueba: `tests/test_physics_validacion_oficial_ucm_mayores25.py`. Se copia el en
 | A2a | velocidad máxima de un punto | 22,21 cm/s | 0,2221 m/s | coincide |
 | A2b | periodo, longitud de onda y velocidad | √2 s; 40 cm; 28,28 cm/s | 1,414 s; 40 cm; 0,2828 m/s | coincide |
 | A4a | frecuencia y longitud de onda en el medio | 7,5·10¹⁴ Hz; 3·10⁻⁷ m | 7,495·10¹⁴ Hz; 300 nm | coincide |
-| A4b | índice y si hay reflexión total | 1,33; no | 1,333; no contesta | parcial |
+| A4b | índice y si hay reflexión total | 1,33; no | 1,333; no (el índice del medio es mayor que el del vacío) | coincide |
 | A5a | trabajo de extracción | 1,68·10⁻¹⁹ J | 1,0424 eV | coincide |
 | A5b | potencial de frenado | 2,5 V | 2,5 V | coincide |
 | B2a | intensidad y nivel sonoro | 2,2·10⁻⁶ W/m²; 63,44 dB | 2,21·10⁻⁶ W/m²; 63,44 dB | coincide |
@@ -25,5 +25,4 @@ Prueba: `tests/test_physics_validacion_oficial_ucm_mayores25.py`. Se copia el en
 | B5b | tiempo para la mitad y tanto por ciento | 13,2 h; 28 % | 13,2 h; 0,2836 | coincide |
 | A3a, A3b, B3a, B3b, B4b | — | — | no propone nada | no soportado |
 
-20 apartados: 14 coinciden, 1 parcial, 0 no coinciden, 5 no soportados por este camino (actualizado 2026-12-27; verificación local, CI remota no ejecutada). Otras calculadoras del laboratorio saben hacer
-partes de esos 5 (p. ej. `pendulo_electrostatico` cubre el equilibrio de dos esferas cargadas, pero A3a depende de la figura para el convenio del ángulo), pero no a partir del enunciado. Que coincidan estos catorce no valida otros enunciados.
+20 apartados: 15 coinciden, 0 parciales, 0 no coinciden, 5 no soportados por este camino (actualizado 2026-12-27; verificación local, CI remota no ejecutada). Otras piezas del laboratorio cubren partes de esos 5 (`pendulo_electrostatico` en `formulas_de_problemas_de_examen.py` y el trazado de rayos de `dos_lentes_iguales` en `physics_sketches_topics.py` para B4b), pero los enunciados A3a, A3b, B3a, B3b dependen de la figura impresa del examen. Que coincidan estos quince no valida otros enunciados.

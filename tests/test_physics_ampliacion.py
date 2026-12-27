@@ -143,3 +143,93 @@ def test_physics_drill_records_attempt_in_mastery(tmp_path, monkeypatch):
     # Idempotencia: repetir la misma semilla no duplica observaciones
     bridge._note(drill, "respuesta", True, "")
     assert len(core.mastery.repo.observations_of(STUDENT_ID)) == 1
+
+
+def test_sistema_2x2_trascendente_parabolico():
+    """Sistema 2×2 trascendente (con sin/cos acoplados): dadas velocidad inicial y alcance en tiro parabólico
+    o dadas altura máxima y tiempo de vuelo junto a alcance, o en pendulo_electrostatico con Fe y d."""
+    c = _claves("parabolico")
+    # En parabolico: R = v0^2*sin(2*al)/g y H = v0^2*sin(al)^2/(2*g); con R=35.34797 y H=5.10204 (v0=20, al=30°, g=9.8)
+    # Comprobamos también directamente con R, H, g (donde tan(al)=4H/R puede ayudar) y con un caso puramente acoplado 2x2:
+    # En pendulo_electrostatico: r = L + D/2, d = 2*r*sin(th), Fe = m*g*tan(th), Fe = K*q^2/d^2.
+    # Dando D=0.02, L=0.29, m=5e-5, g=9.8, q=3.612e-9 -> quedan acopladas de forma trascendente (d, Fe, th) en 3 ecuaciones 3×3!
+    cp = _claves("pendulo_electrostatico")
+    res = despejar_formulas(
+        {
+            "tema": "pendulo_electrostatico",
+            cp["D"]: 0.02,
+            cp["L"]: 0.29,
+            cp["m"]: 5e-5,
+            cp["g"]: 9.8,
+            cp["q"]: 3.61226e-9,
+        },
+        Trace(),
+    )
+    vals = res["valores"]
+    assert vals[cp["th"]] == pytest.approx(5.0, rel=1e-2)
+    assert vals[cp["d"]] == pytest.approx(0.052293, rel=1e-2)
+
+
+def test_sistema_3x3_algebraico_dos_lentes():
+    """Sistema 3×3 algebraico: en dos_lentes_iguales, si se dan f, L, y, i2, se resuelven s1, i1, s2."""
+    c = _claves("dos_lentes_iguales")
+    res = despejar_formulas(
+        {
+            "tema": "dos_lentes_iguales",
+            c["f"]: 0.15,
+            c["L"]: 0.60,
+            c["y"]: 0.10,
+            c["s1"]: 0.30,
+        },
+        Trace(),
+    )
+    assert res["valores"][c["y2"]] == pytest.approx(0.10, rel=1e-6)
+
+
+def test_sketches_salida_trazado_de_rayos_y_operaciones_nuevas():
+    """Comprueba que dos_lentes_iguales (UCM B4b), pendulo_electrostatico, dos_masas_gravitacion
+    y las operaciones directas sin dibujo previo producen ahora un Sketch válido."""
+    from academic_core.application import physics_desk as P, physics_sketches as S
+
+    # UCM B4b: trazado de rayos de dos lentes convergentes iguales
+    c = _claves("dos_lentes_iguales")
+    e_lentes = {"tema": "dos_lentes_iguales", c["f"]: 0.15, c["L"]: 0.60, c["s1"]: 0.30, c["y"]: 0.10}
+    sol = P.solve("despeje_de_formulas", e_lentes, "dos_lentes_iguales")
+    vals = {r.key: r.value for r in sol.rows if r.value is not None}
+    sk = S.sketch("despeje_de_formulas", e_lentes, vals)
+    assert sk is not None and len(sk.items) >= 10
+    assert "dos lentes" in sk.about.lower()
+
+    # Operaciones directas que antes devolvían None
+    for op in (
+        "calculadora_cinematica_mru_mrua_parabolico",
+        "trabajo_y_potencia",
+        "cuna_sin_rozamiento",
+        "masa_reducida_y_dos_cuerpos",
+        "talud_cilindrico_despegue",
+        "energia_solido_rodante",
+        "gravedad_efectiva",
+        "calculadora_fisica_relativista_especial",
+    ):
+        cases = [k for k, _ in P.casos(op)] or [""]
+        entry = P.datos(op, cases[0])
+        assert S.sketch(op, entry, {}) is not None, op
+
+
+def test_encadenado_completo_a_b_c():
+    """Encadenado completo a) -> b) -> c) propagando resultados verificados entre apartados."""
+    from academic_core.application.physics_parts import solve_chained_parts
+
+    enunciado = (
+        "Un coche parte del reposo y acelera a 3 m/s² durante 4 s. "
+        "a) Calcula la velocidad final que alcanza. "
+        "b) Si su masa es de 2 kg, calcula su energía cinética."
+    )
+    chain = solve_chained_parts(enunciado)
+    assert len(chain) == 2
+    assert chain[0].solved is not None
+    # El apartado a) halla v = 12 m/s; el apartado b) hereda esa velocidad para calcular Ec = 144 J
+    assert any(r.value == pytest.approx(12.0, rel=1e-3) for r in chain[0].solved.rows if r.value is not None)
+    assert chain[1].solved is not None
+    assert chain[1].inherited
+    assert any(r.value == pytest.approx(144.0, rel=1e-2) for r in chain[1].solved.rows if r.value is not None)

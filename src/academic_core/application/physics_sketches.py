@@ -21,6 +21,7 @@ from academic_core.application import (  # noqa: F401 - al importarlos apuntan s
     physics_sketches_particles,
     physics_sketches_polarisation,
     physics_sketches_rotation,
+    physics_sketches_topics,
     physics_sketches_waves,
 )
 from academic_core.application.physics_board import DRAW, ROLES, Board, Item, Point, Sketch, draws, num, polar, sub

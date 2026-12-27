@@ -35,6 +35,10 @@ EXPRESIONES: dict[str, tuple[Expresion, ...]] = {
     "campo_que_se_apaga": (("fem_segun_el_tiempo", "Fuerza electromotriz según el tiempo", "", "N B0 S tau", lambda v: f"ε(t) = {_n(v['N'] * v['B0'] * v['S'] / v['tau'])}·e^(−t/{_n(v['tau'])}) V"),),
     "sonidos_iguales": (("cuantas_enteras", "Cuántas caben enteras sin pasar de ese nivel", "", "N", lambda v: math.floor(v["N"] * (1 + 1e-9))),
                         ("cuantas_como_minimo", "Cuántas hacen falta para llegar a ese nivel", "", "N", lambda v: math.ceil(v["N"] * (1 - 1e-9)))),
+    "luz_en_un_medio": (
+        ("reflexion_total_desde_vacio", "Reflexión total al pasar del vacío al medio", "", "n",
+         lambda v: "no (el índice del medio es mayor que el del vacío)" if v["n"] >= 1.0 else "posible si el ángulo supera el ángulo límite"),
+    ),
 }
 
 
