@@ -255,25 +255,54 @@ class PhysicsBridge(_Saved):
         if path:
             self.fromPhotoFile(path)
 
+    def _loadPhotoBytes(self, data: bytes, *, is_pdf: bool = False) -> None:  # noqa: N802
+        from academic_core.application import physics_photo as PP
+        from academic_core.application import statement_ocr as O
+
+        try:
+            res = O.leer_enunciado_pdf(data) if is_pdf else O.leer_enunciado_imagen(data, dominio="fisica")
+            txt = " ".join(res.texto.split())
+        except Exception as exc:  # noqa: BLE001 — frontera con la interfaz
+            txt = ""
+            if is_pdf:
+                self._message = str(exc)
+                self.changed.emit()
+                return
+
+        if txt:
+            self.detect(txt)
+            if self._guesses:
+                return
+
+        if not is_pdf:
+            try:
+                fig = PP.leer_figura_fisica(data)
+            except Exception as exc:  # noqa: BLE001
+                if not txt:
+                    self._message = str(exc)
+                    self.changed.emit()
+                return
+            case = str(fig.entry.get("tema", "")) if fig.op == "despeje_de_formulas" else ""
+            self._typed, self._parts, self._parts_done, self._parts_results = fig.why, [], set(), {}
+            self._part, self._guess = 0, 0
+            self._guesses = [D.Reading(op=fig.op, case=case, why=fig.why, entry=dict(fig.entry))]
+            self._wired, self._other_lab = False, {}
+            self.guessed.emit()
+
     @Slot(str)
     def fromPhotoFile(self, path: str) -> None:  # noqa: N802
         from pathlib import Path
 
-        from academic_core.application import statement_ocr as O
-
         try:
             data = Path(path).read_bytes()
-            res = O.leer_enunciado_pdf(data) if path.lower().endswith(".pdf") else O.leer_enunciado_imagen(data)
-        except Exception as exc:  # noqa: BLE001 — frontera con la interfaz
-            self._message = str(exc)
+        except OSError as exc:
+            self._message = f"No se pudo abrir el archivo: {exc}"
             self.changed.emit()
             return
-        self.detect(" ".join(res.texto.split()))
+        self._loadPhotoBytes(data, is_pdf=path.lower().endswith(".pdf"))
 
     @Slot()
     def fromClipboard(self) -> None:  # noqa: N802
-        from academic_core.application import statement_ocr as O
-
         from .qml_clipboard import clipboard_image_png
 
         data = clipboard_image_png()
@@ -281,13 +310,7 @@ class PhysicsBridge(_Saved):
             self._message = "No hay ninguna imagen en el portapapeles (captura con Win+Shift+S)."
             self.changed.emit()
             return
-        try:
-            res = O.leer_enunciado_imagen(data, dominio="fisica")
-        except Exception as exc:  # noqa: BLE001
-            self._message = str(exc)
-            self.changed.emit()
-            return
-        self.detect(" ".join(res.texto.split()))
+        self._loadPhotoBytes(data, is_pdf=False)
 
     def _chained_text(self, base: str) -> str:
         """Añade resultados de apartados ya resueltos cuando el apartado actual necesita encadenarse."""
