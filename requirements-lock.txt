@@ -13,3 +13,5 @@ mathml2latex==0.2.12
 genanki==0.13.1
 pytest==9.1.1
 pytest-qt==4.5.0
+pytest-xdist==3.8.0
+execnet==2.1.2
