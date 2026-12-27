@@ -24,6 +24,9 @@ from academic_core.application import (  # noqa: F401 - al importarlos apuntan s
     physics_sketches_topics,
     physics_sketches_waves,
 )
+from academic_core.application.physics_sketches_extended import register_missing_sketches
+
+register_missing_sketches()
 from academic_core.application.physics_board import DRAW, ROLES, Board, Item, Point, Sketch, draws, num, polar, sub
 from academic_core.application.physics_fields import field_line
 from academic_core.application.physics_sketches_gravity import masses

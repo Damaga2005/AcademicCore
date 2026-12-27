@@ -333,8 +333,27 @@ def _semillas_variable(v: Letra, ejemplo_val: float | None) -> list[float]:
     return dedup[:4]
 
 
+def _limites_dominio(v: Letra) -> tuple[float, float]:
+    """Límites (lb, ub) del dominio físico de una letra para optimización acotada."""
+    if v.signo == "+":
+        return 1e-12, 1e18
+    if v.signo == "0":
+        return 0.0, 1e18
+    if v.signo == "1":
+        return 0.0, 1.0
+    if v.signo == ">":
+        return 1.0, 1e18
+    if v.signo == "<":
+        return 1e-9, math.pi / 2 - 1e-9
+    if v.signo == "n":
+        return 0.0, math.pi / 2
+    if v.signo == "o":
+        return 0.0, math.pi
+    return -1e18, 1e18
+
+
 def _newton_sistema(tema: Tema, idxs: tuple[int, ...], incog: tuple[str, ...], valores: dict[str, float], ecs: list[Any], syms: list[Any], holgura: float) -> list[tuple[float, ...]]:
-    """Newton-Raphson amortiguado multi-start para sistemas trascendentes 2×2 y 3×3 (fail-closed)."""
+    """Newton-Raphson amortiguado multi-start + respaldo acotado least_squares (TRF) para sistemas 2×2..6×6 (fail-closed)."""
     import sympy as sp
 
     n = len(incog)
@@ -364,26 +383,49 @@ def _newton_sistema(tema: Tema, idxs: tuple[int, ...], incog: tuple[str, ...], v
     por_clave_inv = {v.clave: v.letra for v in tema.letras}
     ejemplo_por_letra = {por_clave_inv[k]: val * _escala(por_letra[por_clave_inv[k]]) for k, val in tema.ejemplo.items() if k in por_clave_inv}
     listas = [_semillas_variable(por_letra[u], ejemplo_por_letra.get(u)) for u in incog]
-    # Producto cartesiano acotado (<= 16 semillas para mantener latencia < 20 ms)
+    # Semillas deterministas acotadas para 2 <= n <= 6
     semillas: list[tuple[float, ...]] = []
     if n == 2:
         for a in listas[0]:
             for b in listas[1]:
                 semillas.append((a, b))
-    else:
+    elif n == 3:
         for a in listas[0][:2]:
             for b in listas[1][:2]:
                 for c in listas[2][:2]:
                     semillas.append((a, b, c))
+    else:
+        base0 = tuple(lst[0] for lst in listas)
+        semillas.append(base0)
+        for esc in (0.5, 2.0, 0.2, 5.0):
+            cand = tuple(
+                min(max(base0[k] * esc, _limites_dominio(por_letra[incog[k]])[0]), _limites_dominio(por_letra[incog[k]])[1])
+                for k in range(n)
+            )
+            semillas.append(cand)
+        for alt_idx in range(1, min(3, max(len(lst) for lst in listas))):
+            semillas.append(tuple(lst[min(alt_idx, len(lst) - 1)] for lst in listas))
 
     encontradas: list[tuple[float, ...]] = []
+
+    def _registrar(cand: list[float]) -> bool:
+        if not all(_admite(por_letra[incog[k]], cand[k]) for k in range(n)):
+            return False
+        prueba = {**valores, **{incog[k]: cand[k] for k in range(n)}}
+        if all(_error_de(tema.ident, idx, prueba) <= holgura for idx in idxs):
+            tup = tuple(cand)
+            if not any(all(math.isclose(tup[k], prev[k], rel_tol=1e-7, abs_tol=1e-10) for k in range(n)) for prev in encontradas):
+                encontradas.append(tup)
+            return True
+        return False
+
     for x0 in semillas:
         x = list(x0)
         fx = eval_f(x)
         if fx is None:
             continue
         norma = math.sqrt(sum(v * v for v in fx))
-        for _ in range(40):
+        for _ in range(50):
             if norma < 1e-13:
                 break
             jx = eval_j(x)
@@ -392,10 +434,9 @@ def _newton_sistema(tema: Tema, idxs: tuple[int, ...], incog: tuple[str, ...], v
             dx = _resolver_lineal_pequeno(jx, [-v for v in fx])
             if dx is None:
                 break
-            # Backtracking amortiguado
             paso = 1.0
             mejoro = False
-            for _bt in range(10):
+            for _bt in range(12):
                 cand = [x[k] + paso * dx[k] for k in range(n)]
                 fc = eval_f(cand)
                 if fc is not None:
@@ -407,37 +448,60 @@ def _newton_sistema(tema: Tema, idxs: tuple[int, ...], incog: tuple[str, ...], v
                 paso *= 0.5
             if not mejoro:
                 break
-        if not all(_admite(por_letra[incog[k]], x[k]) for k in range(n)):
-            continue
-        prueba = {**valores, **{incog[k]: x[k] for k in range(n)}}
-        if all(_error_de(tema.ident, idx, prueba) <= holgura for idx in idxs):
-            tup = tuple(x)
-            if not any(all(math.isclose(tup[k], prev[k], rel_tol=1e-7, abs_tol=1e-10) for k in range(n)) for prev in encontradas):
-                encontradas.append(tup)
-                if len(encontradas) >= _MAX_RAMAS:
-                    break
+        _registrar(x)
+        if len(encontradas) >= _MAX_RAMAS:
+            return encontradas
+
+    # Respaldo con Trust-Region Reflective (least_squares acotado al dominio físico) si Newton no convergió
+    if not encontradas:
+        try:
+            from scipy.optimize import least_squares
+        except Exception:  # noqa: BLE001
+            least_squares = None
+        if least_squares is not None:
+            lbs = [_limites_dominio(por_letra[u])[0] for u in incog]
+            ubs = [_limites_dominio(por_letra[u])[1] for u in incog]
+
+            def res_vec(xv):
+                vals = eval_f([float(c) for c in xv])
+                return vals if vals is not None else [1e12] * n
+
+            for x0 in semillas[:4]:
+                x_clamped = [min(max(x0[k], lbs[k]), ubs[k]) for k in range(n)]
+                try:
+                    sol = least_squares(res_vec, x_clamped, bounds=(lbs, ubs), method="trf", ftol=1e-13, xtol=1e-13, gtol=1e-13, max_nfev=300)
+                except Exception:  # noqa: BLE001
+                    continue
+                if sol.success or sol.cost < 1e-18:
+                    _registrar([float(c) for c in sol.x])
+                    if len(encontradas) >= _MAX_RAMAS:
+                        break
     return encontradas
 
 
 def _resolver_sistema_nxn(tema: Tema, valores: dict[str, float], pasos: tuple, holgura: float, choques: list) -> list[tuple[dict[str, float], tuple]] | None:
-    """Resuelve sistemas acoplados 2×2 o 3×3 (algebraicos exactos y trascendentes numéricos verificados fail-closed)."""
+    """Resuelve sistemas acoplados 2×2 hasta 6×6 (algebraicos exactos y trascendentes numéricos verificados fail-closed)."""
     from itertools import combinations
     import sympy as sp
 
     por_letra = {v.letra: v for v in tema.letras}
     faltantes = {i: frozenset(_de(tema.ident, i) - valores.keys()) for i in range(len(tema.formulas))}
-    candidatas_2 = [i for i, f in faltantes.items() if len(f) == 2]
-    candidatas_3 = [i for i, f in faltantes.items() if 2 <= len(f) <= 3]
 
     grupos: list[tuple[tuple[int, ...], tuple[str, ...]]] = []
-    for i, j in combinations(candidatas_2, 2):
-        union = faltantes[i] | faltantes[j]
-        if len(union) == 2:
-            grupos.append(((i, j), tuple(sorted(union))))
-    for i, j, k in combinations(candidatas_3, 3):
-        union = faltantes[i] | faltantes[j] | faltantes[k]
-        if len(union) == 3:
-            grupos.append(((i, j, k), tuple(sorted(union))))
+    vistos_grupos: set[tuple[int, ...]] = set()
+    for tam in (2, 3, 4, 5, 6):
+        candidatas = [i for i, f in faltantes.items() if 2 <= len(f) <= tam]
+        if len(candidatas) < tam:
+            continue
+        anadidos = 0
+        for comb in combinations(candidatas, tam):
+            union: frozenset[str] = frozenset().union(*(faltantes[i] for i in comb))
+            if len(union) == tam and comb not in vistos_grupos:
+                vistos_grupos.add(comb)
+                grupos.append((comb, tuple(sorted(union))))
+                anadidos += 1
+                if anadidos >= 40:
+                    break
     if not grupos:
         return None
 
@@ -454,7 +518,7 @@ def _resolver_sistema_nxn(tema: Tema, valores: dict[str, float], pasos: tuple, h
         es_trascendente = any(ec.has(fn) for ec in ecs for fn in trascendentes)
         salen: list[tuple[tuple[float, ...], tuple[Any, ...]]] = []
 
-        if not es_trascendente:
+        if not es_trascendente and n <= 3:
             try:
                 brutas = sp.solve(ecs, syms, dict=True)
             except (NotImplementedError, ValueError, TypeError):
@@ -476,7 +540,8 @@ def _resolver_sistema_nxn(tema: Tema, valores: dict[str, float], pasos: tuple, h
                     continue
                 if not any(all(math.isclose(coords[k], prev[k], rel_tol=1e-9, abs_tol=1e-12) for k in range(n)) for prev, _e in salen):
                     salen.append((coords, tuple(sol[s] for s in syms)))
-        else:
+
+        if not salen:
             for coords in _newton_sistema(tema, idxs, incog, valores, ecs, syms, holgura):
                 salen.append((coords, tuple(sp.Float(c) for c in coords)))
 

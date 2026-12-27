@@ -233,3 +233,38 @@ def test_encadenado_completo_a_b_c():
     assert chain[1].solved is not None
     assert chain[1].inherited
     assert any(r.value == pytest.approx(144.0, rel=1e-2) for r in chain[1].solved.rows if r.value is not None)
+
+
+def test_sistema_4x4_trascendente_prisma():
+    """Sistema 4×4 trascendente en prisma: con n=1.5, n0=1, A=60° y desviación δ=37.18°,
+    quedan acopladas 4 ecuaciones trascendentes (Snell en ambas caras, A=r1+r2 y δ=i+e-A)
+    con 4 incógnitas (i, r1, r2, e). El motor 4×4 + TRF converge y verifica las 4 ecuaciones."""
+    c = _claves("prisma")
+    # En prisma con n=1.5, n0=1, A=60°, i=50° -> r1=30.71°, r2=29.29°, e=47.18°, de=37.18°
+    res_ref = despejar_formulas(
+        {"tema": "prisma", c["n"]: 1.5, c["n0"]: 1.0, c["A"]: 60.0, c["i"]: 50.0},
+        Trace(),
+    )
+    de_ref = res_ref["valores"][c["de"]]
+    res_4x4 = despejar_formulas(
+        {"tema": "prisma", c["n"]: 1.5, c["n0"]: 1.0, c["A"]: 60.0, c["de"]: de_ref},
+        Trace(),
+    )
+    vals = res_4x4["valores"]
+    # Por simetría del prisma, (i, e) puede salir como (50°, 47.18°) o (47.18°, 50°); ambos cumplen todas las ecuaciones
+    assert sorted((vals[c["i"]], vals[c["e"]])) == pytest.approx(sorted((50.0, res_ref["valores"][c["e"]])), rel=1e-3)
+    assert vals[c["r1"]] + vals[c["r2"]] == pytest.approx(60.0, rel=1e-5)
+
+
+def test_cobertura_total_sketches_catalogo_fisica():
+    """Todas las operaciones de physics_catalog.TITLES tienen ahora dibujo de salida registrado en DRAW."""
+    from academic_core.application import physics_catalog as K, physics_desk as P, physics_sketches as S
+
+    faltan = [op for op in K.TITLES if op not in S.DRAW]
+    assert faltan == []
+    assert len(K.TITLES) >= 335
+    for op in ("navier_stokes_canal_2d", "ciclo_carnot", "aberracion_esferica_lente", "calculadora_schrodinger_pou_i_tunel", "regresion_experimental"):
+        cases = [k for k, _ in P.casos(op)] or [""]
+        sk = S.sketch(op, P.datos(op, cases[0]), {})
+        assert sk is not None and len(sk.items) >= 3
+        assert S.sketch(op, {}, {}) is None
