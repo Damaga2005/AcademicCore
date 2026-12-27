@@ -443,3 +443,71 @@ def week(core, subject_id: str, monday: date) -> list[dict]:
     for d in days:
         d["events"].sort(key=lambda e: (e["time"] == "", e["time"], e["title"]))
     return days
+
+
+# -- horas de estudio y fórmula de nota con máx/mín ----------------------------------------
+
+def study_hours(core, subject_id: str) -> list[dict]:
+    """Registros de horas de estudio de una asignatura."""
+    import json
+
+    raw = core.personal.setting(f"subjects.study_hours.{subject_id}", "[]")
+    try:
+        items = json.loads(raw)
+    except json.JSONDecodeError:
+        return []
+    return items if isinstance(items, list) else []
+
+
+def total_study_hours(core, subject_id: str) -> Decimal:
+    return sum((Decimal(str(x.get("hours", "0"))) for x in study_hours(core, subject_id)), Decimal(0))
+
+
+def log_study_hours(core, subject_id: str, hours: Decimal | str | int, note: str = "", day: date | None = None) -> dict:
+    """Registra una sesión de horas de estudio (> 0) para ``subject_id``."""
+    import hashlib
+    import json
+
+    val = EV.to_decimal(str(hours).replace(",", "."), "horas", low=0, high=24)
+    if val is None or val <= 0:
+        raise ValueError("Las horas de estudio deben ser mayores que cero")
+    when_iso = (day or date.today()).isoformat()
+    items = study_hours(core, subject_id)
+    entry_id = hashlib.sha256(f"{subject_id}|{when_iso}|{val}|{note}|{len(items)}".encode("utf-8")).hexdigest()[:12]
+    entry = {"id": entry_id, "date": when_iso, "hours": format(val.normalize(), "f"), "note": str(note or "").strip()}
+    items.append(entry)
+    core.personal.set_setting(f"subjects.study_hours.{subject_id}", json.dumps(items, ensure_ascii=False))
+    return entry
+
+
+def delete_study_log(core, subject_id: str, entry_id: str) -> bool:
+    import json
+
+    items = study_hours(core, subject_id)
+    kept = [x for x in items if x.get("id") != entry_id]
+    if len(kept) == len(items):
+        return False
+    core.personal.set_setting(f"subjects.study_hours.{subject_id}", json.dumps(kept, ensure_ascii=False))
+    return True
+
+
+def grade_formula(core, subject_id: str) -> str:
+    return core.personal.setting(f"subjects.grade_formula.{subject_id}", "")
+
+
+def set_grade_formula(core, subject_id: str, formula: str) -> None:
+    clean = str(formula or "").strip()
+    if clean:
+        # Validar sintaxis (sin exigir valores todavía) comprobando AST mediante evaluate_grade_formula con 0
+        import ast
+
+        test = clean.replace("máx(", "max(").replace("mín(", "min(").replace("MÁX(", "max(").replace("MÍN(", "min(")
+        tree = ast.parse(test, mode="eval")
+        names = {n.id: Decimal("5") for n in ast.walk(tree) if isinstance(n, ast.Name) and n.id.lower() not in ("max", "min")}
+        EV.evaluate_grade_formula(clean, names)
+    core.personal.set_setting(f"subjects.grade_formula.{subject_id}", clean)
+
+
+def compute_grade_formula(core, subject_id: str, scores: dict[str, Decimal]) -> Decimal | None:
+    f = grade_formula(core, subject_id)
+    return EV.evaluate_grade_formula(f, scores) if f else None

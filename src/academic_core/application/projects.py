@@ -331,6 +331,25 @@ class ProjectService:
         self.repo.save_file(replace(f, caption=f.caption if caption is None else caption.strip(),
                                     tags=f.tags if tags is None else tags))
 
+    def save_from_lab(self, project_id: str, lab: str, title: str, content: str, *, ext: str = ".md") -> int:
+        """Guarda directamente un resultado/informe de cualquier laboratorio como archivo del proyecto."""
+        self.get(project_id)
+        clean_title = forms.text(title, "el título")
+        raw = str(content or "").encode("utf-8")
+        if not raw.strip():
+            raise FormError("No hay contenido que guardar en el proyecto")
+        slug = re.sub(r"[^a-zA-Z0-9_-]+", "_", clean_title).strip("_")[:60] or "resultado"
+        suffix = ext if ext.startswith(".") else f".{ext}"
+        filename = f"{slug}{suffix}"
+        sha = self.blobs.put_bytes(raw)
+        size = len(raw)
+        if existing := next((f for f in self.repo.files(project_id) if f.sha == sha), None):
+            return existing.id
+        tag = re.sub(r"[^a-z0-9_-]+", "", norm(lab)) or "laboratorio"
+        fid = self.repo.add_file(P.ProjectFile(0, project_id, filename, P.file_kind(filename), size, sha, _now()))
+        self.edit_file(project_id, fid, caption=f"{lab}: {clean_title}", tags=(tag,))
+        return fid
+
     def tag_file(self, project_id: str, file_id: int, tag: str, on: bool) -> None:
         tag = forms.text(tag, "la etiqueta").lower()
         now = self.file(project_id, file_id).tags

@@ -116,6 +116,16 @@ class ProjectsBridge(DataBridge):
                 self._show(exc)
         self.changed.emit()
 
+    @Slot(str, str, str, str, result=bool)
+    def saveFromLab(self, project_id: str, lab: str, title: str, content: str) -> bool:  # noqa: N802
+        """Guarda un resultado de un laboratorio dentro de un proyecto y refresca la vista."""
+        if self.core is None:
+            return False
+        ok = self._do(lambda: self.service.save_from_lab(project_id, lab, title, content), "Guardado en el proyecto")
+        if ok:
+            self.refresh()
+        return ok
+
     def _do(self, fn, said: str = "", labs: bool = False) -> bool:
         """Sin formulario delante: si falla, el motivo sale como aviso."""
         if labs:

@@ -428,6 +428,67 @@ class LibraryService:
         mine.sort(key=lambda f: (f.mark is not None, not f.meta.solution))
         return Next(a.title, a.day, exam, tuple(mine))
 
+    # -- anotaciones sobre PDF ---------------------------------------------------------------------
+    def annotations(self, resource_id: str, page: int = 0) -> list[dict]:
+        """Anotaciones guardadas sobre un PDF (todas o las de una página concreta)."""
+        raw = self.core.personal.setting(f"library.annotations.{resource_id}", "[]")
+        try:
+            items = json.loads(raw)
+        except json.JSONDecodeError:
+            items = []
+        if not isinstance(items, list):
+            return []
+        return [a for a in items if not page or int(a.get("page", 0)) == page]
+
+    def add_annotation(self, resource_id: str, page: int, text: str) -> dict:
+        """Añade una nota en la página ``page`` (>= 1) del PDF ``resource_id``."""
+        clean = str(text or "").strip()
+        if page < 1:
+            raise FormError("La página de la anotación debe ser al menos 1")
+        if not clean:
+            raise FormError("Escribe la nota antes de guardarla")
+        items = self.annotations(resource_id)
+        ann_id = hashlib.sha256(f"{resource_id}|{page}|{clean}|{len(items)}".encode("utf-8")).hexdigest()[:12]
+        entry = {"id": ann_id, "page": int(page), "text": clean}
+        items.append(entry)
+        self.core.personal.set_setting(f"library.annotations.{resource_id}", json.dumps(items, ensure_ascii=False))
+        return entry
+
+    def delete_annotation(self, resource_id: str, ann_id: str) -> bool:
+        items = self.annotations(resource_id)
+        kept = [a for a in items if a.get("id") != ann_id]
+        if len(kept) == len(items):
+            return False
+        self.core.personal.set_setting(f"library.annotations.{resource_id}", json.dumps(kept, ensure_ascii=False))
+        return True
+
+    # -- llevar un apartado al laboratorio ---------------------------------------------------------
+    @staticmethod
+    def route_part_to_lab(text: str) -> dict:
+        """Detecta qué laboratorio entiende el enunciado/datos de un apartado y devuelve su ruta y acción."""
+        clean = " ".join(str(text or "").split())
+        if not clean:
+            return {}
+        from academic_core.application.physics_networks import is_circuit
+        from academic_core.application import physics_detect as PD
+        from academic_core.application import math_detect as MD
+
+        if is_circuit(clean):
+            return {"lab": "Circuitos", "route": "engineering/circuits", "action": f"say|{clean}", "text": clean}
+        if PD.detect(clean):
+            return {"lab": "Física", "route": "learn/physics", "action": f"say|{clean}", "text": clean}
+        if MD.detect(clean):
+            return {"lab": "Matemáticas", "route": "learn/math", "action": f"say|{clean}", "text": clean}
+        try:
+            from academic_core.application.statement_labs import tell_lab
+
+            told = tell_lab(clean)
+            if told:
+                return {"lab": told.get("lab", "Laboratorio"), "route": told.get("route", "labs"), "action": told.get("action", ""), "text": clean}
+        except Exception:  # noqa: BLE001
+            pass
+        return {}
+
 
 def _around(text: str, q: str, span: int = 60) -> str:
     """El trozo con lo buscado entre «» (``fold`` conserva las posiciones en el alfabeto latino)."""

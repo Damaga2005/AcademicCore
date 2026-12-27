@@ -240,6 +240,60 @@ class LibraryBridge(DataBridge):
     def dyes(self) -> dict:
         return self._dyes
 
+    @Slot(str, str, result=bool)
+    def setFolderColor(self, subject_id: str, hex_color: str) -> bool:  # noqa: N802
+        """Permite elegir a mano el color de la carpeta de una asignatura (p. ej. '#2563eb')."""
+        from PySide6.QtGui import QColor
+
+        c = QColor(str(hex_color or "").strip())
+        if not subject_id or not c.isValid():
+            return False
+        darker = c.darker(122)
+        lum = 0.299 * c.redF() + 0.587 * c.greenF() + 0.114 * c.blueF()
+        tone = "dark" if lum < 0.55 else "light"
+        colors = [c.name(), darker.name()]
+        self._dyes[subject_id] = {"colors": colors, "tone": tone}
+        state_store.set_folder_dye(subject_id, colors, tone)
+        self.sheetsChanged.emit()
+        return True
+
+    @Property("QVariantList", notify=viewerChanged)
+    def pdfAnnotations(self) -> list[dict]:  # noqa: N802
+        if self.core is None or self._open is None:
+            return []
+        return self.service.annotations(self._open[1])
+
+    @Slot(int, str, result=bool)
+    def addAnnotation(self, page: int, text: str) -> bool:  # noqa: N802
+        if self.core is None or self._open is None:
+            return False
+        try:
+            self.service.add_annotation(self._open[1], int(page), text)
+        except FormError as exc:
+            self._show(exc)
+            return False
+        self.viewerChanged.emit()
+        return True
+
+    @Slot(str, result=bool)
+    def deleteAnnotation(self, ann_id: str) -> bool:  # noqa: N802
+        if self.core is None or self._open is None:
+            return False
+        ok = self.service.delete_annotation(self._open[1], ann_id)
+        if ok:
+            self.viewerChanged.emit()
+        return ok
+
+    @Slot(str, result="QVariantMap")
+    def sendPartToLab(self, text: str) -> dict:  # noqa: N802
+        """Detecta el laboratorio que entiende un apartado de examen/apunte y navega hacia él."""
+        target = LB.LibraryService.route_part_to_lab(text)
+        if not target:
+            return {}
+        if self.nav is not None and target.get("route"):
+            self.nav.go(target["route"])
+        return target
+
     @Property("QVariantMap", notify=sheetsChanged)
     def sheets(self) -> dict:
         return self._sheets

@@ -53,6 +53,53 @@ class CalendarBridge(DataBridge):
             self._show(exc)
         self.changed.emit()
 
+    @Slot(str, str, str, result=bool)
+    def cancelSession(self, ref: str, day_iso: str, reason: str = "") -> bool:  # noqa: N802
+        if self.core is None:
+            return False
+        try:
+            self.core.school_calendar.cancel_session(ref, date.fromisoformat(day_iso), reason)
+        except Exception as exc:  # noqa: BLE001
+            self._show(exc)
+            return False
+        self.refresh()
+        return True
+
+    @Slot(str, str, str, str, str, str, result=bool)
+    def moveSession(self, ref: str, old_day_iso: str, new_day_iso: str, start: str = "", end: str = "", room: str = "") -> bool:  # noqa: N802
+        if self.core is None:
+            return False
+        try:
+            self.core.school_calendar.move_session(
+                ref, date.fromisoformat(old_day_iso), date.fromisoformat(new_day_iso), start, end, room
+            )
+        except Exception as exc:  # noqa: BLE001
+            self._show(exc)
+            return False
+        self.refresh()
+        return True
+
+    @Slot(str, str, result=bool)
+    def restoreSession(self, ref: str, day_iso: str) -> bool:  # noqa: N802
+        if self.core is None:
+            return False
+        ok = self.core.school_calendar.restore_session(ref, date.fromisoformat(day_iso))
+        if ok:
+            self.refresh()
+        return ok
+
+    @Slot(str, result=int)
+    def importSchoolPdf(self, path: str) -> int:  # noqa: N802
+        if self.core is None:
+            return 0
+        try:
+            added = self.core.school_calendar.import_pdf(Path(path).read_bytes())
+        except Exception as exc:  # noqa: BLE001
+            self._show(exc)
+            return 0
+        self.refresh()
+        return len(added)
+
     # -- lectura -----------------------------------------------------------------------------
     def _read(self) -> dict:
         core, today = self.core, self.today()

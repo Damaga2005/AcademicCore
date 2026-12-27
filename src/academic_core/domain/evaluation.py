@@ -27,6 +27,10 @@ No Qt. No SQLite. No I/O. No floats: weights/scores are Decimal (or text).
 
 from __future__ import annotations
 
+import ast
+import operator
+import unicodedata
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from fractions import Fraction
@@ -345,3 +349,60 @@ def standing(scheme: AssessmentScheme, target: Decimal = PASS_MARK) -> Standing:
     # a block without tests, or a scheme without weights, stays pending
     return Standing(sum((x.share * Fraction(x.component.score) for x in marked), Fraction(0)),
                     evaluated, 10 - evaluated, Fraction(target))
+
+
+def _fold_name(name: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFD", name) if not unicodedata.combining(c)).casefold()
+
+
+def evaluate_grade_formula(formula: str, scores: Mapping[str, Decimal]) -> Decimal:
+    """Evalúa una fórmula de nota en ``Decimal`` exacto (sin ``eval`` ni ``float``).
+
+    Admite ``+``, ``-``, ``*``, ``/``, paréntesis y ``max(...)`` / ``min(...)`` / ``máx(...)`` / ``mín(...)``.
+    Ejemplo: ``max(0.4*P1 + 0.6*EF, EF)`` o ``min(10, 0.3*Lab + 0.7*máx(P1, EF))``.
+    """
+    text = str(formula or "").strip()
+    if not text:
+        raise DomainError("La fórmula de nota está vacía")
+    cleaned = text.replace("máx(", "max(").replace("mín(", "min(").replace("MÁX(", "max(").replace("MÍN(", "min(")
+    try:
+        tree = ast.parse(cleaned, mode="eval")
+    except SyntaxError as exc:
+        raise DomainError(f"Fórmula de nota no válida: {exc.msg}") from None
+
+    env = {_fold_name(k): to_decimal(v, k, low=0, high=10) for k, v in scores.items() if v is not None}
+    ops = {
+        ast.Add: operator.add,
+        ast.Sub: operator.sub,
+        ast.Mult: operator.mul,
+        ast.Div: operator.truediv,
+    }
+
+    def _eval(node: ast.AST) -> Decimal:
+        if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)) and not isinstance(node.value, bool):
+            return Decimal(str(node.value))
+        if isinstance(node, ast.Name):
+            key = _fold_name(node.id)
+            if key not in env:
+                raise DomainError(f"Falta la nota de «{node.id}» para calcular la fórmula")
+            return env[key]
+        if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
+            v = _eval(node.operand)
+            return v if isinstance(node.op, ast.UAdd) else -v
+        if isinstance(node, ast.BinOp) and type(node.op) in ops:
+            left, right = _eval(node.left), _eval(node.right)
+            if isinstance(node.op, ast.Div) and right == 0:
+                raise DomainError("División entre cero en la fórmula de nota")
+            return ops[type(node.op)](left, right)
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+            fn = _fold_name(node.func.id)
+            if fn not in ("max", "min"):
+                raise DomainError(f"Función «{node.func.id}» no admitida; usa max() o min()")
+            if not node.args:
+                raise DomainError(f"{node.func.id}() necesita al menos un argumento")
+            vals = [_eval(arg) for arg in node.args]
+            return max(vals) if fn == "max" else min(vals)
+        raise DomainError("Expresión no admitida en la fórmula de nota")
+
+    result = _eval(tree.body)
+    return result.quantize(Decimal("0.01"))
