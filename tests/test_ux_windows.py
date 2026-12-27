@@ -30,8 +30,8 @@ class _Win:
     def screen(self):
         return self._s
 
-    def setMinimumSize(self, w, h):
-        self.min = (w, h)
+    def setMinimumSize(self, size):          # QSize: es lo que admiten QWidget y QWindow
+        self.min = (size.width(), size.height())
 
     def resize(self, w, h):
         self.size = (w, h)

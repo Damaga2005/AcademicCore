@@ -572,7 +572,7 @@ def _dc_puntos_rapidos(circuito: Circuit, params: dict, grid, curvas: dict | Non
                 continue
             previo["x"] = x
             return tuple(Decimal(repr(sis.tension(x, net))) for net in mira)
-        # justo donde dos transistores ideales en saturación se pelean por un nudo, el jacobiano es casi singular:
+        # justo donde dos transistores ideales en saturación se pelean por un nodo, el jacobiano es casi singular:
         # el OP con rescates (gmin, fuentes) llega a veces
         from academic_core.domain.circuits.circuits.sim_op import op_no_lineal
         from academic_core.domain.circuits.mna.analysis import dc_equivalent

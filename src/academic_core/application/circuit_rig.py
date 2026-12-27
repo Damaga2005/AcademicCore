@@ -125,7 +125,7 @@ class Rig:
         return p[2:-1] in (self.nodes if p.startswith("V(") else self.meters if p.startswith("I(") else ())
 
 
-#: nombres de nudo que dicen lo que son
+#: nombres de nodo que dicen lo que son
 SUPPLY = re.compile(r"(v?cc|v?dd|vee|vss|vbb|vpp|v\+|v-|alim)\w*", re.I)
 OUTPUT = re.compile(r"v?(o|out|y|z|f|q|s|sal|salida)", re.I)
 

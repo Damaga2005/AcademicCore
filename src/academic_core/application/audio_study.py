@@ -268,7 +268,7 @@ def recording(path: str, fm: str = "", size: str = "256", window: str = "hann") 
         values, rate = load_wav_bytes(Path(path).read_bytes())
     except OSError:
         raise bad("No se ha podido abrir el archivo") from None
-    except (wave.Error, EOFError, struct.error, ValueError):
+    except (wave.Error, EOFError, struct.error, ValueError, SignalsError):
         raise bad("Ese archivo no es un WAV sin comprimir (PCM)") from None
     if not values or rate <= 0:
         raise bad("El archivo no tiene sonido")

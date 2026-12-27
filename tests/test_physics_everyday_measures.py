@@ -43,6 +43,7 @@ def solved(text: str) -> dict[str, float]:
     ("Una señal de radio tarda 1,28 s en llegar a la Luna. ¿A qué distancia está?", 299792458 * 1.28),
     ("Un disco duro gira a 7200 rpm. ¿Cuánto tarda en dar una vuelta?", 1 / 120),
     ("Un ciclista de 70 kg sube un desnivel de 500 m en 40 min. ¿Qué potencia desarrolla?", 70 * G * 500 / 2400),
+    ("Un ciclista de 70 kg sube con su bici de 10 kg un desnivel de 500 m en 40 min. ¿Qué potencia desarrolla?", 80 * G * 500 / 2400),   # las dos masas suben juntas
     ("Una piedra de 2 kg y volumen 0,8 L se sumerge en agua. ¿Qué empuje recibe?", 0.8 * G),
     ("Un globo con 2 m³ de helio. ¿Qué empuje recibe del aire?", 1.2 * G * 2),
     ("Un golfista golpea una bola de 45 g que sale a 70 m/s. Si el contacto dura 0,5 ms, ¿qué fuerza media hizo?", 6300),
@@ -56,7 +57,6 @@ def test_solved(text, expected):
 
 @pytest.mark.parametrize("text", [
     "Un coche hace 100 km en 1 h y luego 50 km en 1 h. ¿Velocidad media?",                                                # dos tramos: no es este tema
-    "Un ciclista de 70 kg sube con su bici de 10 kg un desnivel de 500 m en 40 min. ¿Qué potencia desarrolla?",          # dos masas
 ])
 def test_not_answered_by_half(text):
     assert not any(r.op == "despeje_de_formulas" for r in physics_detect.detect(text))

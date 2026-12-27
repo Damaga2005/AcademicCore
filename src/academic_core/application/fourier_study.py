@@ -7,8 +7,11 @@ la señal tal como se ha escrito."""
 
 from __future__ import annotations
 
+import ast
 import cmath
 import math
+import operator
+import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from fractions import Fraction
@@ -959,4 +962,41 @@ def synthesize_series(coeffs_text: str, period: str, unit: str = "ms", samples: 
     }
 
 
-__all__ = ["EXAMPLES", "FILTERS", "Formula", "Study", "UNITS", "VIEWS", "exact", "formula", "study", "synthesize_series"]
+_OPERATORS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv, ast.Pow: operator.pow}
+
+
+def written_number(expr: str) -> float | None:
+    """El valor de una celda escrita («−2/(3π)», «45°»): números, π y las cuatro operaciones; ``None`` si no es eso.
+
+    Recorre el árbol sintáctico en vez de evaluar el texto, y no admite exponentes grandes.
+    """
+    s = expr.strip().replace("−", "-").replace(",", ".").replace("·", "*").replace("°", "")
+    if s in ("", "—", "-"):
+        return None
+    s = re.sub(r"(\d)\s*π", r"\1*pi", s).replace("π", "pi")
+
+    def value(node: ast.expr) -> float:
+        match node:
+            case ast.Constant(value=int() | float() as v):
+                return float(v)
+            case ast.Name(id="pi"):
+                return math.pi
+            case ast.UnaryOp(op=ast.UAdd(), operand=a):
+                return value(a)
+            case ast.UnaryOp(op=ast.USub(), operand=a):
+                return -value(a)
+            case ast.BinOp(left=a, op=op, right=b) if type(op) in _OPERATORS:
+                x, y = value(a), value(b)
+                if isinstance(op, ast.Pow) and abs(y) > 16:
+                    raise ValueError("exponente demasiado grande")
+                return float(_OPERATORS[type(op)](x, y))
+            case _:
+                raise ValueError("no es un número escrito")
+
+    try:
+        return value(ast.parse(s, mode="eval").body)
+    except (SyntaxError, ValueError, TypeError, ArithmeticError, RecursionError):
+        return None
+
+
+__all__ = ["EXAMPLES", "FILTERS", "Formula", "Study", "UNITS", "VIEWS", "exact", "formula", "study", "synthesize_series", "written_number"]

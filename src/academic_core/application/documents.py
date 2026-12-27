@@ -279,3 +279,10 @@ class DocumentService:
                           (resource_id,)).fetchall()
         cx.close()
         return [dict(r) for r in rows]
+
+
+def html_of(doc, equation=None) -> str:
+    """El HTML de un documento ya construido; ``equation`` dibuja cada fórmula. Para la interfaz."""
+    from academic_core.documents import render_html as RH
+
+    return RH.render(doc, equation=equation)

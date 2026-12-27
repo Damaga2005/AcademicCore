@@ -415,7 +415,7 @@ def test_a_table_too_wide_is_made_smaller(qapp):
 def test_a_wide_matrix_and_a_long_title_on_a_narrow_screen(opened):
     """A 390 px el título pisaba «Cambiar» y la matriz se salía de la tarjeta: ahora el botón va debajo y la matriz se arrastra."""
     widget, _nav, maths = opened(390, 1600)
-    maths.detect("e^([1 -5; 1 -1]*t)")
+    maths.detect("e^([11/7 -513/11; 127/13 -119/17]*t)")
     maths.accept()
     maths.solve()
     _wait(maths)

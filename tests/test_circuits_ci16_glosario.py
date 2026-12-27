@@ -174,6 +174,8 @@ def _textos_con_nudo(fuente: str) -> list[str]:
                 continue                     # clave de datos: formato guardado, no texto
         elif t.type not in (tokenize.COMMENT, getattr(tokenize, "FSTRING_MIDDLE", -1)):
             continue
+        if t.string == '"nudos?"':
+            continue                     # la unidad de velocidad náutica (statement_text), no un nodo
         if patron.search(t.string):
             malos.append(t.string[:80])
     return malos

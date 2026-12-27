@@ -694,7 +694,7 @@ def _estado_linea(x: list, linea: tuple) -> tuple:
 
 def _con_fugas(sis: SistemaRapido, filas: list, b: list) -> list:
     """Newton con una fuga a masa en cada terminal de los dispositivos, que se va quitando («gmin stepping» de
-    SPICE): partiendo de cero, los MOS están cortados y sus nudos quedan al aire. La última vuelta es sin fuga."""
+    SPICE): partiendo de cero, los MOS están cortados y sus nodos quedan al aire. La última vuelta es sin fuga."""
     from academic_core.domain.circuits.mna.rapido_no_lineal import SinConvergencia, newton
     nudos = {i for d in sis.dispositivos for i in d.idx if i is not None}
     x = None

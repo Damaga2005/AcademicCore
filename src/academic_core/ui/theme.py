@@ -16,6 +16,9 @@ from PySide6.QtGui import QGuiApplication
 
 ORG = "Academic Core"
 APP = "Academic Core"
+#: El papel de la vista previa y del PDF: no cambia con el tema de la aplicación.
+PAPER_INK, PAPER_SOFT, PAPER_RULE = "#1a1a1a", "#5b5b5b", "#b9b9b9"
+PAPER_SHADE, PAPER_LINK = "#f3f3f3", "#0b5cad"
 APPEARANCE_KEY = "appearance"  # system | light | dark
 CONTRAST_KEY = "appearance/contrast"  # normal | high (CI-16 A10)
 VISION_KEY = "appearance/vision"      # normal | daltonismo (CI-16 A10)

@@ -144,7 +144,7 @@ def test_lleis_kirchhoff_malles_nusos():
     })
     assert res.ok
     v = res.valores
-    assert math.isclose(v["V_nudo_superior_V"], 1.5 * 4.0, rel_tol=1e-2)  # Vb = 6.0 V
+    assert math.isclose(v["V_nodo_superior_V"], 1.5 * 4.0, rel_tol=1e-2)  # Vb = 6.0 V
     assert math.isclose(v["I1_A"], 2.0, rel_tol=1e-2)
     assert math.isclose(v["I2_A"], -1.5, rel_tol=1e-2)  # 1.5 A hacia abajo
     assert math.isclose(v["I3_A"], -0.5, rel_tol=1e-2)  # 0.5 A hacia derecha

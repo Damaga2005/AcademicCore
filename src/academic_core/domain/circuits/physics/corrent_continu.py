@@ -722,7 +722,7 @@ def lleis_kirchhoff_malles_nusos(entrada: dict[str, Any], traza: Trace) -> dict[
 
     return {
         "valores": {
-            "V_nudo_superior_V": vb,
+            "V_nodo_superior_V": vb,
             "I1_A": i1,
             "I2_A": i2,
             "I3_A": i3,
@@ -730,7 +730,7 @@ def lleis_kirchhoff_malles_nusos(entrada: dict[str, Any], traza: Trace) -> dict[
             "potencia_total_disipada_W": p_resistencias,
         },
         "unidades": {
-            "V_nudo_superior_V": "V",
+            "V_nodo_superior_V": "V",
             "I1_A": "A",
             "I2_A": "A",
             "I3_A": "A",

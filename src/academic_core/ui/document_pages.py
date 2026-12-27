@@ -13,13 +13,13 @@ from PySide6.QtGui import (
     QTextCursor, QTextDocument, QTextFormat, QTextFrameFormat, QTextLength, QTextTable,
 )
 
-from academic_core.documents import render_html
+from academic_core.application.documents import html_of
 
 from .formula import layout
+from .theme import PAPER_INK as INK, PAPER_LINK, PAPER_RULE as RULE, PAPER_SHADE, PAPER_SOFT as SOFT
 
 WIDTH, HEIGHT = 794, 1123          # A4 a 96 puntos por pulgada
 MARGIN, FOOT = 76, 40
-INK, SOFT, RULE = "#1a1a1a", "#5b5b5b", "#b9b9b9"
 SHARP = 4                          # puntos de fórmula por punto de página: 384 por pulgada en el papel
 BODY, LEAD = 15, 135
 _CSS = f"""
@@ -29,10 +29,10 @@ h3 {{ font-size: 17px; font-weight: 600; margin-top: 16px; margin-bottom: 6px; }
 h4, h5, h6 {{ font-size: 15px; font-weight: 600; margin-top: 12px; margin-bottom: 4px; }}
 p {{ margin-top: 0; margin-bottom: 9px; }}
 pre, code {{ font-family: 'Consolas', 'DejaVu Sans Mono', monospace; font-size: 13px; }}
-pre {{ background-color: #f3f3f3; margin-top: 0; margin-bottom: 9px; }}
+pre {{ background-color: {PAPER_SHADE}; margin-top: 0; margin-bottom: 9px; }}
 blockquote {{ color: {SOFT}; margin-left: 24px; margin-right: 24px; }}
-a {{ color: #0b5cad; }}
-th {{ font-weight: 600; background-color: #f3f3f3; }}
+a {{ color: {PAPER_LINK}; }}
+th {{ font-weight: 600; background-color: {PAPER_SHADE}; }}
 """
 
 
@@ -48,7 +48,7 @@ class DocumentPages:
         self.text.setDefaultStyleSheet(_CSS)
         self.text.setPageSize(QSizeF(WIDTH - 2 * MARGIN, HEIGHT - 2 * MARGIN))
         self._add_pictures(doc.children, images)
-        self.text.setHtml(render_html.render(doc, equation=self._formula))
+        self.text.setHtml(html_of(doc, equation=self._formula))
         self._finish()
         self._keep_titles()
         self.count = max(1, self.text.pageCount())
@@ -286,7 +286,7 @@ def _heads(block) -> bool:
 
 def _missing(name: str) -> QImage:
     image = QImage(360, 60, QImage.Format.Format_RGB32)
-    image.fill(QColor("#f3f3f3"))
+    image.fill(QColor(PAPER_SHADE))
     p = QPainter(image)
     p.setPen(QColor(SOFT))
     p.drawText(image.rect(), Qt.AlignmentFlag.AlignCenter, f"Falta la imagen: {name[:40]}")

@@ -311,7 +311,7 @@ def sweep(r: G.Rig, ref: str, probes: list[str], lo, hi, written: dict) -> dict:
             rows += [{"name": f"P de {feeds[0].ref}, entrada {w}", "value": amount(v, "W"), "note": f"con {ref} en {o}"} for w, v, o in (("a 0", p.entrada_baja, "V_OL"), ("a 1", p.entrada_alta, "V_OH"))]
         out["kpi"] += rows
     if not out["curves"]:
-        raise RigError(f"Elige la tensión de algún nudo que cambie con {ref} para ver su característica por tramos")
+        raise RigError(f"Elige la tensión de algún nodo que cambie con {ref} para ver su característica por tramos")
     return out
 
 

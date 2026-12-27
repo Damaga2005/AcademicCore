@@ -149,7 +149,7 @@ def mallas(e, v):
     E1, R1, E2, R2, E3, R3 = (float(e[c]) for c in ("E1", "R1", "E2", "R2", "E3", "R3"))
     ja, jb = np.linalg.solve([[R1 + R2, -R2], [-R2, R2 + R3]], [E1 - E2, E2 - E3])
     i1, i2, i3 = float(ja), float(jb - ja), float(-jb)
-    return {"I1_A": i1, "I2_A": i2, "I3_A": i3, "V_nudo_superior_V": E1 - R1 * i1}
+    return {"I1_A": i1, "I2_A": i2, "I3_A": i3, "V_nodo_superior_V": E1 - R1 * i1}
 
 
 @segundo("transitori_circuit_rc_carrega_descarrega", "integración de la ecuación del circuito", 1e-7)

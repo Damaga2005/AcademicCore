@@ -7,7 +7,7 @@ Aquí se decide, con fracciones:
 
 * si las tensiones ya cuadran, la de los condensadores que cierran bucle se deduce de las demás y no se impone;
 * si no cuadran (la fuente se enciende con el condensador descargado), la carga se reparte en el acto: en cada grupo de
-  nudos unidos por fuentes la carga total no cambia, y las tensiones quedan como manda la malla.
+  nodos unidos por fuentes la carga total no cambia, y las tensiones quedan como manda la malla.
 
 Lo mismo con las bobinas en serie, o con una fuente de corriente, cambiando carga por flujo.
 
@@ -26,7 +26,7 @@ _PIN = {"V": ("+", "-"), "E": ("+", "-"), "H": ("+", "-"), "I": ("+", "-"), "G":
 
 
 class _Union:
-    """Conjuntos de nudos, con la tensión de cada uno respecto al que lo representa (None si no se sabe)."""
+    """Conjuntos de nodos, con la tensión de cada uno respecto al que lo representa (None si no se sabe)."""
 
     def __init__(self):
         self.padre: dict = {}

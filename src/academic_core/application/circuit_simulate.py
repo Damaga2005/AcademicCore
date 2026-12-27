@@ -64,7 +64,7 @@ def _say(exc: Exception) -> str:
     if "régimen permanente" in text and "es un cable" in text:
         return text.split(". Pide el transitorio")[0][:1].upper() + text.split(". Pide el transitorio")[0][1:] + ". Arranca desde reposo."
     if "Jacobian" in text or "initial DC solve" in text:
-        return ("El circuito no tiene un arranque definido: hay un bucle de fuentes y condensadores, o un nudo al que solo llegan bobinas y fuentes de corriente. "
+        return ("El circuito no tiene un arranque definido: hay un bucle de fuentes y condensadores, o un nodo al que solo llegan bobinas y fuentes de corriente. "
                 "Pon en serie la resistencia que tendría de verdad, aunque sea pequeña.")
     if "sin camino KCL" in text:
         return ("Hay un bucle hecho solo de fuentes de tensión, y de bobinas, que en continua son un cable: o las tensiones se contradicen o la corriente no queda "
@@ -72,7 +72,7 @@ def _say(exc: Exception) -> str:
     if found := re.search(r"En el circuito: E-[A-Z-]+ en [^:]+: (.+)", text, re.S):
         return "El circuito no tiene una solución única: " + found[1]
     if found := re.search(r"node\(s\) with no path to the reference node '0': \[(.+?)\]", text):
-        return f"No hay ningún camino hasta la masa (nudo 0) desde: {found[1].replace(chr(39), '')}. Une esa parte a la masa."
+        return f"No hay ningún camino hasta la masa (nodo 0) desde: {found[1].replace(chr(39), '')}. Une esa parte a la masa."
     if "decimal_log10 domain" in text:
         return "Esa sonda no se mueve de cero con la entrada elegida, así que no hay curva en dB. Elige otra sonda u otra entrada."
     if "barrido AC vac" in text:

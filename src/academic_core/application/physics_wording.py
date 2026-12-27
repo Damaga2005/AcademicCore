@@ -635,7 +635,7 @@ Tensión en punto|Tensión en el punto
 Tensión extremo dret|Tensión en el extremo derecho
 Tensión extremo esquerre|Tensión en el extremo izquierdo
 Tensión inductor|Tensión de la bobina
-Tensión nudo superior|Tensión en el nudo de arriba
+Tensión nodo superior|Tensión en el nodo de arriba
 Tensión resistencia|Tensión de la resistencia
 Tensión superficie|Tensión en la superficie
 Tensión xprima yprima|Tensión cortante girada

@@ -133,17 +133,17 @@ def kirchhoff(entrada, v) -> Esquema:
         _resistencia(l, x, 160, f"R{i} = {numero(r, 'Ω')}")
         if e:
             _pila(l, x, 260, f"E{i} = {numero(e, 'V')}", lado=1, arriba=e > 0)
-        if I:  # la flecha indica el sentido real; positivo es hacia el nudo superior
+        if I:  # la flecha indica el sentido real; positivo es hacia el nodo superior
             y0, y1 = (130, 95) if I > 0 else (95, 130)
             l.flecha(x - 20, y0, x - 20, y1, ROJO, nombre=f"I{i}")
         l.texto(x - 26, 118, f"{numero(abs(I), 'A')}", ROJO, 12, "end")
     l.circulo(320, 80, 4, NEGRO)
     l.circulo(320, 340, 4, NEGRO)
-    l.texto(320, 62, f"V = {numero(v['V_nudo_superior_V'], 'V')}", AZUL, ancla="middle")
+    l.texto(320, 62, f"V = {numero(v['V_nodo_superior_V'], 'V')}", AZUL, ancla="middle")
     l.texto(320, 362, "0 V", GRIS, ancla="middle")
-    return l.esquema("Tres ramas entre dos nudos", "Nudo superior a " + numero(v["V_nudo_superior_V"], "V")
+    return l.esquema("Tres ramas entre dos nodos", "Nodo superior a " + numero(v["V_nodo_superior_V"], "V")
                      + "; corrientes " + ", ".join(numero(v[f"I{i}_A"], "A") for i in (1, 2, 3))
-                     + " (positiva hacia el nudo superior).", _NOTA)
+                     + " (positiva hacia el nodo superior).", _NOTA)
 
 
 def rc(entrada, v) -> Esquema:

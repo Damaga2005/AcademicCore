@@ -31,7 +31,7 @@ def _node(x: K.Line) -> str:
 
 
 def _split(r: Rig) -> tuple[list[K.Line], list[K.Line]]:
-    """``(alimentaciones, entradas)``: por el nombre del nudo o de la fuente; si nada lo dice, alimenta la de más tensión que no tenga nombre de entrada."""
+    """``(alimentaciones, entradas)``: por el nombre del nodo o de la fuente; si nada lo dice, alimenta la de más tensión que no tenga nombre de entrada."""
     there = _grounded(r)
     feeds = [x for x in there if G.SUPPLY.fullmatch(_node(x)) or G.SUPPLY.fullmatch(x.ref)]
     rest = [x for x in there if not _INPUT.fullmatch(_node(x))]
@@ -86,8 +86,8 @@ def table(r: Rig, probes: list[str], asked: dict) -> dict:
     named = next((n for n in outs if G.OUTPUT.fullmatch(n)), None)
     out = asked.get("out") if asked.get("out") in outs else named if named else shown[-1] if shown else r.exit if r.exit in outs else (outs or [""])[-1]
     if not out:
-        raise RigError("No queda ningún nudo que pueda ser la salida")
-    # las entradas, con el + en su nudo: en el dibujo pueden estar del revés
+        raise RigError("No queda ningún nodo que pueda ser la salida")
+    # las entradas, con el + en su nodo: en el dibujo pueden estar del revés
     turned = {x.ref: (_node(x), next(n for n in x.nodes if K.is_ground(n))) for x in inputs}
     lines = [replace(x, nodes=type(x.nodes)(turned[x.ref]), tail=str(high)) if x.ref in turned else x for x in M.still(r)]
     if any(all(x.ref != i for x in lines) for i in turned):

@@ -42,7 +42,7 @@ AYUDANTE = Path(__file__).with_name("circuits_sin_cientificas.py")
 SOLO_CON_NUMPY: set[str] = {f"academic_core.{paquete}.{m}" for paquete, nombres in {
     "application": "analog_modulation_study audio_study dft_study digital_link_study filter_study line_code_study listen noise_cascade_study noise_spectrum_study pulse_detection_study quantization_study rate_change_study window_study",
     "domain.signals": "eye_pattern filter_spec line_codes pcm pulse_compression rate_change sound_map window_measure",
-    "ui": "qml_audio qml_comms qml_dft qml_filter_design qml_multiplex qml_nav qml_samples",
+    "ui": "qml_audio qml_comms qml_dft qml_filter_design qml_multiplex qml_samples",
 }.items() for m in nombres.split()}
 
 #: los que necesitan numpy y se sacaron del producto (no pueden volver a `src`)

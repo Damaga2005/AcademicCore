@@ -55,7 +55,7 @@ def _lentos(sis, estados: list, filas: list, sigma: float) -> list[complex]:
     """Las frecuencias naturales, resolviendo la red en ``s = sigma``; con ``sigma = 0`` es la red de continua.
 
     En ``s = σ`` cada C lleva al lado una conductancia ``σC`` y cada L una resistencia en serie ``σL``, así que la red
-    tiene solución aunque en continua no la tenga (bobinas en paralelo, un nudo que solo tiene condensadores). Los
+    tiene solución aunque en continua no la tenga (bobinas en paralelo, un nodo que solo tiene condensadores). Los
     valores propios pasan a ser ``1/(σ − s)``."""
     from academic_core.domain.circuits.mna import rapido as R
     filas = [dict(f) for f in filas]

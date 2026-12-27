@@ -16,6 +16,7 @@ from academic_core.application import multiplex_study as M
 from academic_core.application import sampling_study as S
 from academic_core.domain.signals import band_plan as B
 from academic_core.domain.signals import sampling_rules as R
+from academic_core.domain.signals.audio_wav_io import load_wav_bytes
 
 
 def _kpi(s) -> dict[str, str]:
@@ -327,6 +328,6 @@ def test_sound_has_the_folded_tone():
     s = S.tones("cos(2π·7t)", "8")
     for side, f in zip(s.sound, (7000, 1000), strict=True):
         wav = listen.render(side, 1.0, 1.0)
-        y = np.frombuffer(wav[44:], dtype="<i2").astype(float)
+        y = np.array(load_wav_bytes(wav)[0]) * 32768                    # tras las muestras va un bloque INFO
         assert wav[:4] == b"RIFF" and abs(np.argmax(np.abs(np.fft.rfft(y))) * listen.RATE / len(y) - f) <= 1 and 0.55 < np.max(np.abs(y)) / 32767 < 0.62
     assert listen.render(((1.0, 5.0, 0.0),), 1.0) == b"" and listen.render((), 1.0) == b""
