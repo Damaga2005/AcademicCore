@@ -30,12 +30,21 @@ for package in ("pypdfium2", "pypdfium2_raw"):
     pdfium_binaries += binaries
     pdfium_hidden += hidden
 
+import os as _os
+_user_tessdata = Path(_os.environ.get("LOCALAPPDATA", "")) / "AcademicCore" / "tessdata"
+_tessdata_entries = (
+    [(str(_user_tessdata), "academic_core/resources/tessdata")]
+    if (_user_tessdata / "spa.traineddata").is_file() and (_user_tessdata / "eng.traineddata").is_file()
+    else []
+)
+
 a = Analysis(
     [str(SRC / "academic_core" / "__main__.py")],
     pathex=[str(SRC)],
     binaries=pdfium_binaries,
     datas=[
         *pdfium_datas,
+        *_tessdata_entries,
         (str(SRC / "academic_core" / "infrastructure" / "migrations"),
          "academic_core/infrastructure/migrations"),
         (str(SRC / "academic_core" / "resources" / "academicore.ico"),

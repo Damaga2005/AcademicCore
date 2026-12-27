@@ -200,16 +200,20 @@ def tesseract() -> str | None:
 
 
 def tessdata_dir() -> str | None:
-    """Directorio tessdata local del usuario si contiene ``spa.traineddata`` y ``eng.traineddata``."""
+    """Directorio tessdata local (usuario o empaquetado) si contiene ``spa.traineddata`` y ``eng.traineddata``."""
     propio = os.environ.get("ACADEMICCORE_TESSDATA")
     if propio and os.path.isdir(propio):
         return propio
+    cands: list[str] = []
     if os.name == "nt":
         base = os.environ.get("LOCALAPPDATA")
         if base:
-            cand = os.path.join(base, "AcademicCore", "tessdata")
-            if os.path.isfile(os.path.join(cand, "spa.traineddata")) and os.path.isfile(os.path.join(cand, "eng.traineddata")):
-                return cand
+            cands.append(os.path.join(base, "AcademicCore", "tessdata"))
+    # Carpeta empaquetada junto a los recursos de la app (PyInstaller / instalador Windows)
+    cands.append(os.path.join(os.path.dirname(os.path.dirname(__file__)), "resources", "tessdata"))
+    for cand in cands:
+        if os.path.isfile(os.path.join(cand, "spa.traineddata")) and os.path.isfile(os.path.join(cand, "eng.traineddata")):
+            return cand
     return None
 
 
