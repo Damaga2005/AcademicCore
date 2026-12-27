@@ -15,7 +15,8 @@ Item {
     Accessible.name: "Gráfica 3D"
     Accessible.description: model ? model.summary : ""
 
-    Scene3DModel { id: model; objectName: "sceneModel" }
+    Scene3DModel { id: model; objectName: "sceneModel"; onChanged: if (model.softwareFallback) fallbackCanvas.requestPaint() }
+    Connections { target: Theme; function onValueChanged() { if (model.softwareFallback) fallbackCanvas.requestPaint() } }
     onWidthChanged: model.resize(width, height)
     onHeightChanged: model.resize(width, height)
     Component.onCompleted: model.resize(width, height)
@@ -23,7 +24,7 @@ Item {
     View3D {
         id: view3d
         anchors.fill: parent
-        visible: !model.empty
+        visible: !model.empty && !model.softwareFallback
         environment: SceneEnvironment {
             backgroundMode: SceneEnvironment.Transparent
             antialiasingMode: SceneEnvironment.MSAA
@@ -70,6 +71,26 @@ Item {
                     lighting: PrincipledMaterial.NoLighting
                 }
             }
+        }
+    }
+
+    // Respaldo automático solo en plataformas sin GPU (offscreen / software)
+    Canvas {
+        id: fallbackCanvas
+        anchors.fill: parent
+        visible: !model.empty && model.softwareFallback
+        onPaint: {
+            var c = getContext("2d")
+            c.reset()
+            var s = model.scene
+            if (!s || s.empty) return
+            function path(points) {
+                c.beginPath(); c.moveTo(points[0][0], points[0][1])
+                for (var i = 1; i < points.length; i++) c.lineTo(points[i][0], points[i][1])
+            }
+            s.faces.forEach(function(f) { c.fillStyle = f.color; path(f.points); c.closePath(); c.fill() })
+            c.lineWidth = 2
+            s.curves.forEach(function(k) { c.strokeStyle = k.color; k.lines.forEach(function(l) { path(l); c.stroke() }) })
         }
     }
 

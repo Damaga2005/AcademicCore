@@ -7,10 +7,11 @@ Mantiene además ``PlotView3D`` como modelo de marco/leyenda/accesibilidad y pro
 from __future__ import annotations
 
 import math
+import os
 import struct
 
 from PySide6.QtCore import Property, QByteArray, QObject, Signal, Slot
-from PySide6.QtGui import QColor, QVector3D
+from PySide6.QtGui import QColor, QGuiApplication, QVector3D
 from PySide6.QtQml import qmlRegisterType
 from PySide6.QtQuick3D import QQuick3DGeometry
 
@@ -206,6 +207,14 @@ class Scene3DModel(QObject):
     @Property(bool, notify=changed)
     def hasCurves(self) -> bool:  # noqa: N802
         return self._has_curves
+
+    @Property(bool, constant=True)
+    def softwareFallback(self) -> bool:  # noqa: N802
+        """Usa respaldo Canvas 2D solo en plataformas sin GPU (offscreen/minimal/software); en escritorio usa QtQuick3D GPU."""
+        return (
+            QGuiApplication.platformName() in ("offscreen", "minimal")
+            or os.environ.get("QT_QUICK_BACKEND", "").lower() == "software"
+        )
 
     @Property(bool, notify=changed)
     def empty(self) -> bool:
