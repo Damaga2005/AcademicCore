@@ -10,6 +10,7 @@ Incluye: Helpers compartidos: _en_q_raiz, _pliega, _limpio, _raices_impares, _ce
 from __future__ import annotations
 
 from fractions import Fraction
+from functools import lru_cache
 
 from academic_core.domain.circuits.mathlab import expresiones_ast
 from academic_core.domain.circuits.mathlab import mvexpr_evaluacion_especiales
@@ -181,14 +182,12 @@ def _pliega(e: expresiones_ast.Expr) -> expresiones_ast.Expr:
     return e
 
 
-def _limpio(e: expresiones_ast.Expr) -> expresiones_ast.Expr:
+_ATOMICOS_LIMPIO = (expresiones_ast.Num, expresiones_ast.Sym, expresiones_ast.Const)
+
+
+@lru_cache(maxsize=8192)
+def _limpio_puro(e: expresiones_ast.Expr) -> expresiones_ast.Expr:
     from academic_core.domain.circuits.mathlab import calculators as K
-
-    if _FIN[0] is not None:
-        import time
-
-        if time.monotonic() > _FIN[0]:
-            raise NoSe("el cálculo del límite excede el tiempo máximo: no sé darlo exacto")
 
     e = _raices_impares(_pliega(e))
     try:
@@ -196,6 +195,18 @@ def _limpio(e: expresiones_ast.Expr) -> expresiones_ast.Expr:
     except Exception:  # noqa: BLE001
         return e
     return r if len(mvexpr_presentacion.text(r)) <= len(mvexpr_presentacion.text(e)) else e
+
+
+def _limpio(e: expresiones_ast.Expr) -> expresiones_ast.Expr:
+    if _FIN[0] is not None:
+        import time
+
+        if time.monotonic() > _FIN[0]:
+            raise NoSe("el cálculo del límite excede el tiempo máximo: no sé darlo exacto")
+
+    if type(e) in _ATOMICOS_LIMPIO:
+        return e
+    return _limpio_puro(e)
 
 
 def _raices_impares(e: expresiones_ast.Expr) -> expresiones_ast.Expr:

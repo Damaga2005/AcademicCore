@@ -12,6 +12,7 @@ from __future__ import annotations
 import functools
 
 from fractions import Fraction
+from functools import lru_cache
 from academic_core.errors import ValidationError
 from academic_core.domain.circuits.mathlab.mvexpr_base import (MAX_TEXT)
 from academic_core.domain.circuits.mathlab.expresiones_ast import (Add, Call, Const, Derivative, Div, Expr, Integral, Limit, Mul, Neg, Num, Pow, RealRoot, Root, RootSum, Sub, Sum, Sym, invalid, no_rule)
@@ -229,6 +230,14 @@ def _print(e: Expr, power: str, style: str) -> str:
     raise no_rule(f"no se sabe imprimir {type(e).__name__}")
 
 
+@lru_cache(maxsize=8192)
+def _text_cached(e: Expr) -> str:
+    out = _print(e, "^", "text")
+    if len(out) > MAX_TEXT:
+        raise invalid("EXPRESSION_LIMIT", f"la expresión crece a más de {MAX_TEXT} caracteres")
+    return out
+
+
 def text(e: Expr) -> str:
     """Canonical ASCII form. ``parse(text(e)) == e`` for every node type.
 
@@ -238,10 +247,7 @@ def text(e: Expr) -> str:
     exact value the engine produces. Refusing it here would have been tidier and
     wrong.
     """
-    out = _print(e, "^", "text")
-    if len(out) > MAX_TEXT:
-        raise invalid("EXPRESSION_LIMIT", f"la expresión crece a más de {MAX_TEXT} caracteres")
-    return out
+    return _text_cached(e)
 
 
 def pretty(e: Expr) -> str:

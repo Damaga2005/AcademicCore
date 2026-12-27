@@ -15,6 +15,44 @@ from functools import lru_cache
 from academic_core.domain.circuits.mathlab.expresiones_ast import (Add, Call, Const, Derivative, Div, Expr, Integral, Limit, Mul, Neg, Num, Pow, RealRoot, Root, RootSum, Sub, Sum, Sym, no_rule)
 
 
+_SIN_VALOR = frozenset((Sym, Const, Integral, Limit, Sum, Derivative, RootSum, RealRoot))
+
+
+@lru_cache(maxsize=8192)
+def _exact_value_compuesto(e: Expr) -> Fraction | None:
+    t = type(e)
+    if t is Neg:
+        v = exact_value(e.arg)
+        return None if v is None else -v
+    if t is Pow:
+        b, x = exact_value(e.base), exact_value(e.exponent)
+        if b is None or x is None or x.denominator != 1 or abs(x) > 64 or (b == 0 and x < 0):
+            return None
+        return b ** int(x)
+    if t is Root:
+        r = exact_value(e.radicand)
+        if r is None or e.degree > 32:
+            return None
+        if r >= 0:
+            return _exact_root(r, e.degree)
+        if e.degree % 2 == 0:
+            return None
+        k = _exact_root(-r, e.degree)
+        return None if k is None else -k
+    if t is Call:
+        return _entero_exacto(e)
+    a, b = exact_value(e.left), exact_value(e.right)
+    if a is None or b is None:
+        return None
+    if t is Add:
+        return a + b
+    if t is Sub:
+        return a - b
+    if t is Mul:
+        return a * b
+    return None if b == 0 else a / b
+
+
 def exact_value(e: Expr) -> Fraction | None:
     """Exact rational value of a *closed* expression, or ``None``.
 
@@ -27,51 +65,16 @@ def exact_value(e: Expr) -> Fraction | None:
     hides the mistake one frame later, in whatever arithmetic was meant to receive
     an expression, as an attribute error about ``left``.
     """
+    t = type(e)
+    if t is Num:
+        return e.value
+    if t in _SIN_VALOR:
+        return None
     if not isinstance(e, Expr):
         raise no_rule(
-            f"exact_value recibe una expresión y recibió {type(e).__name__}; "
+            f"exact_value recibe una expresión y recibió {t.__name__}; "
             f"envuélvelo con Num({e!r})")
-    """Exact rational value of a closed expression, or ``None``.
-
-    ``None`` means "not an exact rational": a variable, a transcendental
-    function, ``pi``/``e``/``i``, or a root that is not exact.
-    """
-    if isinstance(e, Num):
-        return e.value
-    if isinstance(e, (Sym, Const, Integral, Limit, Sum, Derivative, RootSum, RealRoot)):
-        # a calculus object is a *function*, not a number: it is never a value
-        return None
-    if isinstance(e, Neg):
-        v = exact_value(e.arg)
-        return None if v is None else -v
-    if isinstance(e, Pow):
-        b, x = exact_value(e.base), exact_value(e.exponent)
-        if b is None or x is None or x.denominator != 1 or abs(x) > 64 or (b == 0 and x < 0):
-            return None
-        return b ** int(x)
-    if isinstance(e, Root):
-        r = exact_value(e.radicand)
-        if r is None or e.degree > 32:
-            return None
-        if r >= 0:
-            k = _exact_root(r, e.degree)
-            return k
-        if e.degree % 2 == 0:
-            return None  # no real even root of a negative number
-        k = _exact_root(-r, e.degree)
-        return None if k is None else -k
-    if isinstance(e, Call):
-        return _entero_exacto(e)
-    a, b = exact_value(e.left), exact_value(e.right)
-    if a is None or b is None:
-        return None
-    if isinstance(e, Add):
-        return a + b
-    if isinstance(e, Sub):
-        return a - b
-    if isinstance(e, Mul):
-        return a * b
-    return None if b == 0 else a / b
+    return _exact_value_compuesto(e)
 
 
 def _entero_exacto(e: "Call") -> Fraction | None:

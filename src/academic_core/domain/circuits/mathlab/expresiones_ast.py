@@ -63,11 +63,25 @@ class Add(Expr):
     left: Expr
     right: Expr
 
+    def __hash__(self) -> int:
+        h = self.__dict__.get("_h")
+        if h is None:
+            h = hash((Add, self.left, self.right))
+            object.__setattr__(self, "_h", h)
+        return h
+
 
 @dataclass(frozen=True)
 class Sub(Expr):
     left: Expr
     right: Expr
+
+    def __hash__(self) -> int:
+        h = self.__dict__.get("_h")
+        if h is None:
+            h = hash((Sub, self.left, self.right))
+            object.__setattr__(self, "_h", h)
+        return h
 
 
 @dataclass(frozen=True)
@@ -75,11 +89,25 @@ class Mul(Expr):
     left: Expr
     right: Expr
 
+    def __hash__(self) -> int:
+        h = self.__dict__.get("_h")
+        if h is None:
+            h = hash((Mul, self.left, self.right))
+            object.__setattr__(self, "_h", h)
+        return h
+
 
 @dataclass(frozen=True)
 class Div(Expr):
     left: Expr
     right: Expr
+
+    def __hash__(self) -> int:
+        h = self.__dict__.get("_h")
+        if h is None:
+            h = hash((Div, self.left, self.right))
+            object.__setattr__(self, "_h", h)
+        return h
 
 
 @dataclass(frozen=True)
@@ -87,10 +115,24 @@ class Pow(Expr):
     base: Expr
     exponent: Expr
 
+    def __hash__(self) -> int:
+        h = self.__dict__.get("_h")
+        if h is None:
+            h = hash((Pow, self.base, self.exponent))
+            object.__setattr__(self, "_h", h)
+        return h
+
 
 @dataclass(frozen=True)
 class Neg(Expr):
     arg: Expr
+
+    def __hash__(self) -> int:
+        h = self.__dict__.get("_h")
+        if h is None:
+            h = hash((Neg, self.arg))
+            object.__setattr__(self, "_h", h)
+        return h
 
 
 @dataclass(frozen=True)
@@ -100,6 +142,13 @@ class Call(Expr):
     name: str
     args: tuple[Expr, ...]
 
+    def __hash__(self) -> int:
+        h = self.__dict__.get("_h")
+        if h is None:
+            h = hash((Call, self.name, self.args))
+            object.__setattr__(self, "_h", h)
+        return h
+
 
 @dataclass(frozen=True)
 class Root(Expr):
@@ -107,6 +156,13 @@ class Root(Expr):
 
     degree: int
     radicand: Expr
+
+    def __hash__(self) -> int:
+        h = self.__dict__.get("_h")
+        if h is None:
+            h = hash((Root, self.degree, self.radicand))
+            object.__setattr__(self, "_h", h)
+        return h
 
 
 @dataclass(frozen=True)

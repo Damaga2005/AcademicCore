@@ -85,9 +85,10 @@ _ALSO = {
 
 @lru_cache(maxsize=1)
 def operations() -> tuple[str, ...]:
-    """Todas las operaciones registradas (cargar los módulos las registra)."""
+    """Todas las operaciones registradas (solo importa los módulos registradores ``calculadoras_*``)."""
     for m in pkgutil.iter_modules(_ml.__path__):
-        importlib.import_module(f"{_ml.__name__}.{m.name}")
+        if m.name.startswith("calculadoras_"):
+            importlib.import_module(f"{_ml.__name__}.{m.name}")
     return C.operaciones()
 
 
