@@ -203,13 +203,23 @@ _ORDINALS = {"primer": 1, "segund": 2, "tercer": 3, "cuart": 4, "quint": 5, "sex
 _PARTICLES = {"proton": (1.67262192369e-27, _E), "electron": (9.1093837015e-31, -_E), "positron": (9.1093837015e-31, _E), "neutron": (1.67492749804e-27, 0.0), "alfa": (6.6446573357e-27, 2 * _E), "deuteron": (3.3435837724e-27, _E)}
 
 
-def fold(text: str) -> str:
-    """Minúsculas y sin tildes, con la misma longitud."""
+_WORD_RE = re.compile(r"[a-z0-9]+")
+
+
+@lru_cache(maxsize=4096)
+def _fold_non_ascii(text: str) -> str:
     out = []
     for c in text:
         d = unicodedata.normalize("NFD", c)
         out.append(d[0].lower() if len(d) > 1 and unicodedata.combining(d[1]) else c.lower() if len(c.lower()) == 1 else c)
     return "".join(out)
+
+
+def fold(text: str) -> str:
+    """Minúsculas y sin tildes, con la misma longitud."""
+    if text.isascii():
+        return text.lower()
+    return _fold_non_ascii(text)
 
 
 @dataclass(frozen=True)
@@ -391,21 +401,36 @@ def _titles() -> tuple[dict[str, set[str]], dict[str, int]]:
 
 
 def _scores(text: str) -> dict[tuple[str, str], tuple[float, str]]:
-    words = re.findall(r"[a-z0-9]+", fold(text))
+    words = _WORD_RE.findall(fold(text))
+    word_set = set(words)
     found: dict[tuple[str, str], tuple[float, str]] = {}
     for op, case, alts in _rules():
         for need, never in alts:
-            hits = [next((w for w in words if w == n or len(n) > 2 and w.startswith(n)), "") for n in need]
-            if all(hits) and not any(w.startswith(n) for n in never for w in words):
+            hits = []
+            ok = True
+            for n in need:
+                if n in word_set:
+                    hits.append(n)
+                elif len(n) > 2:
+                    h = next((w for w in words if w.startswith(n)), "")
+                    if not h:
+                        ok = False
+                        break
+                    hits.append(h)
+                else:
+                    ok = False
+                    break
+            if ok and not any(w.startswith(n) for n in never for w in words):
                 score = 10.0 + 6.0 * len(need)
                 if score > found.get((op, case), (0.0, ""))[0]:
                     found[(op, case)] = (score, ", ".join(dict.fromkeys(hits)))
     titles, count = _titles()
     said = set(_tokens(text))
+    said_pref5 = {s[:5] for s in said if len(s) > 4}
     for op, ws in titles.items():
         if op in ("despeje_de_formulas", "ecuacion_de_onda", "cuerpos_en_el_plano"):  # esas las lee physics_phrases, que no supone datos
             continue
-        both = {w for w in ws if any(w == s or len(w) > 4 and len(s) > 4 and w[:5] == s[:5] for s in said)}
+        both = {w for w in ws if w in said or (len(w) > 4 and w[:5] in said_pref5)}
         if both:
             extra = sum(4.0 / math.sqrt(count[w]) for w in both)
             mine = [k for k in found if k[0] == op]

@@ -10,11 +10,15 @@ from academic_core.application.physics_board import Point
 
 def _field(charges: list, x: float, y: float) -> Point:
     ex = ey = 0.0
+    sqrt = math.sqrt
     for q, cx, cy in charges:
-        d = math.hypot(x - cx, y - cy)
-        if d:
-            ex += q * (x - cx) / d**3
-            ey += q * (y - cy) / d**3
+        dx = x - cx
+        dy = y - cy
+        d2 = dx * dx + dy * dy
+        if d2:
+            inv = q / (d2 * sqrt(d2))
+            ex += inv * dx
+            ey += inv * dy
     return ex, ey
 
 
