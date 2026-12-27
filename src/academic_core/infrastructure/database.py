@@ -79,6 +79,7 @@ class Database:
     def __init__(self, path: str | Path):
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
+        self._schema_ready = False
 
     def connect(self) -> sqlite3.Connection:
         cx = sqlite3.connect(self.path, timeout=10.0, isolation_level=None)
@@ -99,6 +100,10 @@ class Database:
             # locked` here immediately (busy_timeout not yet in effect) instead
             # of waiting for the winner to finish.
             cx.execute("PRAGMA busy_timeout=10000")
+            cx.execute("PRAGMA synchronous=NORMAL")
+            if self._schema_ready and self.path.exists():
+                _initialized = True
+                return cx
             # Switching a brand-new file into WAL mode takes a lock of its own
             # to write the WAL header, and on some SQLite builds that specific
             # lock acquisition can return SQLITE_BUSY without going through the
@@ -159,6 +164,7 @@ class Database:
                     else:
                         cx.execute("COMMIT")
             profile.mark("bd:esquema_listo")
+            self._schema_ready = True
             _initialized = True
             return cx
         finally:
