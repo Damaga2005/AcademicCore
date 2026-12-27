@@ -238,6 +238,54 @@ def test_math_photo_equation_system_lines():
     assert "x = 2" in joined and "y = 1" in joined
 
 
+def test_math_photo_venn_visual_without_keywords():
+    """Diagrama de Venn dibujado (2 círculos solapados con 8, 4 y 11, sin la palabra 'Venn')."""
+    if vision.tesseract() is None:
+        pytest.skip("tesseract no disponible")
+    img = Image.new("RGB", (720, 420), "white")
+    d = ImageDraw.Draw(img)
+    f = _font(42)
+    # Dos círculos solapados centrados en (270, 210) y (450, 210), radio 140
+    d.ellipse((130, 70, 410, 350), outline="black", width=5)
+    d.ellipse((310, 70, 590, 350), outline="black", width=5)
+    d.text((205, 185), "8", fill="black", font=f)
+    d.text((345, 185), "4", fill="black", font=f)
+    d.text((480, 185), "11", fill="black", font=f)
+
+    fig = math_photo.leer_figura_matematica(_to_png(img))
+    assert fig.tipo == "venn"
+    res = math_solver.solve(fig.op, fig.entry)
+    assert res.seal["id"] == "ok"
+    assert "23" in " ".join(r["text"] for r in res.rows)
+
+
+def test_math_photo_isometric_cube_visual_without_keywords():
+    """Cubo isométrico 3D dibujado (silueta hexagonal + aristas interiores + cota '5', sin la palabra 'Cubo')."""
+    if vision.tesseract() is None:
+        pytest.skip("tesseract no disponible")
+    img = Image.new("RGB", (600, 460), "white")
+    d = ImageDraw.Draw(img)
+    f = _font(40)
+    # Vértices de cubo isométrico centrado en (280, 220)
+    top = (280, 90)
+    tr = (400, 155)
+    br = (400, 285)
+    bot = (280, 350)
+    bl = (160, 285)
+    tl = (160, 155)
+    mid = (280, 220)
+    d.polygon([top, tr, br, bot, bl, tl], outline="black", width=5)
+    d.line([tl, mid, tr], fill="black", width=4)
+    d.line([mid, bot], fill="black", width=4)
+    d.text((425, 200), "5", fill="black", font=f)
+
+    fig = math_photo.leer_figura_matematica(_to_png(img))
+    assert fig.tipo == "solido_3d"
+    res = math_solver.solve(fig.op, fig.entry)
+    assert res.seal["id"] == "ok"
+    assert "125" in " ".join(r["text"] for r in res.rows)
+
+
 def test_math_photo_fails_closed_on_blank():
     if vision.tesseract() is None:
         pytest.skip("tesseract no disponible")

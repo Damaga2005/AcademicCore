@@ -546,6 +546,14 @@ def leer_figura_imagen(datos: bytes) -> FiguraMatematica:
     if (reg := _leer_tabla_regresion(gris, binaria, palabras, texto_all)) is not None:
         return reg
 
+    # 2b. Diagrama de Venn visual (2 círculos solapados + números en L, M, R, sin requerir palabra clave)
+    if (venn_v := _leer_venn_visual(gris, binaria)) is not None:
+        return venn_v
+
+    # 2c. Cubo/ortoedro isométrico visual (silueta hexagonal con aristas 3D interiores + cotas)
+    if (sol_v := _leer_solido_3d_visual(gris, binaria, palabras)) is not None:
+        return sol_v
+
     # 3. Figura geométrica principal (triángulo, rectángulo/cuadrado, trapecio, polígono regular, círculo)
     forma = _detectar_forma_principal(binaria, cajas_texto)
     if forma is not None:
@@ -664,6 +672,140 @@ def leer_figura_imagen(datos: bytes) -> FiguraMatematica:
         return extra
 
     raise FiguraMatematicaError("no se reconoció una figura geométrica con cotas suficientes, grafo, matriz ni sistema en la imagen")
+
+
+def _leer_venn_visual(gris, binaria) -> FiguraMatematica | None:
+    """Detecta visualmente 2 círculos solapados (diagrama de Venn sin palabra clave) y lee los números en L, M y R."""
+    cv2, np = V._cv()
+    h, w = gris.shape[:2]
+    blur = cv2.GaussianBlur(gris, (5, 5), 1.2)
+    min_r = max(25, min(h, w) // 8)
+    max_r = int(min(h, w) * 0.45)
+    circles = cv2.HoughCircles(
+        blur,
+        cv2.HOUGH_GRADIENT,
+        dp=1.2,
+        minDist=max(20, min_r // 2),
+        param1=100,
+        param2=32,
+        minRadius=min_r,
+        maxRadius=max_r,
+    )
+    if circles is None or len(circles[0]) < 2:
+        return None
+    # Buscar un par de círculos de radio similar que se solapen (HoughCircles ya ordena por votos)
+    par = None
+    cand = circles[0][:8]
+    for i in range(len(cand)):
+        for j in range(i + 1, len(cand)):
+            x1, y1, r1 = float(cand[i][0]), float(cand[i][1]), float(cand[i][2])
+            x2, y2, r2 = float(cand[j][0]), float(cand[j][1]), float(cand[j][2])
+            dist = math.hypot(x2 - x1, y2 - y1)
+            if max(r1, r2) / max(1.0, min(r1, r2)) > 1.35:
+                continue
+            if 0.35 * min(r1, r2) < dist < 0.92 * (r1 + r2) and abs(y1 - y2) < 0.45 * max(r1, r2):
+                par = ((x1, y1, r1), (x2, y2, r2)) if x1 <= x2 else ((x2, y2, r2), (x1, y1, r1))
+                break
+        if par is not None:
+            break
+    if par is None:
+        return None
+    (x1, y1, r1), (x2, y2, r2) = par
+    # Borrar las dos circunferencias y leer los números en los 3 recortes (L, M, R) con psm=7/10
+    limpia = gris.copy()
+    cv2.circle(limpia, (int(round(x1)), int(round(y1))), int(round(r1)), 255, thickness=14)
+    cv2.circle(limpia, (int(round(x2)), int(round(y2))), int(round(r2)), 255, thickness=14)
+    dist = math.hypot(x2 - x1, y2 - y1)
+    half_box_x = max(24, int(min(r1, r2) * 0.36))
+    half_box_y = max(28, int(min(r1, r2) * 0.42))
+    centros_reg = {
+        "L": (x1 - 0.35 * r1, y1),
+        "M": (0.5 * (x1 + x2), 0.5 * (y1 + y2)),
+        "R": (x2 + 0.35 * r2, y2),
+    }
+    # Evitar solape entre L/M/R si los círculos están muy cerca
+    if dist < 2 * half_box_x:
+        half_box_x = max(18, int(dist * 0.42))
+    regiones: dict[str, int] = {}
+    for key, (rx, ry) in centros_reg.items():
+        x0, y0 = max(0, int(rx - half_box_x)), max(0, int(ry - half_box_y))
+        x1b, y1b = min(w, int(rx + half_box_x)), min(h, int(ry + half_box_y))
+        rec = limpia[y0:y1b, x0:x1b]
+        if rec.size == 0:
+            continue
+        rec_pad = cv2.copyMakeBorder(rec, 20, 20, 20, 20, cv2.BORDER_CONSTANT, value=255)
+        leidas = V.palabras(rec_pad, psm=7, idioma="eng") or V.palabras(rec_pad, psm=10, idioma="eng")
+        for pw in leidas:
+            s = pw.texto.strip().strip(".,;:")
+            if re.fullmatch(r"\d+", s):
+                regiones[key] = int(s)
+                break
+    if set(regiones) != {"L", "M", "R"}:
+        return None
+    L_val, M_val, R_val = regiones["L"], regiones["M"], regiones["R"]
+    return FiguraMatematica(
+        tipo="venn",
+        op="evaluar",
+        entry=f"{L_val}+{M_val}+{R_val}",
+        why=f"Diagrama de Venn visual (solo A={L_val}, A∩B={M_val}, solo B={R_val}): |A∪B|={L_val + M_val + R_val}, |A|={L_val + M_val}, |B|={R_val + M_val}",
+        avisos=("Diagrama de Venn reconocido visualmente desde imagen: revisa los 3 cardinales.",),
+    )
+
+
+def _leer_solido_3d_visual(gris, binaria, palabras: list[V.PalabraOCR]) -> FiguraMatematica | None:
+    """Detecta visualmente un cubo/ortoedro isométrico (silueta hexagonal con aristas interiores) y lee sus cotas."""
+    cv2, np = V._cv()
+    contornos, _ = cv2.findContours(binaria, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    if not contornos:
+        return None
+    mejor = max(contornos, key=cv2.contourArea)
+    h, w = binaria.shape[:2]
+    area = cv2.contourArea(mejor)
+    if area < h * w * 0.04:
+        return None
+    peri = cv2.arcLength(mejor, True)
+    approx = cv2.approxPolyDP(mejor, 0.025 * peri, True)
+    if len(approx) != 6 or not cv2.isContourConvex(approx):
+        return None
+    # Verificar que haya trazos interiores dentro del hexágono (aristas 3D del cubo/ortoedro, no un hexágono plano vacío)
+    mask = np.zeros_like(binaria)
+    cv2.drawContours(mask, [approx], -1, 255, thickness=-1)
+    eroded = cv2.erode(mask, np.ones((19, 19), np.uint8))
+    interior_ink = int(np.count_nonzero(cv2.bitwise_and(binaria, eroded)))
+    if interior_ink < max(40, int(peri * 0.25)):
+        return None
+    nums: list[float] = []
+    fuentes = list(palabras)
+    if not any(re.fullmatch(r"(?:[abcL]\s*=\s*)?\d+(?:[.,]\d+)?", pw.texto.strip(), re.I) for pw in fuentes):
+        fuentes.extend(_leer_etiquetas_recortadas(gris, binaria, mejor))
+    for pw in fuentes:
+        s = pw.texto.strip().replace(",", ".")
+        m = re.fullmatch(r"(?:[abcL]\s*=\s*)?(\d+(?:\.\d+)?)", s, re.I)
+        if m:
+            v = float(m[1])
+            if v > 0:
+                nums.append(v)
+    if not nums:
+        return None
+    if len(nums) >= 3:
+        a, b, c = nums[0], nums[1], nums[2]
+        astr, bstr, cstr = (str(int(x)) if x == int(x) else f"{x:g}" for x in (a, b, c))
+        return FiguraMatematica(
+            tipo="solido_3d",
+            op="evaluar",
+            entry=f"{astr}*{bstr}*{cstr}",
+            why=f"Ortoedro 3D reconocido visualmente ({astr} × {bstr} × {cstr}): volumen V = {astr}·{bstr}·{cstr}",
+            avisos=("Sólido 3D reconocido visualmente desde imagen: revisa las cotas.",),
+        )
+    a = nums[0]
+    astr = str(int(a)) if a == int(a) else f"{a:g}"
+    return FiguraMatematica(
+        tipo="solido_3d",
+        op="evaluar",
+        entry=f"({astr})^3",
+        why=f"Cubo 3D reconocido visualmente (arista a = {astr}): volumen V = {astr}³",
+        avisos=("Cubo 3D reconocido visualmente desde imagen: revisa la arista.",),
+    )
 
 
 def _leer_solido_venn_o_area(texto: str) -> FiguraMatematica | None:
