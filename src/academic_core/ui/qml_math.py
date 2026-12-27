@@ -296,21 +296,16 @@ class MathBridge(_Saved):
     def fromPhotoFile(self, path: str) -> None:  # noqa: N802
         from pathlib import Path
 
-        from academic_core.application import statement_ocr as O
-
         try:
             data = Path(path).read_bytes()
-            res = O.leer_enunciado_pdf(data) if path.lower().endswith(".pdf") else O.leer_enunciado_imagen(data)
         except Exception as exc:  # noqa: BLE001 — frontera con la interfaz
             self._message = str(exc)
             self.changed.emit()
             return
-        self.detect(" ".join(res.texto.split()))
+        self._loadPhotoBytes(data, is_pdf=path.lower().endswith(".pdf"))
 
     @Slot()
     def fromClipboard(self) -> None:  # noqa: N802
-        from academic_core.application import statement_ocr as O
-
         from .qml_clipboard import clipboard_image_png
 
         data = clipboard_image_png()
@@ -318,13 +313,39 @@ class MathBridge(_Saved):
             self._message = "No hay ninguna imagen en el portapapeles (captura con Win+Shift+S)."
             self.changed.emit()
             return
+        self._loadPhotoBytes(data, is_pdf=False)
+
+    def _loadPhotoBytes(self, data: bytes, *, is_pdf: bool) -> None:  # noqa: N802
+        from academic_core.application import math_photo as MP
+        from academic_core.application import statement_ocr as O
+
         try:
-            res = O.leer_enunciado_imagen(data, dominio="matematicas")
-        except Exception as exc:  # noqa: BLE001
-            self._message = str(exc)
-            self.changed.emit()
+            res = O.leer_enunciado_pdf(data, dominio="matematicas") if is_pdf else O.leer_enunciado_imagen(data, dominio="matematicas")
+            texto = " ".join(res.texto.split())
+        except Exception:  # noqa: BLE001
+            texto = ""
+        if texto:
+            guesses = D.detect(texto)
+            if guesses:
+                self.detect(texto)
+                return
+        if not is_pdf:
+            try:
+                fig = MP.leer_figura_matematica(data)
+            except Exception as exc:  # noqa: BLE001
+                if texto:
+                    self.detect(texto)
+                else:
+                    self._message = str(exc)
+                    self.changed.emit()
+                return
+            self._typed, self._guess = fig.why, 0
+            self._guesses = [D.Guess(fig.op, fig.entry, fig.why)]
+            self._unread, self._other_lab = (), {}
+            self._second.forget()
+            self.guessed.emit()
             return
-        self.detect(" ".join(res.texto.split()))
+        self.detect(texto)
 
     @Property(QObject, constant=True)
     def second(self) -> EquationReader:

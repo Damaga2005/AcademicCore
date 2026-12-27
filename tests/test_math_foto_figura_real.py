@@ -1,0 +1,246 @@
+# SPDX-License-Identifier: MIT
+"""Pruebas reales con OpenCV + Tesseract sobre figuras matemáticas, grafos, matrices, tablas y sistemas dibujados en PNG."""
+
+from __future__ import annotations
+
+import io
+import math
+import os
+
+import pytest
+from PIL import Image, ImageDraw, ImageFont
+
+from academic_core.application import math_photo, math_solver
+from academic_core.infrastructure import math_foto_figura as MF
+from academic_core.infrastructure import vision
+
+_FONT_WIN = r"C:\Windows\Fonts\arial.ttf"
+
+
+def _font(px: int):
+    if os.path.isfile(_FONT_WIN):
+        return ImageFont.truetype(_FONT_WIN, px)
+    return ImageFont.load_default()
+
+
+def _to_png(img: Image.Image) -> bytes:
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    return buf.getvalue()
+
+
+def test_math_photo_triangle_3_4_5():
+    if vision.tesseract() is None:
+        pytest.skip("tesseract no disponible")
+    img = Image.new("RGB", (760, 540), "white")
+    d = ImageDraw.Draw(img)
+    f = _font(32)
+    pts = [(160, 420), (560, 420), (160, 120)]
+    d.polygon(pts, outline="black", width=4)
+    d.text((100, 260), "3", fill="black", font=f)
+    d.text((345, 438), "4", fill="black", font=f)
+    d.text((385, 225), "5", fill="black", font=f)
+
+    fig = math_photo.leer_figura_matematica(_to_png(img))
+    assert fig.tipo == "triangulo" and fig.op == "triangulo"
+    res = math_solver.solve(fig.op, fig.entry)
+    assert res.seal["id"] == "ok"
+    joined = " ".join(r["text"] for r in res.rows)
+    assert "90°" in joined and "6" in joined
+
+
+def test_math_photo_triangle_sas_angle():
+    if vision.tesseract() is None:
+        pytest.skip("tesseract no disponible")
+    img = Image.new("RGB", (760, 540), "white")
+    d = ImageDraw.Draw(img)
+    f = _font(32)
+    pts = [(150, 420), (590, 420), (310, 130)]
+    d.polygon(pts, outline="black", width=4)
+    d.text((85, 240), "a = 5", fill="black", font=f)
+    d.text((340, 438), "b = 7", fill="black", font=f)
+    d.text((285, 250), "C = 60°", fill="black", font=f)
+
+    fig = math_photo.leer_figura_matematica(_to_png(img))
+    assert fig.tipo == "triangulo" and fig.op == "triangulo"
+    res = math_solver.solve(fig.op, fig.entry)
+    assert res.seal["id"] == "ok"
+
+
+def test_math_photo_rectangle_dimensions():
+    if vision.tesseract() is None:
+        pytest.skip("tesseract no disponible")
+    img = Image.new("RGB", (760, 480), "white")
+    d = ImageDraw.Draw(img)
+    f = _font(32)
+    d.rectangle([(160, 120), (580, 340)], outline="black", width=4)
+    d.text((355, 72), "8", fill="black", font=f)
+    d.text((605, 215), "5", fill="black", font=f)
+
+    fig = math_photo.leer_figura_matematica(_to_png(img))
+    assert fig.tipo == "rectangulo"
+    res = math_solver.solve(fig.op, fig.entry)
+    assert res.seal["id"] == "ok"
+    assert any("40" in r["text"] for r in res.rows)
+
+
+def test_math_photo_trapezoid():
+    if vision.tesseract() is None:
+        pytest.skip("tesseract no disponible")
+    img = Image.new("RGB", (760, 500), "white")
+    d = ImageDraw.Draw(img)
+    f = _font(32)
+    pts = [(220, 140), (540, 140), (640, 360), (120, 360)]
+    d.polygon(pts, outline="black", width=4)
+    d.text((350, 88), "b = 6", fill="black", font=f)
+    d.text((340, 382), "B = 10", fill="black", font=f)
+    d.text((355, 235), "h = 4", fill="black", font=f)
+
+    fig = math_photo.leer_figura_matematica(_to_png(img))
+    assert fig.tipo == "trapecio"
+    res = math_solver.solve(fig.op, fig.entry)
+    assert res.seal["id"] == "ok"
+    assert any("32" in r["text"] for r in res.rows)
+
+
+def test_math_photo_regular_hexagon():
+    if vision.tesseract() is None:
+        pytest.skip("tesseract no disponible")
+    img = Image.new("RGB", (680, 560), "white")
+    d = ImageDraw.Draw(img)
+    f = _font(32)
+    cx, cy, R = 340, 270, 150
+    pts = [(cx + R * math.cos(math.radians(60 * k)), cy + R * math.sin(math.radians(60 * k))) for k in range(6)]
+    d.polygon(pts, outline="black", width=4)
+    d.text((320, 440), "4", fill="black", font=f)
+
+    fig = math_photo.leer_figura_matematica(_to_png(img))
+    assert fig.tipo == "poligono"
+    res = math_solver.solve(fig.op, fig.entry)
+    assert res.seal["id"] == "ok"
+    assert any("24" in r["text"] for r in res.rows)
+
+
+def test_math_photo_circle_radius_and_diameter():
+    if vision.tesseract() is None:
+        pytest.skip("tesseract no disponible")
+    # Radio r = 6 -> 36 pi
+    img = Image.new("RGB", (640, 520), "white")
+    d = ImageDraw.Draw(img)
+    f = _font(32)
+    d.ellipse([(140, 90), (460, 410)], outline="black", width=4)
+    d.line([(300, 250), (460, 250)], fill="black", width=3)
+    d.text((335, 200), "r = 6", fill="black", font=f)
+
+    fig = math_photo.leer_figura_matematica(_to_png(img))
+    assert fig.tipo == "circulo"
+    res = math_solver.solve(fig.op, fig.entry)
+    assert res.seal["id"] == "ok"
+    assert any("36" in r["text"] and "π" in r["text"] for r in res.rows)
+
+    # Diámetro d = 10 -> r = 5 -> 25 pi
+    img2 = Image.new("RGB", (640, 520), "white")
+    d2 = ImageDraw.Draw(img2)
+    d2.ellipse([(140, 90), (460, 410)], outline="black", width=4)
+    d2.line([(140, 250), (460, 250)], fill="black", width=3)
+    d2.text((260, 200), "d = 10", fill="black", font=f)
+
+    fig2 = math_photo.leer_figura_matematica(_to_png(img2))
+    assert fig2.tipo == "circulo"
+    res2 = math_solver.solve(fig2.op, fig2.entry)
+    assert res2.seal["id"] == "ok"
+    assert any("25" in r["text"] and "π" in r["text"] for r in res2.rows)
+
+
+def test_math_photo_weighted_graph_dijkstra():
+    if vision.tesseract() is None:
+        pytest.skip("tesseract no disponible")
+    img = Image.new("RGB", (760, 520), "white")
+    d = ImageDraw.Draw(img)
+    f_node = _font(30)
+    f_w = _font(28)
+    nodes = {"A": (140, 260), "B": (380, 120), "C": (380, 400), "D": (620, 260)}
+    edges = [("A", "B", "4", (235, 145)), ("A", "C", "2", (235, 345)), ("C", "B", "1", (398, 245)), ("B", "D", "5", (510, 145))]
+    r = 34
+    for u, v, w_txt, (wx, wy) in edges:
+        d.line([nodes[u], nodes[v]], fill="black", width=4)
+        d.text((wx, wy), w_txt, fill="black", font=f_w)
+    for name, (cx, cy) in nodes.items():
+        d.ellipse([(cx - r, cy - r), (cx + r, cy + r)], fill="white", outline="black", width=4)
+        d.text((cx - 11, cy - 17), name, fill="black", font=f_node)
+
+    fig = math_photo.leer_figura_matematica(_to_png(img))
+    assert fig.tipo == "grafo" and fig.op == "grafo"
+    res = math_solver.solve(fig.op, fig.entry)
+    assert res.seal["id"] == "ok"
+
+
+def test_math_photo_matrix_determinant_and_brackets():
+    if vision.tesseract() is None:
+        pytest.skip("tesseract no disponible")
+    img = Image.new("RGB", (600, 340), "white")
+    d = ImageDraw.Draw(img)
+    f = _font(36)
+    d.text((40, 30), "Determinante:", fill="black", font=f)
+    # Corchetes verticales dibujados alrededor de la matriz
+    d.line([(145, 115), (145, 265)], fill="black", width=4)
+    d.line([(145, 115), (162, 115)], fill="black", width=4)
+    d.line([(145, 265), (162, 265)], fill="black", width=4)
+    d.line([(365, 115), (365, 265)], fill="black", width=4)
+    d.line([(348, 115), (365, 115)], fill="black", width=4)
+    d.line([(348, 265), (365, 265)], fill="black", width=4)
+    d.text((185, 130), "1", fill="black", font=f)
+    d.text((305, 130), "2", fill="black", font=f)
+    d.text((185, 205), "3", fill="black", font=f)
+    d.text((305, 205), "4", fill="black", font=f)
+
+    fig = math_photo.leer_figura_matematica(_to_png(img))
+    assert fig.tipo == "matriz" and fig.op == "matriz"
+    res = math_solver.solve(fig.op, fig.entry)
+    assert res.seal["id"] == "ok"
+    assert any("-2" in r["text"] or "−2" in r["text"] for r in res.rows)
+
+
+def test_math_photo_regression_table_xy():
+    if vision.tesseract() is None:
+        pytest.skip("tesseract no disponible")
+    img = Image.new("RGB", (520, 420), "white")
+    d = ImageDraw.Draw(img)
+    f = _font(32)
+    d.text((130, 50), "x", fill="black", font=f)
+    d.text((310, 50), "y", fill="black", font=f)
+    d.line([(80, 96), (400, 96)], fill="black", width=3)
+    for idx, (xv, yv) in enumerate([(1, 2), (2, 4), (3, 5), (4, 8)]):
+        y = 120 + idx * 60
+        d.text((130, y), str(xv), fill="black", font=f)
+        d.text((310, y), str(yv), fill="black", font=f)
+
+    fig = math_photo.leer_figura_matematica(_to_png(img))
+    assert fig.tipo == "regresion" and fig.op == "regresion"
+    res = math_solver.solve(fig.op, fig.entry)
+    assert res.seal["id"] == "ok"
+
+
+def test_math_photo_equation_system_lines():
+    if vision.tesseract() is None:
+        pytest.skip("tesseract no disponible")
+    img = Image.new("RGB", (620, 260), "white")
+    d = ImageDraw.Draw(img)
+    f = _font(36)
+    d.text((90, 65), "2x + y = 5", fill="black", font=f)
+    d.text((90, 145), "x - y = 1", fill="black", font=f)
+
+    fig = math_photo.leer_figura_matematica(_to_png(img))
+    assert fig.tipo == "sistema" and fig.op == "resolver"
+    res = math_solver.solve(fig.op, fig.entry)
+    assert res.seal["id"] == "ok"
+    joined = " ".join(r["text"] for r in res.rows)
+    assert "x = 2" in joined and "y = 1" in joined
+
+
+def test_math_photo_fails_closed_on_blank():
+    if vision.tesseract() is None:
+        pytest.skip("tesseract no disponible")
+    img = Image.new("RGB", (400, 300), "white")
+    with pytest.raises(MF.FiguraMatematicaError):
+        math_photo.leer_figura_matematica(_to_png(img))

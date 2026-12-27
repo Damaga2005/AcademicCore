@@ -1,0 +1,665 @@
+# SPDX-License-Identifier: MIT
+"""Lectura visual local de figuras matemáticas, grafos, matrices, tablas (x,y) y sistemas dibujados en imagen (OpenCV + Tesseract, sin red).
+
+Alcance declarado (fail-closed):
+- **Triángulos dibujados** con lados y/o ángulos etiquetados (SSS, SAS, ASA/AAS):
+  empareja cada etiqueta con su lado (a, b, c) o vértice opuesto (A, B, C) por geometría → ``triangulo``.
+- **Rectángulos y cuadrados dibujados** (4 ángulos ≈ 90°) con sus cotas → área, perímetro y diagonal (``evaluar``).
+- **Trapecios dibujados** (cuadrilátero convexo no rectangular con 3 cotas: bases y altura) → área ``((B+b)/2)*h`` (``evaluar``).
+- **Polígonos regulares dibujados** (pentágono, hexágono, heptágono, octógono con lado ``L``) → área exacta simbólica (``simplificar``).
+- **Círculos dibujados** con radio ``r`` o diámetro ``d`` → área exacta simbólica ``pi*(r)^2`` (``simplificar``).
+- **Grafos dibujados** (≥3 nodos circulares con etiqueta y aristas con o sin peso numérico) → ``grafo`` (``dijkstra``, ``kruskal`` o ``bfs``).
+- **Matrices numéricas** (2×2 a 5×5, con o sin corchetes ``[ ]`` / barras ``| |``) → ``matriz`` (``determinante``, ``inversa``, ``autovalores``, ``rango``, ``traza``).
+- **Tablas (x, y)** dibujadas con columnas ``x`` e ``y`` → ``regresion``.
+- **Sistemas de ecuaciones** en varias líneas (con o sin llave ``{`` dibujada) → ``resolver``.
+"""
+
+from __future__ import annotations
+
+import math
+import re
+from dataclasses import dataclass
+
+from academic_core.errors import InfrastructureError
+from academic_core.infrastructure import vision as V
+
+_NUM_RE = re.compile(
+    r"^(?:[a-zA-Zαβγ]\s*=\s*)?(?P<val>[-−]?\d+(?:[.,]\d+)?)\s*(?P<deg>°|º|deg|grados?)?(?:\s*(?:cm|mm|m|dm|km|u))?$",
+    re.IGNORECASE,
+)
+_PURE_NUM = re.compile(r"^[-−]?\d+(?:[.,]\d+)?$")
+_EQ_LINE = re.compile(r"^[0-9a-zA-Z\s+\-−*/^().=,]+$")
+
+_POLY_NAMES = {
+    5: "Pentágono regular",
+    6: "Hexágono regular",
+    7: "Heptágono regular",
+    8: "Octógono regular",
+}
+
+
+class FiguraMatematicaError(InfrastructureError):
+    """No se pudo reconocer una figura geométrica, grafo, matriz o sistema matemático válido en la imagen."""
+
+
+@dataclass(frozen=True)
+class FiguraMatematica:
+    tipo: str          # "triangulo", "rectangulo", "trapecio", "poligono", "circulo", "grafo", "matriz", "regresion", "sistema"
+    op: str            # operación de MathLab
+    entry: object      # entrada lista para math_solver.solve(op, entry)
+    why: str           # explicación legible para el usuario
+    avisos: tuple[str, ...]
+
+
+def _centro(c: V.Caja) -> tuple[float, float]:
+    return (c.x0 + c.x1) / 2.0, (c.y0 + c.y1) / 2.0
+
+
+def _dist_punto_segmento(px: float, py: float, ax: float, ay: float, bx: float, by: float) -> float:
+    vx, vy = bx - ax, by - ay
+    l2 = vx * vx + vy * vy
+    if l2 <= 1e-9:
+        return math.hypot(px - ax, py - ay)
+    t = max(0.0, min(1.0, ((px - ax) * vx + (py - ay) * vy) / l2))
+    return math.hypot(px - (ax + t * vx), py - (ay + t * vy))
+
+
+def _es_rectangulo_geom(pts: list[tuple[float, float]]) -> bool:
+    """Devuelve True si los 4 ángulos interiores del cuadrilátero están cerca de 90°."""
+    if len(pts) != 4:
+        return False
+    for i in range(4):
+        p0, p1, p2 = pts[i - 1], pts[i], pts[(i + 1) % 4]
+        v1 = (p0[0] - p1[0], p0[1] - p1[1])
+        v2 = (p2[0] - p1[0], p2[1] - p1[1])
+        n1, n2 = math.hypot(*v1), math.hypot(*v2)
+        if n1 < 1e-6 or n2 < 1e-6:
+            return False
+        cos_a = abs((v1[0] * v2[0] + v1[1] * v2[1]) / (n1 * n2))
+        if cos_a > 0.22:
+            return False
+    return True
+
+
+def _extraer_valores_ocr(palabras: list[V.PalabraOCR]) -> list[tuple[str, float, bool, V.Caja]]:
+    """Extrae (prefijo_letra, valor_float, es_angulo, caja) de las palabras OCR."""
+    out: list[tuple[str, float, bool, V.Caja]] = []
+    usadas: set[int] = set()
+    for i, w in enumerate(palabras):
+        if i in usadas:
+            continue
+        raw = w.texto.strip().strip(",;()[]|")
+        if not raw:
+            continue
+        pref = ""
+        if re.fullmatch(r"[a-zA-Zαβγ]=?", raw) and i + 1 < len(palabras):
+            idx_num = i + 1
+            while idx_num < len(palabras) and palabras[idx_num].texto.strip() in ("=", ":"):
+                idx_num += 1
+            if idx_num < len(palabras):
+                cand = palabras[idx_num].texto.strip().strip(",;")
+                m2 = _NUM_RE.match(cand)
+                if m2 and abs(_centro(palabras[idx_num].caja)[1] - _centro(w.caja)[1]) < max(w.caja.alto * 1.5, 28):
+                    pref = raw.rstrip("=")
+                    val = float(m2["val"].replace("−", "-").replace(",", "."))
+                    es_ang = bool(m2["deg"])
+                    out.append((pref, val, es_ang, palabras[idx_num].caja))
+                    usadas.update(range(i, idx_num + 1))
+                    continue
+        m = _NUM_RE.match(raw)
+        if m:
+            if "=" in raw:
+                pref = raw.split("=", 1)[0].strip()
+            val = float(m["val"].replace("−", "-").replace(",", "."))
+            es_ang = bool(m["deg"])
+            out.append((pref, val, es_ang, w.caja))
+            usadas.add(i)
+    return out
+
+
+def _detectar_grafo_visual(gris, binaria, texto_completo: str) -> FiguraMatematica | None:
+    """Detecta un grafo dibujado con >=3 nodos circulares etiquetados y aristas (con o sin peso)."""
+    cv2, np = V._cv()
+    h, w = binaria.shape[:2]
+    # Buscar contornos de círculos de nodo (tamaño medio: radio entre 14 y 75 px)
+    cnts, _ = cv2.findContours(binaria, cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE)
+    nodos_raw: list[tuple[float, float, float]] = []
+    for cnt in cnts:
+        area = float(cv2.contourArea(cnt))
+        if area < 600.0 or area > (h * w) * 0.12:
+            continue
+        peri = float(cv2.arcLength(cnt, True))
+        if peri <= 1e-6:
+            continue
+        circ = 4.0 * math.pi * area / (peri * peri)
+        if circ < 0.78:
+            continue
+        (cx, cy), rad = cv2.minEnclosingCircle(cnt)
+        if not (14.0 <= rad <= 75.0):
+            continue
+        # Evitar duplicados (borde interior y exterior del mismo círculo)
+        if any(math.hypot(cx - ox, cy - oy) < max(rad, orad) * 0.9 for ox, oy, orad in nodos_raw):
+            continue
+        nodos_raw.append((float(cx), float(cy), float(rad)))
+
+    if len(nodos_raw) < 3:
+        return None
+
+    # Leer la etiqueta dentro de cada círculo de nodo
+    nodos: list[tuple[str, float, float, float]] = []
+    for idx, (cx, cy, rad) in enumerate(nodos_raw):
+        inner = max(8, int(rad * 0.72))
+        x0, y0 = max(0, int(cx - inner)), max(0, int(cy - inner))
+        x1, y1 = min(w, int(cx + inner)), min(h, int(cy + inner))
+        rec = gris[y0:y1, x0:x1]
+        if rec.size == 0:
+            continue
+        rec_pad = cv2.copyMakeBorder(rec, 16, 16, 16, 16, cv2.BORDER_CONSTANT, value=255)
+        leidas = V.palabras(rec_pad, psm=10, idioma="eng") or V.palabras(rec_pad, psm=7, idioma="eng")
+        etiq = ""
+        for pw in leidas:
+            clean = re.sub(r"[^A-Za-z0-9]", "", pw.texto)
+            if clean:
+                etiq = clean.upper()[:2]
+                break
+        if not etiq:
+            etiq = chr(ord("A") + idx)
+        nodos.append((etiq, cx, cy, rad))
+
+    if len(nodos) < 3:
+        return None
+
+    # Detectar aristas: comprobar si hay tinta continua a lo largo del segmento entre cada par de nodos
+    sin_nodos = binaria.copy()
+    for _et, cx, cy, rad in nodos:
+        cv2.circle(sin_nodos, (int(cx), int(cy)), int(rad + 5), 0, -1)
+    # Engrosar ligeramente las aristas para tolerar antialiasing/inclinación
+    aristas_mask = cv2.dilate(sin_nodos, np.ones((5, 5), np.uint8))
+
+    # Leer pesos numéricos sueltos fuera de los círculos y fuera de los segmentos de arista
+    pares_aristas: list[tuple[int, int]] = []
+    for i in range(len(nodos)):
+        for j in range(i + 1, len(nodos)):
+            _, x1, y1, r1 = nodos[i]
+            _, x2, y2, r2 = nodos[j]
+            dist = math.hypot(x2 - x1, y2 - y1)
+            if dist <= r1 + r2 + 12:
+                continue
+            # Muestrear 25 puntos entre los bordes de ambos círculos
+            ux, uy = (x2 - x1) / dist, (y2 - y1) / dist
+            ax, ay = x1 + ux * (r1 + 8), y1 + uy * (r1 + 8)
+            bx, by = x2 - ux * (r2 + 8), y2 - uy * (r2 + 8)
+            hits = 0
+            n_samples = 25
+            for k in range(n_samples):
+                t = k / (n_samples - 1)
+                sx = int(round(ax + t * (bx - ax)))
+                sy = int(round(ay + t * (by - ay)))
+                if 0 <= sx < w and 0 <= sy < h and aristas_mask[sy, sx] > 0:
+                    hits += 1
+            if hits >= int(n_samples * 0.72):
+                pares_aristas.append((i, j))
+
+    if len(pares_aristas) < 2:
+        return None
+
+    # Borrar las líneas de arista para aislar los pesos numéricos flotantes
+    solo_pesos = sin_nodos.copy()
+    for i, j in pares_aristas:
+        _, x1, y1, _ = nodos[i]
+        _, x2, y2, _ = nodos[j]
+        cv2.line(solo_pesos, (int(x1), int(y1)), (int(x2), int(y2)), 0, thickness=12)
+
+    agrupado = cv2.dilate(solo_pesos, cv2.getStructuringElement(cv2.MORPH_RECT, (18, 6)))
+    n_lab, _lbl, stats, _ = cv2.connectedComponentsWithStats(agrupado, connectivity=8)
+    pesos_ocr: list[tuple[float, float, float]] = []
+    for idx in range(1, n_lab):
+        x = int(stats[idx, cv2.CC_STAT_LEFT])
+        y = int(stats[idx, cv2.CC_STAT_TOP])
+        bw = int(stats[idx, cv2.CC_STAT_WIDTH])
+        bh = int(stats[idx, cv2.CC_STAT_HEIGHT])
+        if bw < 6 or bh < 10 or bw > w * 0.3 or bh > h * 0.25:
+            continue
+        x0, y0 = max(0, x - 4), max(0, y - 4)
+        x1, y1 = min(w, x + bw + 4), min(h, y + bh + 4)
+        rec = gris[y0:y1, x0:x1]
+        rec_pad = cv2.copyMakeBorder(rec, 18, 18, 18, 18, cv2.BORDER_CONSTANT, value=255)
+        leidas = V.palabras(rec_pad, psm=7, idioma="eng") or V.palabras(rec_pad, psm=10, idioma="eng")
+        for pw in leidas:
+            s = pw.texto.strip().strip(",;")
+            if _PURE_NUM.fullmatch(s):
+                val = float(s.replace("−", "-").replace(",", "."))
+                if val > 0:
+                    pesos_ocr.append(((x0 + x1) / 2.0, (y0 + y1) / 2.0, val))
+                break
+
+    # Asociar cada peso a su arista más cercana
+    aristas_out: list[list[object]] = []
+    con_peso = 0
+    for i, j in pares_aristas:
+        u, x1, y1, _ = nodos[i]
+        v, x2, y2, _ = nodos[j]
+        mejor_p = None
+        mejor_d = 75.0
+        for px, py, val in pesos_ocr:
+            d = _dist_punto_segmento(px, py, x1, y1, x2, y2)
+            if d < mejor_d:
+                mejor_d = d
+                mejor_p = val
+        if mejor_p is not None:
+            w_val: int | float = int(mejor_p) if mejor_p == int(mejor_p) else mejor_p
+            aristas_out.append([u, v, w_val])
+            con_peso += 1
+        else:
+            aristas_out.append([u, v])
+
+    low = texto_completo.lower()
+    origen = sorted(n[0] for n in nodos)[0]
+    if con_peso == len(aristas_out) and con_peso > 0:
+        if "kruskal" in low or "mínimo" in low or "minimo" in low or "árbol" in low or "arbol" in low:
+            entry: dict[str, object] = {"calculo": "kruskal", "aristas": aristas_out}
+            desc = "árbol mínimo (Kruskal)"
+        else:
+            entry = {"calculo": "dijkstra", "origen": origen, "aristas": aristas_out}
+            desc = f"caminos más cortos desde {origen} (Dijkstra)"
+    else:
+        entry = {"calculo": "bfs", "origen": origen, "aristas": [[a[0], a[1]] for a in aristas_out]}
+        desc = f"recorrido en anchura desde {origen} (BFS)"
+
+    return FiguraMatematica(
+        tipo="grafo",
+        op="grafo",
+        entry=entry,
+        why=f"Grafo reconocido desde foto ({len(nodos)} nodos, {len(aristas_out)} aristas): {desc}",
+        avisos=("Grafo reconocido automáticamente desde imagen: revisa nodos, aristas y pesos antes de resolver.",),
+    )
+
+
+def _detectar_forma_principal(binaria, cajas_texto: list[V.Caja]):
+    """Devuelve ('triangulo'|'rectangulo'|'trapecio'|'poligono'|'circulo', datos_geom, contorno) o None."""
+    cv2, np = V._cv()
+    h, w = binaria.shape[:2]
+    sin_txt = binaria.copy()
+    for c in cajas_texto:
+        sin_txt[max(0, c.y0 - 4) : min(h, c.y1 + 4), max(0, c.x0 - 4) : min(w, c.x1 + 4)] = 0
+    sin_txt = cv2.morphologyEx(sin_txt, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
+    cnts, _ = cv2.findContours(sin_txt, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    area_img = h * w
+    mejor = None
+    mejor_area = 0.0
+    for cnt in cnts:
+        area = float(cv2.contourArea(cnt))
+        if area < max(1200.0, area_img * 0.01) or area > area_img * 0.85:
+            continue
+        if area > mejor_area:
+            mejor_area = area
+            mejor = cnt
+    if mejor is None:
+        return None
+    peri = float(cv2.arcLength(mejor, True))
+    if peri <= 1e-6:
+        return None
+    circularity = 4.0 * math.pi * mejor_area / (peri * peri)
+    approx = cv2.approxPolyDP(mejor, 0.01 * peri, True)
+    pts = [(float(pt[0][0]), float(pt[0][1])) for pt in approx]
+    if len(pts) == 3:
+        return ("triangulo", pts, mejor)
+    if len(pts) == 4 and cv2.isContourConvex(approx):
+        if _es_rectangulo_geom(pts):
+            return ("rectangulo", pts, mejor)
+        return ("trapecio", pts, mejor)
+    if 5 <= len(pts) <= 8 and cv2.isContourConvex(approx):
+        return ("poligono", pts, mejor)
+    if circularity >= 0.78:
+        (cx, cy), rad = cv2.minEnclosingCircle(mejor)
+        return ("circulo", (float(cx), float(cy), float(rad)), mejor)
+    return None
+
+
+def _leer_etiquetas_recortadas(gris, binaria, contorno) -> list[V.PalabraOCR]:
+    """Borra el trazo de la figura geométrica y lee cada cota/etiqueta suelta con Tesseract psm=7."""
+    cv2, np = V._cv()
+    h, w = binaria.shape[:2]
+    solo_txt = binaria.copy()
+    cv2.drawContours(solo_txt, [contorno], -1, 0, thickness=12)
+    kh = cv2.getStructuringElement(cv2.MORPH_RECT, (55, 1))
+    kv = cv2.getStructuringElement(cv2.MORPH_RECT, (1, 55))
+    rectas = cv2.bitwise_or(cv2.morphologyEx(solo_txt, cv2.MORPH_OPEN, kh), cv2.morphologyEx(solo_txt, cv2.MORPH_OPEN, kv))
+    solo_txt = cv2.bitwise_and(solo_txt, cv2.bitwise_not(cv2.dilate(rectas, np.ones((5, 5), np.uint8))))
+    agrupado = cv2.dilate(solo_txt, cv2.getStructuringElement(cv2.MORPH_RECT, (22, 6)))
+    n_lab, _lbl, stats, _ = cv2.connectedComponentsWithStats(agrupado, connectivity=8)
+    palabras: list[V.PalabraOCR] = []
+    for idx in range(1, n_lab):
+        x = int(stats[idx, cv2.CC_STAT_LEFT])
+        y = int(stats[idx, cv2.CC_STAT_TOP])
+        bw = int(stats[idx, cv2.CC_STAT_WIDTH])
+        bh = int(stats[idx, cv2.CC_STAT_HEIGHT])
+        if bw < 8 or bh < 10 or bw > w * 0.6 or bh > h * 0.4:
+            continue
+        x0, y0 = max(0, x - 4), max(0, y - 4)
+        x1, y1 = min(w, x + bw + 4), min(h, y + bh + 4)
+        rec = gris[y0:y1, x0:x1]
+        rec_pad = cv2.copyMakeBorder(rec, 18, 18, 18, 18, cv2.BORDER_CONSTANT, value=255)
+        leidas = V.palabras(rec_pad, psm=7, idioma="eng")
+        if not leidas:
+            leidas = V.palabras(rec_pad, psm=10, idioma="eng")
+        for pw in leidas:
+            palabras.append(V.PalabraOCR(pw.texto, V.Caja(x0, y0, x1, y1), pw.confianza, pw.linea))
+    return palabras
+
+
+def _leer_matriz_visual(gris, binaria, palabras: list[V.PalabraOCR], texto_completo: str) -> FiguraMatematica | None:
+    """Detecta una matriz numérica (2×2 a 5×5), con o sin corchetes/barras, agrupando cifras por filas Y."""
+    cv2, np = V._cv()
+
+    def _extraer_grid(words: list[V.PalabraOCR]):
+        nums: list[tuple[float, float, str]] = []
+        for w in words:
+            s = w.texto.strip().strip("[]()|,;")
+            s = re.sub(r"^[lI](?=\d)", "1", s)
+            if _PURE_NUM.fullmatch(s):
+                cx, cy = _centro(w.caja)
+                nums.append((cy, cx, s.replace("−", "-").replace(",", ".")))
+        if len(nums) < 4:
+            return None
+        nums.sort(key=lambda t: t[0])
+        filas_raw: list[list[tuple[float, float, str]]] = []
+        for item in nums:
+            if not filas_raw or abs(item[0] - filas_raw[-1][0][0]) > 24.0:
+                filas_raw.append([item])
+            else:
+                filas_raw[-1].append(item)
+        filas_validas = [sorted(f, key=lambda t: t[1]) for f in filas_raw if len(f) >= 2]
+        if len(filas_validas) < 2:
+            return None
+        n_cols = len(filas_validas[0])
+        if not (2 <= n_cols <= 5 and all(len(f) == n_cols for f in filas_validas)):
+            return None
+        return [[int(v) if re.fullmatch(r"-?\d+", v) else v for _y, _x, v in fila] for fila in filas_validas]
+
+    matriz = _extraer_grid(palabras)
+    if matriz is None:
+        # Borrar barras verticales largas de corchetes [ ] o determinante | | y re-leer celdas
+        h, w = binaria.shape[:2]
+        kv = cv2.getStructuringElement(cv2.MORPH_RECT, (1, max(45, h // 5)))
+        barras = cv2.dilate(cv2.morphologyEx(binaria, cv2.MORPH_OPEN, kv), np.ones((7, 7), np.uint8))
+        limpia = gris.copy()
+        limpia[barras > 0] = 255
+        palabras2 = V.palabras(limpia, psm=11, idioma="eng")
+        matriz = _extraer_grid(palabras2)
+        if matriz is None:
+            return None
+
+    n_cols = len(matriz[0])
+    low = texto_completo.lower()
+    if "autovalor" in low or "propio" in low:
+        calculo = "autovalores"
+    elif "inversa" in low:
+        calculo = "inversa"
+    elif "rango" in low:
+        calculo = "rango"
+    elif "traza" in low:
+        calculo = "traza"
+    elif "traspuesta" in low or "transpuesta" in low:
+        calculo = "traspuesta"
+    else:
+        calculo = "determinante" if len(matriz) == n_cols else "rango"
+    return FiguraMatematica(
+        tipo="matriz",
+        op="matriz",
+        entry={"calculo": calculo, "matriz": matriz},
+        why=f"Matriz {len(matriz)}×{n_cols} reconocida desde foto ({calculo})",
+        avisos=("Matriz reconocida automáticamente desde imagen: revisa los elementos antes de resolver.",),
+    )
+
+
+def _leer_celdas_sin_lineas(gris, binaria) -> list[V.PalabraOCR]:
+    """Borra líneas largas horizontales/verticales de tabla y lee cada celda suelta con psm=7/10."""
+    cv2, np = V._cv()
+    h, w = binaria.shape[:2]
+    kh = cv2.getStructuringElement(cv2.MORPH_RECT, (max(45, w // 6), 1))
+    kv = cv2.getStructuringElement(cv2.MORPH_RECT, (1, max(45, h // 6)))
+    lineas = cv2.bitwise_or(cv2.morphologyEx(binaria, cv2.MORPH_OPEN, kh), cv2.morphologyEx(binaria, cv2.MORPH_OPEN, kv))
+    solo_txt = cv2.bitwise_and(binaria, cv2.bitwise_not(cv2.dilate(lineas, np.ones((5, 5), np.uint8))))
+    agrupado = cv2.dilate(solo_txt, cv2.getStructuringElement(cv2.MORPH_RECT, (14, 6)))
+    n_lab, _lbl, stats, _ = cv2.connectedComponentsWithStats(agrupado, connectivity=8)
+    if n_lab > 40:
+        return []
+    palabras: list[V.PalabraOCR] = []
+    for idx in range(1, n_lab):
+        x = int(stats[idx, cv2.CC_STAT_LEFT])
+        y = int(stats[idx, cv2.CC_STAT_TOP])
+        bw = int(stats[idx, cv2.CC_STAT_WIDTH])
+        bh = int(stats[idx, cv2.CC_STAT_HEIGHT])
+        if bw < 6 or bh < 10 or bw > w * 0.45 or bh > h * 0.25:
+            continue
+        x0, y0 = max(0, x - 4), max(0, y - 4)
+        x1, y1 = min(w, x + bw + 4), min(h, y + bh + 4)
+        rec = gris[y0:y1, x0:x1]
+        rec_pad = cv2.copyMakeBorder(rec, 18, 18, 18, 18, cv2.BORDER_CONSTANT, value=255)
+        leidas = V.palabras(rec_pad, psm=7, idioma="eng") or V.palabras(rec_pad, psm=10, idioma="eng")
+        for pw in leidas:
+            palabras.append(V.PalabraOCR(pw.texto, V.Caja(x0, y0, x1, y1), pw.confianza, pw.linea))
+    return palabras
+
+
+def _leer_tabla_regresion(gris, binaria, palabras: list[V.PalabraOCR], texto_completo: str) -> FiguraMatematica | None:
+    """Detecta una tabla de pares (x, y) con cabecera x / y para regresión lineal."""
+    def _intentar(words: list[V.PalabraOCR]) -> FiguraMatematica | None:
+        x_hdr = [w for w in words if w.texto.strip().lower() in ("x", "xx", "xi", "x_i")]
+        y_hdr = [w for w in words if w.texto.strip().lower() in ("y", "yy", "yi", "y_i")]
+        if not x_hdr or not y_hdr:
+            return None
+        xh, yh = x_hdr[0], y_hdr[0]
+        xcx, xcy = _centro(xh.caja)
+        ycx, ycy = _centro(yh.caja)
+        if abs(xcy - ycy) > 30 or abs(xcx - ycx) < 25:
+            return None
+        xs: list[tuple[float, float]] = []
+        ys: list[tuple[float, float]] = []
+        for w in words:
+            s = w.texto.strip().strip("|,;()")
+            if not _PURE_NUM.fullmatch(s):
+                continue
+            cx, cy = _centro(w.caja)
+            if cy <= max(xcy, ycy) + 10:
+                continue
+            val = float(s.replace("−", "-").replace(",", "."))
+            if abs(cx - xcx) < abs(cx - ycx) and abs(cx - xcx) < 85:
+                xs.append((cy, val))
+            elif abs(cx - ycx) < 85:
+                ys.append((cy, val))
+        xs.sort(key=lambda t: t[0])
+        ys.sort(key=lambda t: t[0])
+        if len(xs) >= 3 and len(xs) == len(ys):
+            x_vals = [int(v) if v == int(v) else v for _y, v in xs]
+            y_vals = [int(v) if v == int(v) else v for _y, v in ys]
+            return FiguraMatematica(
+                tipo="regresion",
+                op="regresion",
+                entry={"x": x_vals, "y": y_vals},
+                why=f"Tabla (x, y) de {len(x_vals)} puntos reconocida desde foto: recta de regresión",
+                avisos=("Datos (x, y) reconocidos desde imagen: comprueba los valores antes de resolver.",),
+            )
+        return None
+
+    res = _intentar(palabras)
+    if res is not None:
+        return res
+    if len(palabras) < 6:
+        celdas = _leer_celdas_sin_lineas(gris, binaria)
+        if celdas:
+            return _intentar(celdas)
+    return None
+
+
+def _leer_sistema_visual(gris) -> FiguraMatematica | None:
+    """Detecta un sistema de >=2 ecuaciones en líneas separadas (con o sin llave '{')."""
+    palabras = V.palabras(gris, psm=6, idioma="eng")
+    if not palabras:
+        return None
+    por_linea: dict[int, list[V.PalabraOCR]] = {}
+    for w in palabras:
+        por_linea.setdefault(w.linea, []).append(w)
+    eqs: list[str] = []
+    for linea_id in sorted(por_linea):
+        ws = sorted(por_linea[linea_id], key=lambda item: item.caja.x0)
+        raw = " ".join(w.texto for w in ws)
+        line = raw.strip().lstrip("{([|").rstrip("})],;")
+        line = line.replace("−", "-").replace("—", "-")
+        if "=" not in line or not any(ch in line for ch in "xyzXYZ"):
+            continue
+        if not _EQ_LINE.fullmatch(line):
+            continue
+        norm = re.sub(r"(\d)\s*([a-zA-Z])", r"\1*\2", line)
+        eqs.append(norm)
+    if len(eqs) >= 2:
+        return FiguraMatematica(
+            tipo="sistema",
+            op="resolver",
+            entry={"ecuaciones": eqs},
+            why=f"Sistema de {len(eqs)} ecuaciones reconocido desde foto",
+            avisos=("Sistema reconocido automáticamente desde imagen: revisa signos y coeficientes.",),
+        )
+    return None
+
+
+def leer_figura_imagen(datos: bytes) -> FiguraMatematica:
+    """Reconoce una figura geométrica, grafo, matriz, tabla (x,y) o sistema dibujado desde una imagen."""
+    if not isinstance(datos, (bytes, bytearray)) or not datos:
+        raise FiguraMatematicaError("la imagen está vacía")
+    if V.tesseract() is None:
+        raise FiguraMatematicaError("OCR no disponible: instala Tesseract para leer figuras en foto")
+
+    gris = V.cargar(bytes(datos))
+    binaria = V.tinta(gris)
+    palabras = V.palabras(gris, psm=11, idioma="eng")
+    texto_all = " ".join(w.texto for w in palabras)
+    valores = _extraer_valores_ocr(palabras)
+    cajas_texto = [w.caja for w in palabras if any(ch.isalnum() for ch in w.texto)]
+
+    # 1. Grafo con >=3 nodos circulares conectados por aristas
+    if (grafo := _detectar_grafo_visual(gris, binaria, texto_all)) is not None:
+        return grafo
+
+    # 2. Tabla de regresión (x, y)
+    if (reg := _leer_tabla_regresion(gris, binaria, palabras, texto_all)) is not None:
+        return reg
+
+    # 3. Figura geométrica principal (triángulo, rectángulo/cuadrado, trapecio, polígono regular, círculo)
+    forma = _detectar_forma_principal(binaria, cajas_texto)
+    if forma is not None:
+        kind, geom, contorno = forma
+        necesita_recorte = (
+            not valores
+            or (kind == "triangulo" and len(valores) < 3)
+            or (kind == "rectangulo" and len(valores) < 2)
+            or (kind == "trapecio" and len(valores) < 3)
+        )
+        if necesita_recorte:
+            recortadas = _leer_etiquetas_recortadas(gris, binaria, contorno)
+            if recortadas:
+                palabras = [*palabras, *recortadas]
+                texto_all = " ".join(w.texto for w in palabras)
+                valores = _extraer_valores_ocr(palabras)
+        if kind == "triangulo":
+            A_pt, B_pt, C_pt = geom
+            lados = [("a", B_pt, C_pt), ("b", C_pt, A_pt), ("c", A_pt, B_pt)]
+            verts = [("A", A_pt), ("B", B_pt), ("C", C_pt)]
+            entry: dict[str, object] = {}
+            for pref, val, es_ang, caja in valores:
+                if val <= 0:
+                    continue
+                px, py = _centro(caja)
+                if es_ang or pref in ("A", "B", "C", "α", "β", "γ"):
+                    if val >= 180:
+                        continue
+                    vname = pref if pref in ("A", "B", "C") else min(verts, key=lambda v: math.hypot(px - v[1][0], py - v[1][1]))[0]
+                    entry.setdefault(vname, val)
+                else:
+                    lname = pref if pref in ("a", "b", "c") else min(lados, key=lambda s: _dist_punto_segmento(px, py, s[1][0], s[1][1], s[2][0], s[2][1]))[0]
+                    entry.setdefault(lname, val)
+            if len(entry) >= 3 and any(k in entry for k in ("a", "b", "c")):
+                desc = ", ".join(f"{k} = {v:g}" + ("°" if k.isupper() else "") for k, v in entry.items())
+                return FiguraMatematica(
+                    tipo="triangulo",
+                    op="triangulo",
+                    entry=entry,
+                    why=f"Triángulo reconocido desde foto ({desc}): lados, ángulos, perímetro y área",
+                    avisos=("Figura reconocida automáticamente desde imagen: revisa las cotas antes de resolver.",),
+                )
+        elif kind == "rectangulo":
+            lados_val = [val for _p, val, es_ang, _c in valores if not es_ang and val > 0]
+            if len(lados_val) >= 1:
+                b = lados_val[0]
+                h_val = lados_val[1] if len(lados_val) >= 2 else b
+                bs = str(int(b)) if b == int(b) else f"{b:g}"
+                hs = str(int(h_val)) if h_val == int(h_val) else f"{h_val:g}"
+                perim = 2 * (b + h_val)
+                diag = math.hypot(b, h_val)
+                nombre = "Cuadrado" if b == h_val else "Rectángulo"
+                return FiguraMatematica(
+                    tipo="rectangulo",
+                    op="evaluar",
+                    entry=f"{bs}*{hs}",
+                    why=f"{nombre} reconocido desde foto ({bs} × {hs}): área = {bs}·{hs} (perímetro = {perim:g}, diagonal ≈ {diag:.4g})",
+                    avisos=("Figura reconocida automáticamente desde imagen: revisa las cotas.",),
+                )
+        elif kind == "trapecio":
+            # Buscar bases B, b y altura h (por prefijo o por posición vertical)
+            pref_map = {p.lower(): v for p, v, ang, _c in valores if not ang and v > 0 and p}
+            h_val = pref_map.get("h")
+            otros = [v for p, v, ang, _c in valores if not ang and v > 0 and p.lower() != "h"]
+            if h_val is not None and len(otros) >= 2:
+                B_val, b_val = max(otros[:2]), min(otros[:2])
+                Bs = str(int(B_val)) if B_val == int(B_val) else f"{B_val:g}"
+                bs = str(int(b_val)) if b_val == int(b_val) else f"{b_val:g}"
+                hs = str(int(h_val)) if h_val == int(h_val) else f"{h_val:g}"
+                return FiguraMatematica(
+                    tipo="trapecio",
+                    op="evaluar",
+                    entry=f"(({Bs}+{bs})/2)*{hs}",
+                    why=f"Trapecio reconocido desde foto (bases {Bs} y {bs}, altura h = {hs}): área = (B+b)·h/2",
+                    avisos=("Figura reconocida automáticamente desde imagen: revisa bases y altura.",),
+                )
+        elif kind == "poligono":
+            n_lados = len(geom)
+            lados_val = [val for _p, val, es_ang, _c in valores if not es_ang and val > 0]
+            if lados_val:
+                L = lados_val[0]
+                Ls = str(int(L)) if L == int(L) else f"{L:g}"
+                nombre = _POLY_NAMES.get(n_lados, f"Polígono regular de {n_lados} lados")
+                return FiguraMatematica(
+                    tipo="poligono",
+                    op="simplificar",
+                    entry=f"{n_lados}*({Ls})^2/(4*tan(pi/{n_lados}))",
+                    why=f"{nombre} reconocido desde foto (lado L = {Ls}): área exacta y perímetro = {n_lados * L:g}",
+                    avisos=("Figura reconocida automáticamente desde imagen: revisa el lado.",),
+                )
+        elif kind == "circulo":
+            nums_pos = [(pref.lower(), val) for pref, val, es_ang, _c in valores if not es_ang and val > 0]
+            if nums_pos:
+                pref, val = nums_pos[0]
+                es_diam = pref == "d" or "diam" in texto_all.lower()
+                r = val / 2.0 if es_diam else val
+                rs = str(int(r)) if r == int(r) else f"{r:g}"
+                return FiguraMatematica(
+                    tipo="circulo",
+                    op="simplificar",
+                    entry=f"pi*({rs})^2",
+                    why=f"Círculo reconocido desde foto (radio r = {rs}): área = π·r² y longitud = 2π·{rs}",
+                    avisos=("Figura reconocida automáticamente desde imagen: revisa radio/diámetro.",),
+                )
+
+    # 4. Matriz numérica (con o sin corchetes)
+    if (mat := _leer_matriz_visual(gris, binaria, palabras, texto_all)) is not None:
+        return mat
+
+    # 5. Sistema de ecuaciones en varias líneas
+    if (sis := _leer_sistema_visual(gris)) is not None:
+        return sis
+
+    raise FiguraMatematicaError("no se reconoció una figura geométrica con cotas suficientes, grafo, matriz ni sistema en la imagen")
+
+
+__all__ = ["FiguraMatematica", "FiguraMatematicaError", "leer_figura_imagen"]
