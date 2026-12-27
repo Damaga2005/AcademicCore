@@ -1,0 +1,15 @@
+#!/bin/sh
+# Antes de subir a main: tests afectados (tools/pruebas_afectadas.py). Saltar: git push --no-verify
+python=${PYTHON:-python}
+command -v "$python" >/dev/null 2>&1 || python=python3
+cero=0000000000000000000000000000000000000000
+while read -r _ref local_sha remoto remoto_sha; do
+    [ "$remoto" = "refs/heads/main" ] || continue
+    [ "$local_sha" = "$cero" ] && continue
+    if [ "$local_sha" != "$(git rev-parse HEAD)" ] || [ -n "$(git status --porcelain)" ]; then
+        echo "pre-push: los tests se ejecutan sobre tu copia de trabajo; confirma o guarda los cambios y sube desde HEAD." >&2
+        exit 1
+    fi
+    "$python" tools/pruebas_afectadas.py --base "$remoto_sha" </dev/null || exit 1
+done
+exit 0

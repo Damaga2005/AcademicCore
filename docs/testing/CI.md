@@ -66,6 +66,12 @@ porque miden tiempos, y deja log y JUnit). No
 reproduce los jobs de Windows ni el `release`: un resultado local de Linux no
 es evidencia para Windows.
 
+Comprobación ligera antes de subir (también en Windows): `python tools/pruebas_afectadas.py`
+ejecuta `compileall` y solo los tests que nombran directamente lo cambiado respecto a
+`origin/main`, sin `slow` ni `external`; avisa del código que ningún test nombra. Para que
+se ejecute en cada `git push` a `main`: `git config core.hooksPath tools/hooks` (saltarlo:
+`git push --no-verify`). No ve las dependencias indirectas: no sustituye a la CI.
+
 ## Qué significa un fallo
 
 - `AssertionError` / `ImportError` / fallo de test o de build → fallo de
