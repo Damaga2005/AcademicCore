@@ -18,24 +18,46 @@ EXAMPLES = (
     ("qpsk", "QPSK por satélite", "qpsk", "30000000", "0,35", "8,4", "0,00001", ""),
     ("qam", "64-QAM en 8 MHz", "qam64", "38000000", "0,15", "15", "0,0001", "8000000"),
     ("apsk", "16-APSK DVB-S2", "apsk16", "45000000", "0,2", "9", "0,0001", ""),
+    ("apsk32", "32-APSK DVB-S2", "apsk32", "60000000", "0,2", "12,5", "0,0001", ""),
     ("bpsk", "BPSK con mucho ruido", "bpsk", "1000", "0,5", "3", "0,001", "2000"),
     ("fill", "Llenar un canal", "qam16", "9600", "", "", "0,00001", "1000; 4000"),
 )
 #: id, nombre, familia y número de símbolos.
-KINDS = (("bpsk", "BPSK", "psk", 2), ("qpsk", "QPSK", "psk", 4), ("psk8", "8-PSK", "psk", 8), ("psk16", "16-PSK", "psk", 16), ("qam16", "16-QAM", "qam", 16), ("qam64", "64-QAM", "qam", 64), ("qam256", "256-QAM", "qam", 256), ("apsk16", "16-APSK", "apsk", 16))
+KINDS = (("bpsk", "BPSK", "psk", 2), ("qpsk", "QPSK", "psk", 4), ("psk8", "8-PSK", "psk", 8), ("psk16", "16-PSK", "psk", 16), ("qam16", "16-QAM", "qam", 16), ("qam64", "64-QAM", "qam", 64), ("qam256", "256-QAM", "qam", 256), ("apsk16", "16-APSK", "apsk", 16), ("apsk32", "32-APSK", "apsk", 32))
+
+
+def _apsk32_constellation() -> tuple[np.ndarray, np.ndarray]:
+    """Constelación 32-APSK DVB-S2 (3 anillos concéntricos 4 + 12 + 16, γ₁=2,53, γ₂=4,30) normalizada a Es = 1."""
+    r1, r2, r3 = 1.0, 2.53, 4.30
+    rings = (
+        (r1, 4, math.pi / 4),
+        (r2, 12, math.pi / 12),
+        (r3, 16, 0.0),
+    )
+    pts: list[complex] = []
+    for rad, n, off in rings:
+        for i in range(n):
+            ang = off + 2.0 * math.pi * i / n
+            pts.append(rad * complex(math.cos(ang), math.sin(ang)))
+    arr = np.array(pts, dtype=complex)
+    arr = arr / math.sqrt(float(np.mean(np.abs(arr) ** 2)))
+    labels = np.array([i ^ (i >> 1) for i in range(32)], dtype=int)
+    return arr, labels
 
 
 def _constellation(family: str, M: int) -> tuple[np.ndarray, np.ndarray]:
     if family == "apsk":
+        if M == 32:
+            return _apsk32_constellation()
         pts = generate_apsk16_points()
         return np.array([complex(p.i, p.q) for p in pts]), np.array([int(p.gray_bits, 2) for p in pts])
     return points(family, M)
 
 
-def _apsk_ber(ratio: float) -> float:
-    """Cota de unión por pares sobre la constelación 16-APSK DVB-S2 (sin forma cerrada simple)."""
-    c, labels = _constellation("apsk", 16)
-    k = 4
+def _apsk_ber(M: int, ratio: float) -> float:
+    """Cota de unión por pares sobre la constelación M-APSK DVB-S2 (16-APSK o 32-APSK)."""
+    c, labels = _constellation("apsk", M)
+    k = int(math.log2(M))
     n0 = 1.0 / (k * ratio)
     total = 0.0
     for i in range(len(c)):
@@ -50,7 +72,7 @@ def _apsk_ber(ratio: float) -> float:
 
 def ber(family: str, M: int, ratio: float) -> float:
     if family == "apsk":
-        return _apsk_ber(ratio)
+        return _apsk_ber(M, ratio)
     if family == "psk" and M <= 4:
         return 0.5 * math.erfc(math.sqrt(ratio))
     return psk_ber(M, ratio) if family == "psk" else qam_ber(M, ratio)
@@ -130,7 +152,7 @@ def study(mod: str, rb: str, alpha: str, ebn0: str, target: str, band: str) -> S
             out.now = i
     out.kpi = [tile("Símbolos por segundo", si(rs, "Bd"), f"{k} bit{'s' * (k > 1)} cada uno"), tile("Banda ocupada", si(width, "Hz"), f"{num(eta)} bit/s por Hz"), tile("Eb/N0 necesaria", db(asks), f"para una BER de {num(goal)}")]
     out.steps = [row("Símbolos", f"log₂ {M} = {k} → Rs = Rb/{k} = {si(rs, 'Bd')}"), row("Banda", f"Coseno alzado: B = (1 + α)·Rs = {num(1 + a)} · {si(rs, 'Bd')} = {si(width, 'Hz')}. La menor posible sin interferencia entre símbolos es Rs = {si(rs, 'Hz')}"),
-                 row("Fórmula de la BER", {"bpsk": "BER = Q(√(2·Eb/N0))", "qpsk": "BER = Q(√(2·Eb/N0)), la misma que BPSK: cada eje lleva un bit", "apsk16": "16-APSK (anillos 4+12, γ = 2,6, DVB-S2) no tiene forma cerrada simple: se estima por cota de unión por pares y se contrasta con Monte Carlo"}.get(mod, "Se suma la probabilidad de caer en cada región por los bits que cambian con etiquetas Gray. La fórmula de los apuntes, BER ≈ SER/log₂M, solo vale con pocos errores"))]
+                 row("Fórmula de la BER", {"bpsk": "BER = Q(√(2·Eb/N0))", "qpsk": "BER = Q(√(2·Eb/N0)), la misma que BPSK: cada eje lleva un bit", "apsk16": "16-APSK (anillos 4+12, γ = 2,6, DVB-S2) no tiene forma cerrada simple: se estima por cota de unión por pares y se contrasta con Monte Carlo", "apsk32": "32-APSK (anillos 4+12+16, γ₁ = 2,53, γ₂ = 4,30, DVB-S2) se estima por cota de unión por pares y se contrasta con Monte Carlo"}.get(mod, "Se suma la probabilidad de caer en cada región por los bits que cambian con etiquetas Gray. La fórmula de los apuntes, BER ≈ SER/log₂M, solo vale con pocos errores"))]
     out.steps.append(row("Límite de Shannon", f"Con {num(eta)} bit/s por Hz, la menor Eb/N0 es (2^η − 1)/η = {db(shannon(eta))}: esta modulación, sin código corrector, pide {db(asks - shannon(eta))} más"))
     if not alpha.strip():
         full = room * k / rate - 1
@@ -173,7 +195,7 @@ def study(mod: str, rb: str, alpha: str, ebn0: str, target: str, band: str) -> S
         out.figures.append(Figure("Diagrama de ojo", [Line("", "trace", seen.t.tolist(), trace.tolist()) for trace in seen.traces[:50]], "símbolos", "", note="50 trazas de un eje, con ruido, a la salida del filtro adaptado. Los niveles están a distancia 2.", span=(-1, 1), limits=(-tall, tall)))
         out.steps.append(row("Ojo", f"Sin ruido se abre del todo en el centro y mide {num(round(clean.width, 2))} símbolos de ancho" + (f", y con este ruido, en 120 símbolos, queda abierto un {num(round(100 * seen.opening))} %" if seen.opening > 0 else ", y con este ruido se cierra")))
     else:
-        out.notes.append("El ojo no se dibuja en 8-PSK, 16-PSK ni 16-APSK: sus niveles no están a la misma distancia.")
+        out.notes.append("El ojo no se dibuja en 8-PSK, 16-PSK, 16-APSK ni 32-APSK: sus niveles no están a la misma distancia.")
     evm_n = min(4000, len(got))
     evm = calculate_evm_mer([(float(z.real), float(z.imag)) for z in c[sent[:evm_n]]], [(float(z.real), float(z.imag)) for z in got[:evm_n]])
     evm_theory = 100.0 * 10 ** (-es / 20)

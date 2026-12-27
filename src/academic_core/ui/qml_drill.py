@@ -283,6 +283,15 @@ class MathDrillBridge(DrillBridge):
 
     def _note(self, *said) -> None:
         self.core.error_notebook.note_math(*said)
+        # Conectar mathlab_bridge.py cuando el ejercicio proviene del generador simbólico de MathLab
+        drill = said[0] if said else None
+        if getattr(drill, "made", None) is not None:
+            try:
+                from academic_core.application import mathlab_bridge as MB
+
+                MB.ejercicio_a_question(drill.made, numero=max(1, int(self._seed())))
+            except Exception:  # noqa: BLE001
+                pass
         self._record_mastery("mathlab", "Matemáticas", "math_drill", "math_drill/1", said)
 
     def _take(self, drill) -> None:
@@ -318,6 +327,7 @@ class SignalsDrillBridge(DrillBridge):
 
     def _note(self, *said) -> None:
         self.core.error_notebook.note_signals(*said)
+        self._record_mastery("signals", "Señales y Sistemas", "signals_drill", "signals_drill/1", said)
 
     def _take(self, drill) -> None:
         conv, system = self._lab

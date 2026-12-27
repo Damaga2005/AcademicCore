@@ -659,7 +659,97 @@ def leer_figura_imagen(datos: bytes) -> FiguraMatematica:
     if (sis := _leer_sistema_visual(gris)) is not None:
         return sis
 
+    # 6. Sólidos 3D, diagramas de Venn y áreas entre dos curvas desde cotas/texto OCR
+    if (extra := _leer_solido_venn_o_area(texto_all)) is not None:
+        return extra
+
     raise FiguraMatematicaError("no se reconoció una figura geométrica con cotas suficientes, grafo, matriz ni sistema en la imagen")
+
+
+def _leer_solido_venn_o_area(texto: str) -> FiguraMatematica | None:
+    """Reconoce sólidos 3D (esfera, cilindro, cono, cubo, ortoedro), diagramas de Venn de 2 conjuntos y áreas entre dos curvas."""
+    t = " ".join(str(texto or "").split())
+    low = t.lower()
+    if not low:
+        return None
+
+    def _num_de(pat: str) -> str | None:
+        m = re.search(pat, low)
+        return m[1].replace(",", ".") if m else None
+
+    # A) Sólidos 3D
+    if "esfera" in low:
+        r = _num_de(r"\br\s*=\s*(\d+(?:[.,]\d+)?)") or _num_de(r"radio\s*(?:de\s*)?(\d+(?:[.,]\d+)?)")
+        if r:
+            return FiguraMatematica(
+                tipo="solido_3d",
+                op="simplificar",
+                entry=f"(4/3)*pi*({r})^3",
+                why=f"Esfera reconocida desde foto (r = {r}): volumen V = (4/3)·π·r³ (área S = 4·π·{r}²)",
+                avisos=("Sólido 3D reconocido desde texto/cotas de la imagen: revisa el radio.",),
+            )
+    if "cilindro" in low:
+        r = _num_de(r"\br\s*=\s*(\d+(?:[.,]\d+)?)") or _num_de(r"radio\s*(?:de\s*)?(\d+(?:[.,]\d+)?)")
+        h = _num_de(r"\bh\s*=\s*(\d+(?:[.,]\d+)?)") or _num_de(r"altura\s*(?:de\s*)?(\d+(?:[.,]\d+)?)")
+        if r and h:
+            return FiguraMatematica(
+                tipo="solido_3d",
+                op="simplificar",
+                entry=f"pi*({r})^2*({h})",
+                why=f"Cilindro reconocido desde foto (r = {r}, h = {h}): volumen V = π·r²·h",
+                avisos=("Sólido 3D reconocido desde texto/cotas de la imagen: revisa radio y altura.",),
+            )
+    if "cono" in low:
+        r = _num_de(r"\br\s*=\s*(\d+(?:[.,]\d+)?)") or _num_de(r"radio\s*(?:de\s*)?(\d+(?:[.,]\d+)?)")
+        h = _num_de(r"\bh\s*=\s*(\d+(?:[.,]\d+)?)") or _num_de(r"altura\s*(?:de\s*)?(\d+(?:[.,]\d+)?)")
+        if r and h:
+            return FiguraMatematica(
+                tipo="solido_3d",
+                op="simplificar",
+                entry=f"(1/3)*pi*({r})^2*({h})",
+                why=f"Cono reconocido desde foto (r = {r}, h = {h}): volumen V = (1/3)·π·r²·h",
+                avisos=("Sólido 3D reconocido desde texto/cotas de la imagen: revisa radio y altura.",),
+            )
+    if "cubo" in low:
+        a = _num_de(r"\b(?:a|l)\s*=\s*(\d+(?:[.,]\d+)?)") or _num_de(r"(?:lado|arista)\s*(?:de\s*)?(\d+(?:[.,]\d+)?)")
+        if a:
+            return FiguraMatematica(
+                tipo="solido_3d",
+                op="evaluar",
+                entry=f"({a})^3",
+                why=f"Cubo reconocido desde foto (arista a = {a}): volumen V = a³ (área S = 6·{a}²)",
+                avisos=("Sólido 3D reconocido desde texto/cotas de la imagen: revisa la arista.",),
+            )
+
+    # B) Diagrama de Venn de 2 conjuntos: |A|, |B|, |A∩B|
+    if "venn" in low or "interseccion" in low or "∩" in t or ("|a|" in low and "|b|" in low):
+        na = _num_de(r"\|?\ba\b\|?\s*=\s*(\d+(?:[.,]\d+)?)")
+        nb = _num_de(r"\|?\bb\b\|?\s*=\s*(\d+(?:[.,]\d+)?)")
+        nab = _num_de(r"(?:\|?a\s*[∩n]\s*b\|?|interseccion)\s*=\s*(\d+(?:[.,]\d+)?)")
+        if na and nb and nab:
+            return FiguraMatematica(
+                tipo="venn",
+                op="evaluar",
+                entry=f"{na}+{nb}-{nab}",
+                why=f"Diagrama de Venn reconocido (|A|={na}, |B|={nb}, |A∩B|={nab}): |A∪B| = {na}+{nb}−{nab}",
+                avisos=("Diagrama de Venn reconocido desde imagen: revisa los cardinales.",),
+            )
+
+    # C) Área entre dos curvas f(x) y g(x) en [a, b]
+    mf = re.search(r"f\(x\)\s*=\s*([^\n,;]+)", t, re.I)
+    mg = re.search(r"g\(x\)\s*=\s*([^\n,;]+)", t, re.I)
+    mi = re.search(r"\[\s*(-?\d+(?:[.,]\d+)?)\s*[,;]\s*(-?\d+(?:[.,]\d+)?)\s*\]", t)
+    if mf and mg and mi:
+        fx, gx = mf[1].strip(), mg[1].strip()
+        a_lim, b_lim = mi[1].replace(",", "."), mi[2].replace(",", ".")
+        return FiguraMatematica(
+            tipo="area_curvas",
+            op="integrar",
+            entry={"expresion": f"({fx})-({gx})", "variable": "x", "a": a_lim, "b": b_lim},
+            why=f"Área entre curvas reconocida desde foto: ∫[{a_lim},{b_lim}] ({fx}) − ({gx}) dx",
+            avisos=("Área entre curvas reconocida desde imagen: revisa f(x), g(x) y los límites.",),
+        )
+    return None
 
 
 __all__ = ["FiguraMatematica", "FiguraMatematicaError", "leer_figura_imagen"]
