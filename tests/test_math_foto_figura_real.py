@@ -427,6 +427,53 @@ def test_math_photo_shadowed_lighting_cube_3d():
     assert "64" in " ".join(r["text"] for r in res.rows)
 
 
+def test_math_photo_venn_3_ellipses_multi_intersection():
+    """Diagrama de Venn visual con 3 elipses no circulares cruzadas (sin palabra clave)."""
+    if vision.tesseract() is None:
+        pytest.skip("tesseract no disponible")
+    img = Image.new("RGB", (820, 620), "white")
+    d = ImageDraw.Draw(img)
+    f = _font(36)
+    # 3 elipses no circulares (2:1) cruzadas en triángulo con intersección triple amplia
+    d.ellipse((60, 120, 500, 340), outline="black", width=5)
+    d.ellipse((320, 120, 760, 340), outline="black", width=5)
+    d.ellipse((190, 210, 630, 460), outline="black", width=5)
+    # 4 regiones disjuntas con números claros: solo A (11), solo B (13), solo C (17), centro A∩B∩C (5)
+    d.text((150, 200), "11", fill="black", font=f)
+    d.text((610, 200), "13", fill="black", font=f)
+    d.text((385, 390), "17", fill="black", font=f)
+    d.text((395, 260), "5", fill="black", font=f)
+
+    fig = math_photo.leer_figura_matematica(_to_png(img))
+    assert fig.tipo == "venn"
+    res = math_solver.solve(fig.op, fig.entry)
+    assert res.seal["id"] == "ok"
+    assert "46" in " ".join(r["text"] for r in res.rows)
+
+
+def test_math_photo_blurred_cube_3d():
+    """Foto con borrosidad apreciable (desenfoque gaussiano) sobre cubo 3D isométrico."""
+    if vision.tesseract() is None:
+        pytest.skip("tesseract no disponible")
+    from PIL import ImageFilter
+
+    img = Image.new("RGB", (600, 460), "white")
+    d = ImageDraw.Draw(img)
+    f = _font(42)
+    top, tr, br, bot, bl, tl, mid = (280, 90), (400, 155), (400, 285), (280, 350), (160, 285), (160, 155), (280, 220)
+    d.polygon([top, tr, br, bot, bl, tl], outline="black", width=6)
+    d.line([tl, mid, tr], fill="black", width=5)
+    d.line([mid, bot], fill="black", width=5)
+    d.text((425, 200), "6", fill="black", font=f)
+    blurred = img.filter(ImageFilter.GaussianBlur(radius=1.6))
+
+    fig = math_photo.leer_figura_matematica(_to_png(blurred))
+    assert fig.tipo == "solido_3d"
+    res = math_solver.solve(fig.op, fig.entry)
+    assert res.seal["id"] == "ok"
+    assert "216" in " ".join(r["text"] for r in res.rows)
+
+
 def test_math_photo_fails_closed_on_blank():
     if vision.tesseract() is None:
         pytest.skip("tesseract no disponible")

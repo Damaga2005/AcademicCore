@@ -675,15 +675,24 @@ def leer_figura_imagen(datos: bytes) -> FiguraMatematica:
 
 
 def _normalizar_sombras(gris):
-    """Corrige sombras diagonales o iluminación desigual en fotos sin alterar imágenes digitales limpias."""
+    """Corrige perspectiva de papel, sombras diagonales y borrosidad leve sin alterar imágenes digitales limpias."""
     cv2, np = V._cv()
-    fondo = cv2.morphologyEx(gris, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (31, 31)))
+    h, w = gris.shape[:2]
+    out = gris
+
+    # 1) Corrección de sombras / iluminación desigual
+    fondo = cv2.morphologyEx(out, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (31, 31)))
     fondo = cv2.GaussianBlur(fondo, (31, 31), 0)
     p5, p95 = float(np.percentile(fondo, 5)), float(np.percentile(fondo, 95))
-    if p95 - p5 < 28.0:
-        return gris
-    normalizada = cv2.divide(gris, np.maximum(fondo, 1), scale=255)
-    return normalizada
+    if p95 - p5 >= 28.0:
+        out = cv2.divide(out, np.maximum(fondo, 1), scale=255)
+
+    # 2) Enfoque suave (unsharp mask) solo si la imagen tiene borrosidad apreciable (Laplaciano bajo pero con tinta)
+    lap_var = float(cv2.Laplacian(out, cv2.CV_64F).var())
+    if 15.0 < lap_var < 260.0:
+        suave = cv2.GaussianBlur(out, (0, 0), 2.0)
+        out = cv2.addWeighted(out, 1.65, suave, -0.65, 0)
+    return out
 
 
 def _punto_en_elipse(px: float, py: float, elipse: tuple[float, float, float, float, float]) -> bool:
@@ -803,9 +812,20 @@ def _leer_venn_visual(gris, binaria) -> FiguraMatematica | None:
     )
     grupo_elipses: list[tuple[float, float, float, float, float]] = []
     if circles is not None and len(circles[0]) >= 2:
-        # Filtrar hasta 12 círculos distintos de radio similar que formen un grafo conexo de solapes
-        crudos = [(float(c[0]), float(c[1]), float(c[2])) for c in circles[0][:32]]
-        r_ref = crudos[0][2]
+        bin_dil = cv2.dilate(binaria, np.ones((7, 7), np.uint8))
+
+        def _es_circulo_real(cx: float, cy: float, r: float) -> bool:
+            hits = 0
+            for k_ang in range(36):
+                a = 2.0 * math.pi * k_ang / 36.0
+                px, py = int(round(cx + r * math.cos(a))), int(round(cy + r * math.sin(a)))
+                if 0 <= px < w and 0 <= py < h and bin_dil[py, px] > 0:
+                    hits += 1
+            return hits >= 22  # >= 61 % del perímetro real sobre tinta (descarta arcos de elipses 2:1)
+
+        # Filtrar hasta 12 círculos reales distintos de radio similar que formen un grafo conexo de solapes
+        crudos = [(float(c[0]), float(c[1]), float(c[2])) for c in circles[0][:32] if _es_circulo_real(float(c[0]), float(c[1]), float(c[2]))]
+        r_ref = crudos[0][2] if crudos else 0.0
         unicos: list[tuple[float, float, float]] = []
         for x, y, r in crudos:
             if max(r, r_ref) / max(1.0, min(r, r_ref)) > 1.22:
@@ -832,8 +852,12 @@ def _leer_venn_visual(gris, binaria) -> FiguraMatematica | None:
             if len(grupo_c) >= 2:
                 grupo_elipses = [(x, y, r, r, 0.0) for x, y, r in grupo_c]
 
-    # Si HoughCircles no encontró >=2 círculos, intentar detección de elipses no circulares
+    # Si HoughCircles no encontró >=2 círculos:
+    # 1) Para 3+ elipses no circulares con intersecciones múltiples (>=4 regiones interiores), leer regiones limpias directamente
+    # 2) Para 2 elipses no circulares (3 regiones interiores), reconstruir las 2 elipses completas
     if len(grupo_elipses) < 2:
+        if (multi_v := _leer_venn_regiones_curvas(gris, binaria)) is not None:
+            return multi_v
         grupo_elipses = _detectar_elipses_venn(gris, binaria)
     k = len(grupo_elipses)
     if k < 2:
@@ -918,7 +942,7 @@ def _leer_venn_visual(gris, binaria) -> FiguraMatematica | None:
                 por_mascara.setdefault(mask_bits, int(s))
                 break
     if len(por_mascara) < max(3, k):
-        return None
+        return _leer_venn_regiones_curvas(gris, binaria)
     vals_orden = [por_mascara[m] for m in sorted(por_mascara)]
     total = sum(vals_orden)
     expr = "+".join(str(v) for v in vals_orden)
@@ -928,6 +952,81 @@ def _leer_venn_visual(gris, binaria) -> FiguraMatematica | None:
         entry=expr,
         why=f"Diagrama de Venn visual de {k} conjuntos ({len(vals_orden)} regiones disjuntas): unión total = {total}",
         avisos=("Diagrama de Venn reconocido visualmente desde imagen: revisa los cardinales de cada región.",),
+    )
+
+
+def _leer_venn_regiones_curvas(gris, binaria) -> FiguraMatematica | None:
+    """Lee diagramas de Venn de 3+ elipses no circulares con intersecciones múltiples directamente
+    por sus regiones interiores cerradas (descartando tablas con líneas rectas largas)."""
+    cv2, np = V._cv()
+    h, w = binaria.shape[:2]
+    # Descartar tablas/cuadrículas (tienen líneas horizontales o verticales rectas largas)
+    kh = cv2.getStructuringElement(cv2.MORPH_RECT, (max(70, w // 4), 1))
+    kv = cv2.getStructuringElement(cv2.MORPH_RECT, (1, max(70, h // 4)))
+    if int(np.count_nonzero(cv2.morphologyEx(binaria, cv2.MORPH_OPEN, kh))) > 120:
+        return None
+    if int(np.count_nonzero(cv2.morphologyEx(binaria, cv2.MORPH_OPEN, kv))) > 120:
+        return None
+
+    bin_cerrada = cv2.dilate(binaria, np.ones((3, 3), np.uint8))
+    inv = np.where(bin_cerrada == 0, 255, 0).astype(np.uint8)
+    n_reg, labels, stats, _ = cv2.connectedComponentsWithStats(inv, connectivity=4)
+    fondo_lbl = int(labels[0, 0])
+    interiores: list[int] = []
+    for lbl in range(1, n_reg):
+        if lbl == fondo_lbl:
+            continue
+        rx = int(stats[lbl, cv2.CC_STAT_LEFT])
+        ry = int(stats[lbl, cv2.CC_STAT_TOP])
+        rw = int(stats[lbl, cv2.CC_STAT_WIDTH])
+        rh = int(stats[lbl, cv2.CC_STAT_HEIGHT])
+        ra = int(stats[lbl, cv2.CC_STAT_AREA])
+        if rx <= 1 or ry <= 1 or rx + rw >= w - 1 or ry + rh >= h - 1:
+            continue
+        if ra >= h * w * 0.002:
+            interiores.append(lbl)
+    if len(interiores) < 4:
+        return None
+
+    # Leer el número entero dentro de cada región interior (aislando solo los píxeles de esa región)
+    valores: list[int] = []
+    k_erode = np.ones((5, 5), np.uint8)
+    for lbl in interiores:
+        reg_mask = np.where(labels == lbl, 255, 0).astype(np.uint8)
+        # Rellenar agujeros internos (los dígitos pintados dentro de la región) para obtener la máscara completa de la región
+        cnts, _ = cv2.findContours(reg_mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        if not cnts:
+            continue
+        full_mask = np.zeros_like(reg_mask)
+        cv2.drawContours(full_mask, [max(cnts, key=cv2.contourArea)], -1, 255, thickness=-1)
+        safe_mask = cv2.erode(full_mask, k_erode)
+        ys, xs = np.nonzero(safe_mask)
+        if xs.size == 0:
+            continue
+        x0, x1b = int(xs.min()), int(xs.max()) + 1
+        y0, y1b = int(ys.min()), int(ys.max()) + 1
+        rec = np.where(safe_mask[y0:y1b, x0:x1b] > 0, gris[y0:y1b, x0:x1b], 255).astype(np.uint8)
+        ty, tx = np.nonzero(rec < 180)
+        if tx.size < 12:
+            continue
+        rec_tight = rec[int(ty.min()):int(ty.max()) + 1, int(tx.min()):int(tx.max()) + 1]
+        rec_pad = cv2.copyMakeBorder(rec_tight, 20, 20, 20, 20, cv2.BORDER_CONSTANT, value=255)
+        leidas = V.palabras(rec_pad, psm=7, idioma="eng") or V.palabras(rec_pad, psm=10, idioma="eng")
+        for pw in leidas:
+            s = pw.texto.strip().strip(".,;:")
+            if re.fullmatch(r"\d+", s):
+                valores.append(int(s))
+                break
+    if len(valores) < 4:
+        return None
+    total = sum(valores)
+    expr = "+".join(str(v) for v in valores)
+    return FiguraMatematica(
+        tipo="venn",
+        op="evaluar",
+        entry=expr,
+        why=f"Diagrama de Venn elíptico multi-conjunto ({len(valores)} regiones disjuntas): unión total = {total}",
+        avisos=("Diagrama de Venn elíptico reconocido visualmente desde imagen: revisa los cardinales.",),
     )
 
 
