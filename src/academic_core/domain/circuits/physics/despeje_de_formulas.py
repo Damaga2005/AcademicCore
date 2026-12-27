@@ -281,7 +281,71 @@ def _seguir(tema: Tema, valores: dict[str, float], pasos: tuple, holgura: float,
                 choques.append((len(pasos), f"{lejos}ningún valor de {_en_minuscula(por_letra[letra].nombre)} cumple {_dicha(tema, i)}"))
             return out[:_MAX_RAMAS]
         # con estos datos esa fórmula se cumple valga lo que valga la letra: puede que otra sí la dé
+    por_par = _resolver_sistema_2x2(tema, valores, pasos, holgura, choques)
+    if por_par is not None:
+        return por_par
     return [(valores, pasos)]
+
+
+def _resolver_sistema_2x2(tema: Tema, valores: dict[str, float], pasos: tuple, holgura: float, choques: list) -> list[tuple[dict[str, float], tuple]] | None:
+    """Cuando ninguna fórmula tiene una sola incógnita, resuelve un par de fórmulas algebraicas que comparten exactamente 2 incógnitas."""
+    import sympy as sp
+
+    por_letra = {v.letra: v for v in tema.letras}
+    pares: dict[frozenset[str], list[int]] = {}
+    for i in range(len(tema.formulas)):
+        faltan = frozenset(_de(tema.ident, i) - valores.keys())
+        if len(faltan) == 2:
+            pares.setdefault(faltan, []).append(i)
+    if not any(len(idxs) >= 2 for idxs in pares.values()):
+        return None
+    letras, ecuaciones = _simbolos(tema.ident)
+    conocidas = {letras[k]: sp.nsimplify(_numero(k, valores), rational=True) for k in letras if k in valores or k in CONSTANTES}
+    for faltan, idxs in pares.items():
+        if len(idxs) < 2:
+            continue
+        u, v = sorted(faltan)
+        su, sv = letras[u], letras[v]
+        for a in range(len(idxs)):
+            for b in range(a + 1, len(idxs)):
+                i, j = idxs[a], idxs[b]
+                ec_i = ecuaciones[i].subs(conocidas)
+                ec_j = ecuaciones[j].subs(conocidas)
+                if ec_i in (sp.true, sp.false) or ec_j in (sp.true, sp.false):
+                    continue
+                # Solo sistemas algebraicos (sin trascendentes en las incógnitas) para mantener resolución exacta y rápida
+                if any(ec.has(fn) for ec in (ec_i, ec_j) for fn in (sp.sin, sp.cos, sp.tan, sp.exp, sp.log)):
+                    continue
+                try:
+                    brutas = sp.solve([ec_i, ec_j], [su, sv], dict=True)
+                except (NotImplementedError, ValueError, TypeError):
+                    continue
+                salen: list[tuple[float, float, Any, Any]] = []
+                for sol in brutas:
+                    if su not in sol or sv not in sol:
+                        continue
+                    try:
+                        cu, cv = complex(sol[su].evalf()), complex(sol[sv].evalf())
+                    except (TypeError, ValueError):
+                        continue
+                    if abs(cu.imag) > 1e-11 or abs(cv.imag) > 1e-11:
+                        continue
+                    xu, xv = float(cu.real), float(cv.real)
+                    if not (_admite(por_letra[u], xu) and _admite(por_letra[v], xv)):
+                        continue
+                    prueba = {**valores, u: xu, v: xv}
+                    if _error_de(tema.ident, i, prueba) > holgura or _error_de(tema.ident, j, prueba) > holgura:
+                        continue
+                    if not any(math.isclose(xu, yu, rel_tol=1e-9, abs_tol=1e-12) and math.isclose(xv, yv, rel_tol=1e-9, abs_tol=1e-12) for yu, yv, _eu, _ev in salen):
+                        salen.append((xu, xv, sol[su], sol[sv]))
+                if not salen:
+                    continue
+                out: list[tuple[dict[str, float], tuple]] = []
+                for xu, xv, eu, ev in sorted(salen, key=lambda p: (p[0], p[1]))[:_MAX_RAMAS]:
+                    out += _seguir(tema, {**valores, u: xu, v: xv}, (*pasos, (i, u, eu), (j, v, ev)), holgura, choques)
+                if out:
+                    return out[:_MAX_RAMAS]
+    return None
 
 
 def _en_minuscula(nombre: str) -> str:
@@ -386,13 +450,16 @@ def despejar_formulas(entrada: dict[str, Any], traza: Trace) -> dict[str, Any]:
             fin = rf"{_cifra(0.0 if _es_cero(ident, (i, letra, expr), resultado) else _con_unidad(resultado[letra], v))}" + (r"^\circ" if v.unidad == "°" else r"\ ^{\circ}\mathrm{C}" if v.unidad == "°C" else rf"\ \mathrm{{{_unidad_tex(v.unidad)}}}" if v.unidad else "")
             izquierda, derecha = formula.split(" = ")
             sola = izquierda == letra
+            es_sistema = getattr(expr, "is_number", False) and not sola
             if sola:
                 lineas = [_tex_formula(ident, formula), f"{v.latex} = {_tex_formula(ident, derecha, antes)} = {fin}"]
+            elif es_sistema:
+                lineas = [_tex_formula(ident, formula), f"{v.latex} = {fin}"]
             else:
                 lineas = [_tex_formula(ident, formula), f"{v.latex} = {_tex(ident, expr)}", f"{v.latex} = {_tex(ident, expr, antes)} = {fin}"]
             traza.add(kind="metodo", rule=f"despeje.{ident}", label=v.nombre + (" (otra solución)" if n else ""), before="", after="",
                       latex=r"\begin{gathered}" + r" \\ ".join(lineas) + r"\end{gathered}",
-                      why="Se sustituyen los datos" if sola else "En esa fórmula solo falta ese dato: se despeja")
+                      why="Se sustituyen los datos" if sola else ("Se resuelve el sistema de dos ecuaciones con dos incógnitas" if es_sistema else "En esa fórmula solo falta ese dato: se despeja"))
     usadas = {str(s) for i, _l, _e in pasos for s in _simbolos(ident)[1][i].free_symbols} - {v.letra for v in tema.letras}
     if usadas:
         traza.add(kind="metodo", rule="constantes", label="Constantes", before="", after="; ".join(CONSTANTES[k][2] for k in CONSTANTES if k in usadas), latex="", why="Valores de las constantes que aparecen")

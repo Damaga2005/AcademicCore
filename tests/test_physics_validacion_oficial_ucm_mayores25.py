@@ -9,8 +9,8 @@ La prueba solo copia el enunciado común y el apartado, y compara con la soluci�
 cifras y usa constantes redondeadas (G = 6,67·10⁻¹¹, h = 6,63·10⁻³⁴, c = 3·10⁸). La fracción que
 queda se publica con dos cifras (0,28) y se compara a ±0,005. La unidad de la respuesta oficial se pasa con ``convertir``.
 
-Cuenta de los 20 apartados por este camino: 10 resueltos y coincidentes, 2 parciales, 0 que no coincidan y 8 que no se saben hacer. Que esos
-10 coincidan no prueba nada de otros enunciados.
+Cuenta de los 20 apartados por este camino: 14 resueltos y coincidentes, 1 parcial, 0 que no coincidan y 5 que no se saben hacer. Que esos
+14 coincidan no prueba nada de otros enunciados.
 """
 
 from __future__ import annotations
@@ -50,20 +50,20 @@ RESUELTOS = [
     ("A2a", A2.format("La velocidad máxima de un punto cualquiera del alambre."), {"vm": (22.21, "cm/s")}),
     ("A2b", A2.format("El periodo, la longitud de onda y la velocidad de propagación de la onda."), {"T": (2 ** 0.5, "s"), "lam": (40.0, "cm"), "v": (28.28, "cm/s")}),
     ("B2b", B2.format("El nivel de intensidad sonora que mediremos si en lugar de un perro hay 6 perros ladrando cada uno con 1 mW de potencia."), {"b": (71.2, "dB")}),
+    ("B1a", B1.format("Calcule la energía potencial gravitatoria del sistema y el trabajo realizado por la fuerza gravitatoria al aumentar la distancia entre las dos masas a 80 cm."), {"U1": (-1.334e-9, "J"), "W": (-6.67e-10, "J")}),
+    ("B1b", B1.format("Dónde habría que situar otra masa m₃ para que la fuerza sobre ella debida a las masas m₁ y m₂ fuese cero cuando estas están separadas 80 cm."), {"x1": (0.591, "m")}),
+    ("B4a", B4.format("Calcule el tamaño de la imagen de un objeto de 10 cm de alto y situado a 30 cm a la izquierda del sistema."), {"y2": (0.10, "m")}),
+    ("B5b", B5.format("El tiempo que ha de transcurrir para que la concentración inicial de isótopos se reduzca a la mitad y el tanto por ciento de isótopo que permanece en el cuerpo del paciente después de 24 horas."), {"T": (13.2, "h"), "x": (0.28, "", 0.005)}),
 ]
-#: A4b: se contesta el índice (1,33) pero no si hay reflexión total. B5b: el tanto por ciento, pero no que el tiempo que se pide es el propio periodo dado
+#: A4b: se contesta el índice (1,33) pero no si hay reflexión total.
 PARCIALES = [
     ("A4b", A4.format("El índice de refracción del medio y si es posible que se produzca reflexión total interna cuando el rayo de luz pasa del vacío al medio."), {"n": (1.33, "")}),
-    ("B5b", B5.format("El tiempo que ha de transcurrir para que la concentración inicial de isótopos se reduzca a la mitad y el tanto por ciento de isótopo que permanece en el cuerpo del paciente después de 24 horas."), {"x": (0.28, "", 0.005)}),
 ]
 NO_SOPORTADOS = [
     ("A3a", A3.format("La cantidad de carga suministrada a cada esfera y el signo que deben tener ambas.")),
     ("A3b", A3.format("El valor del potencial eléctrico en el punto P de la figura y que se encuentra a la misma distancia de ambas y el valor del campo eléctrico en el interior de las esferas.")),
-    ("B1a", B1.format("Calcule la energía potencial gravitatoria del sistema y el trabajo realizado por la fuerza gravitatoria al aumentar la distancia entre las dos masas a 80 cm.")),
-    ("B1b", B1.format("Dónde habría que situar otra masa m₃ para que la fuerza sobre ella debida a las masas m₁ y m₂ fuese cero cuando estas están separadas 80 cm.")),
     ("B3a", B3.format("La fuerza electromotriz inducida en la espira a los 1,5 segundos de haber empezado a entrar en la región donde hay campo magnético.")),
     ("B3b", B3.format("El valor del campo magnético, B₀, si en el instante t = 2 s el valor de la fuerza electromotriz inducida es de 0,2 mV y el valor de la fuerza electromotriz después de t = 2 s.")),
-    ("B4a", B4.format("Calcule el tamaño de la imagen de un objeto de 10 cm de alto y situado a 30 cm a la izquierda del sistema.")),
     ("B4b", B4.format("Haga el dibujo del trazado de rayos correspondiente.")),
 ]
 
@@ -87,4 +87,4 @@ def test_lo_que_no_se_sabe_hacer_no_se_contesta(apartado, enunciado):
 
 
 def test_la_cuenta():
-    assert (len(RESUELTOS), len(PARCIALES), len(NO_SOPORTADOS)) == (10, 2, 8)
+    assert (len(RESUELTOS), len(PARCIALES), len(NO_SOPORTADOS)) == (14, 1, 5)

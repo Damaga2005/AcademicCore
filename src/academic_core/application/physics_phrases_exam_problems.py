@@ -42,6 +42,12 @@ EXAM: tuple[tuple[str, str, dict], ...] = (
     ("planetas_de_dos_estrellas", r"(?=.*(?:exoplaneta|(?:otra|una) estrella))(?=.*(?:tierra|jupiter|sol))(?=.*veces (?:menor|mayor))(?=.*orbita)", {
         "cues": {"T1": r"(?:periodo|tarda)[^#]{0,30}(?:jupiter|tierra|saturno|marte)[^@#]{0,14}#", "T2": r"exoplaneta[^@#]{0,14}#", "p": r"masa # veces mayor", "q": r"(?:orbita|radio)[^@#]{0,20}# veces menor", "M1": r"masa del sol[^@#]{0,14}#", "m1": r"masa de (?:jupiter|la tierra|saturno|marte)[^@#]{0,14}#", "r1": r"radio (?:de la orbita )?de (?:jupiter|la tierra)[^@#]{0,20}#", "M2": r"$^", "r2": r"$^", "v2": r"$^", "E2": r"$^", "m2": r"$^"},
         "asks": {"M2": r"masa de la estrella", "E2": r"energia mecanica", "v2": r"velocidad (?:orbital )?(?:de|con)", "r2": r"radio de (?:la|su) orbita"}, "given": ((r"^(?!.*masa del sol)", "M1", 1.989e30, "la masa del Sol"),), "never": r"elipti|perihelio|satelite"}),
+    ("dos_lentes_iguales", r"(?=.*dos lentes)(?=.*(?:cada una|iguales|identicas))(?=.*focal)", {
+        "cues": {"f": r"focal[^@#]{0,20}#", "L": r"separad\w*[^@#]{0,14}#", "y": r"objeto[^@#]{0,20}#|#[^@#]{0,8}de alto", "s1": r"(?:situad\w*|colocad\w*)[^@#]{0,14}#|#[^@#]{0,20}(?:izquierda|delante|primera|sistema)", "i1": r"$^", "s2": r"$^", "i2": r"$^", "y1": r"$^", "y2": r"$^", "M": r"$^"},
+        "asks": {"y2": r"tamano de la imagen|altura de la imagen", "i2": r"posicion de la imagen|donde se forma", "M": r"\baumento"}, "never": r"divergente|dibujo|trazado de rayos"}),
+    ("dos_masas_gravitacion", r"(?=.*(?:dos (?:particulas|masas)|m_?[₁1] ?=))(?=.*(?:gravitatori|fuerza sobre ella|fuerza.{0,20}cero))(?=.*separad)", {
+        "cues": {"m1": r"m_?[₁1] ?= ?#|primera masa[^@#]{0,14}#", "m2": r"m_?[₂2] ?= ?#|y m_?[₂2] ?= ?#", "r1": r"(?:vacio )?separad\w* #", "r2": r"(?:aumentar.{0,60}a|cuando estas estan separad\w*) #", "U1": r"$^", "U2": r"$^", "W": r"$^", "x1": r"$^", "x2": r"$^"},
+        "asks": {"U1": r"energia potencial gravitatoria", "W": r"trabajo realizado por la fuerza gravitatoria", "x1": r"donde habria que situar|fuerza sobre ella.{0,40}cero"}, "never": r"orbita|planeta|satelite|campo electrico|carga"}),
 )
 
 _NUM = r"\d+(?:[.,]\d+)?(?:\s?·\s?10(?:\^\(?[-−]?\d+\)?|[⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+))?"

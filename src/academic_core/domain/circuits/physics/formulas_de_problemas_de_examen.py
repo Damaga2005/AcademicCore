@@ -42,6 +42,18 @@ b1 = 10*log(I1/I0, 10) ; b2 = 10*log(I2/I0, 10) ; I1 = P/(4*pi*r1**2) ; I2 = P/(
 M1:masa_estrella_1_kg:+:Masa de la primera estrella:kg:M_1 ; T1:periodo_1_s:+:Periodo del primer planeta:s:T_1 ; r1:radio_orbita_1_m:+:Radio de la primera órbita:m:r_1 ; m1:masa_planeta_1_kg:+:Masa del primer planeta:kg:m_1 ; q:veces_menor_la_orbita:+:Cuántas veces menor es la segunda órbita::q ; p:veces_mayor_la_masa:+:Cuántas veces mayor es la masa del segundo planeta::p ; T2:periodo_2_s:+:Periodo del segundo planeta:s:T_2 ; r2:radio_orbita_2_m:+:Radio de la segunda órbita:m:r_2 ; M2:masa_estrella_2_kg:+:Masa de la segunda estrella:kg:M_2 ; m2:masa_planeta_2_kg:+:Masa del segundo planeta:kg:m_2 ; v2:velocidad_2_m_s:+:Velocidad del segundo planeta:m/s:v_2 ; E2:energia_mecanica_2_J:-:Energía mecánica del segundo planeta:J:E_2
 r1**3 = G*M1*T1**2/(4*pi**2) ; r1 = q*r2 ; m2 = p*m1 ; r2**3 = G*M2*T2**2/(4*pi**2) ; v2 = 2*pi*r2/T2 ; E2 = -G*M2*m2/(2*r2)
 > M1=1.99e30 T1=3.784e8 q=100 T2=345600 m1=1.9e27 p=51 | órbitas circulares y planetas mucho más ligeros que sus estrellas
+# dos_lentes_iguales | Dos lentes iguales seguidas
+f:focal_m:-:Distancia focal de cada lente, positiva si es convergente:m:f' ; L:separacion_m:+:Separación entre las lentes:m ; s1:distancia_objeto_m:+:Distancia del objeto a la primera lente:m:d_{o1} ; i1:distancia_imagen_1_m:-:Distancia de la primera imagen a la primera lente:m:d_{i1} ; s2:distancia_objeto_2_m:-:Distancia de esa imagen a la segunda lente:m:d_{o2} ; i2:distancia_imagen_final_m:-:Distancia de la imagen final a la segunda lente:m:d_{i2} ; y:tamano_objeto_m:+:Tamaño del objeto:m:y ; y1:tamano_imagen_1_m:-:Tamaño de la primera imagen:m:y_1 ; y2:tamano_imagen_final_m:-:Tamaño de la imagen final, negativo si está invertida:m:y_2 ; M:aumento_total:-:Aumento total:
+1/f = 1/s1 + 1/i1 ; s2 = L - i1 ; 1/f = 1/s2 + 1/i2 ; y1 = -y*i1/s1 ; y2 = -y1*i2/s2 ; M = i1*i2/(s1*s2)
+> f=0.15 L=0.6 s1=0.3 y=0.1 | dos lentes delgadas idénticas en aire con el mismo eje
+# dos_masas_gravitacion | Dos masas puntuales: energía potencial, trabajo y punto de equilibrio
+m1:masa_1_kg:+:Primera masa:kg:m_1 ; m2:masa_2_kg:+:Segunda masa:kg:m_2 ; r1:distancia_inicial_m:+:Separación inicial:m:r_1 ; r2:distancia_final_m:+:Separación final:m:r_2 ; U1:energia_potencial_inicial_J:-:Energía potencial inicial:J:U_1 ; U2:energia_potencial_final_J:-:Energía potencial final:J:U_2 ; W:trabajo_fuerza_gravitatoria_J:-:Trabajo de la fuerza gravitatoria:J:W_g ; x1:distancia_equilibrio_m1_m:+:Distancia desde la primera masa donde se anula la fuerza:m:x_1 ; x2:distancia_equilibrio_m2_m:+:Distancia desde la segunda masa donde se anula la fuerza:m:x_2
+U1 = -G*m1*m2/r1 ; U2 = -G*m1*m2/r2 ; W = U1 - U2 ; x1 = r2*sqrt(m1)/(sqrt(m1) + sqrt(m2)) ; x2 = r2 - x1
+> m1=8 m2=1 r1=0.4 r2=0.8 | masas puntuales en el vacío; el punto de equilibrio se calcula para la separación final
+# pendulo_electrostatico | Dos esferas cargadas suspendidas por hilos
+D:diametro_esfera_m:0:Diámetro de cada esfera:m:D ; L:longitud_hilo_m:+:Longitud de cada hilo:m:L ; m:masa_esfera_kg:+:Masa de cada esfera:kg:m ; th:angulo_vertical_deg:<:Ángulo de cada hilo con la vertical:°:\\theta ; r:distancia_centro_m:+:Distancia del punto de suspensión al centro:m:r ; d:separacion_centros_m:+:Separación entre centros:m:d ; Fe:fuerza_electrica_N:+:Fuerza eléctrica de repulsión:N:F_e ; q:carga_esfera_C:+:Carga de cada esfera, en valor absoluto:C:q ; g:gravedad_m_s2:+:Gravedad:m/s²
+r = L + D/2 ; d = 2*r*sin(th) ; Fe = m*g*tan(th) ; Fe = K*q**2/d**2
+> D=0.02 L=0.29 m=5e-5 th=5 g=9.8 | dos esferas idénticas con la misma carga en equilibrio electrostático
 """
 
 __all__ = ["EXAMEN"]

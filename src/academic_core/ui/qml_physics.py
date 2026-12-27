@@ -74,6 +74,7 @@ class PhysicsBridge(_Saved):
         self._parts: tuple[Part, ...] = ()                  # los apartados, si el enunciado los trae
         self._part, self._parts_done = 0, set()
         self._parts_results: dict[int, list[str]] = {}      # resultados obtenidos en apartados previos para encadenar
+        self._solving_part: int | None = None
         self._place, self._search, self._tab = "desk", "", "steps"
         super().__init__(nav, parent)
         self._second = SecondReading(nav.core, self)
@@ -100,6 +101,13 @@ class PhysicsBridge(_Saved):
 
     def _put(self, found: P.Solved) -> None:
         self._found = found
+        if self._parts and self._solving_part is not None:
+            self._parts_results[self._solving_part] = [
+                f"{r.name} = {P.shown(r.value, 6)} {r.unit}".strip()
+                for r in found.rows
+                if r.value is not None and not r.given
+            ][:6]
+            self._solving_part = None
         new = {"op": found.op, "case": found.case, "entry": found.entry, "text": self._line(found), "result": "; ".join(f"{r.name} {in_unit(r, self._unit) or P.with_unit(r.text, r.unit)}" for r in found.kpis[:2])}
         self._recent = [new, *(r for r in self._recent if (r["op"], r["case"], r["entry"]) != (new["op"], new["case"], new["entry"]))][:_RECENT]
         self._save()
@@ -239,7 +247,7 @@ class PhysicsBridge(_Saved):
     # -- el enunciado
     @Slot(str)
     def detect(self, text: str) -> None:
-        self._typed, self._parts, self._parts_done, self._parts_results = text, parts(text), set(), {}
+        self._typed, self._parts, self._parts_done, self._parts_results, self._solving_part = text, parts(text), set(), {}, None
         self.part(0)
 
     @Slot()
@@ -365,22 +373,18 @@ class PhysicsBridge(_Saved):
             said, self._guesses = self._typed, []
             if self._parts:                                 # el enunciado se queda, para seguir con los otros
                 self._parts_done.add(self._part)
+                self._solving_part = self._part
             else:
                 self._typed = ""
+                self._solving_part = None
             self.guessed.emit()
             self._next_unit = asked_unit(self._parts[self._part].text if self._parts else said)
             self._set(g.op, g.case, g.entry, {t.path: "taken" if t.read or t.text in said or t.text in whole_amounts(said) else "assumed" for t in g.taken} | {k: "sample" for k in g.missing} | ({g.back.path: "sought"} if g.back else {}), reading=True)
-            if self._parts and self._found is not None:
-                self._parts_results[self._part] = [
-                    f"{r.name} = {P.shown(r.value, 6)} {r.unit}".strip()
-                    for r in self._found.rows
-                    if r.value is not None and not r.given and r.unit
-                ][:4]
 
     @Slot()
     def forget(self) -> None:
         self._second.forget()
-        self._guesses, self._typed, self._parts, self._parts_results = [], "", (), {}
+        self._guesses, self._typed, self._parts, self._parts_results, self._solving_part = [], "", (), {}, None
         self.guessed.emit()
 
     @staticmethod
