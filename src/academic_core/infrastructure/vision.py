@@ -384,7 +384,7 @@ def texto_documento_con_confianza(
     txt_a, conf_a, bajas_a = _ocr_tsv(ruta_tess, _pad(img_limpia), idiomas, tiempo)
     mejor = ResultadoOCR(txt_a, conf_a, bajas_a, "limpia", ang_corr)
 
-    if conf_a >= 78.0 and len(txt_a) >= 8:
+    if conf_a >= 84.0 and len(txt_a) >= 8 and not re.search(r"[a-z][A-Z]", txt_a):
         return mejor
 
     # Estrategia B: igualado de sombras + CLAHE + binarización Otsu (fotos de móvil con sombra o papel oscuro)
@@ -404,6 +404,13 @@ def texto_documento_con_confianza(
     txt_c, conf_c, bajas_c = _ocr_tsv(ruta_tess, _pad(sharp), idiomas, tiempo)
     if txt_c and (conf_c > mejor.confianza_media + 2.0 or (not mejor.texto and txt_c)):
         mejor = ResultadoOCR(txt_c, conf_c, bajas_c, "nitidez", ang_corr)
+
+    # Estrategia D: si la confianza es moderada/baja (< 84 %) o hay mezcla anómala de mayúsculas (boca abajo), probar 180°
+    if (mejor.confianza_media < 84.0 or re.search(r"[a-z][A-Z]", mejor.texto)) and rot_gruesa == 0:
+        img_180 = _rotar_recto(img_limpia, 180)
+        txt_r, conf_r, bajas_r = _ocr_tsv(ruta_tess, _pad(img_180), idiomas, tiempo)
+        if txt_r and conf_r > mejor.confianza_media + 4.0:
+            mejor = ResultadoOCR(txt_r, conf_r, bajas_r, "rotada_180", ang_corr + 180.0)
 
     return mejor
 

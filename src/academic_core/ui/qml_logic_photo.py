@@ -86,7 +86,11 @@ class LogicPhotoBridge(Bridge):
         self._load_image(img, raw)
 
     def _load_image(self, img: QImage, raw: bytes) -> None:
+        if self._folder is None:
+            self._folder = TemporaryDirectory(prefix="academicore-photo-")
+        self._shots += 1
         self._image, self._data, self._raw = img, raw, raw
+        Path(self._file()).write_bytes(raw)
         self._past, self._tool, self._marks = [], "", []
         self._read, self._text, self._grid, self._means = None, "", [], None
         self._wrong, self._out, self._asked, self._verdict = "", "", "", None
