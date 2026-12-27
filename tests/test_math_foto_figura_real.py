@@ -286,6 +286,99 @@ def test_math_photo_isometric_cube_visual_without_keywords():
     assert "125" in " ".join(r["text"] for r in res.rows)
 
 
+def test_math_photo_venn_3_sets_visual():
+    """Diagrama de Venn visual de 3 conjuntos (sin palabra clave) con 4 regiones numéricas."""
+    if vision.tesseract() is None:
+        pytest.skip("tesseract no disponible")
+    img = Image.new("RGB", (760, 640), "white")
+    d = ImageDraw.Draw(img)
+    f = _font(36)
+    r = 145
+    centers = [(300, 240), (460, 240), (380, 380)]
+    for cx, cy in centers:
+        d.ellipse((cx - r, cy - r, cx + r, cy + r), outline="black", width=5)
+    # Números en 4 regiones disjuntas: solo A (10), solo B (12), solo C (14), centro A∩B∩C (5)
+    d.text((220, 195), "10", fill="black", font=f)
+    d.text((495, 195), "12", fill="black", font=f)
+    d.text((360, 445), "14", fill="black", font=f)
+    d.text((368, 285), "5", fill="black", font=f)
+
+    fig = math_photo.leer_figura_matematica(_to_png(img))
+    assert fig.tipo == "venn"
+    assert "3 conjuntos" in fig.why
+    res = math_solver.solve(fig.op, fig.entry)
+    assert res.seal["id"] == "ok"
+    assert "41" in " ".join(r["text"] for r in res.rows)
+
+
+def test_math_photo_venn_6_sets_visual():
+    """Diagrama de Venn visual de 6 conjuntos en anillo solapado (sin palabra clave)."""
+    if vision.tesseract() is None:
+        pytest.skip("tesseract no disponible")
+    import math
+
+    img = Image.new("RGB", (900, 900), "white")
+    d = ImageDraw.Draw(img)
+    f = _font(34)
+    R_ring = 195
+    r = 140
+    vals = [10, 11, 12, 13, 14, 15]
+    for i, val in enumerate(vals):
+        ang = 2 * math.pi * i / 6
+        cx = int(450 + R_ring * math.cos(ang))
+        cy = int(450 + R_ring * math.sin(ang))
+        d.ellipse((cx - r, cy - r, cx + r, cy + r), outline="black", width=5)
+        tx = int(450 + (R_ring + 55) * math.cos(ang)) - 20
+        ty = int(450 + (R_ring + 55) * math.sin(ang)) - 18
+        d.text((tx, ty), str(val), fill="black", font=f)
+
+    fig = math_photo.leer_figura_matematica(_to_png(img))
+    assert fig.tipo == "venn"
+    assert "6 conjuntos" in fig.why
+    res = math_solver.solve(fig.op, fig.entry)
+    assert res.seal["id"] == "ok"
+    assert "75" in " ".join(r["text"] for r in res.rows)
+
+
+def test_math_photo_sphere_3d_visual():
+    """Esfera 3D dibujada (círculo + ecuador elíptico + cota '3', sin la palabra 'Esfera')."""
+    if vision.tesseract() is None:
+        pytest.skip("tesseract no disponible")
+    img = Image.new("RGB", (560, 440), "white")
+    d = ImageDraw.Draw(img)
+    f = _font(38)
+    d.ellipse((110, 70, 390, 350), outline="black", width=5)
+    d.ellipse((110, 170, 390, 250), outline="black", width=3)
+    d.text((420, 190), "3", fill="black", font=f)
+
+    fig = math_photo.leer_figura_matematica(_to_png(img))
+    assert fig.tipo == "solido_3d"
+    res = math_solver.solve(fig.op, fig.entry)
+    assert res.seal["id"] == "ok"
+    assert "36" in " ".join(r["text"] for r in res.rows)
+
+
+def test_math_photo_cylinder_3d_visual():
+    """Cilindro 3D dibujado (tapa elíptica + lados verticales + base elíptica + r=2, h=5, sin 'Cilindro')."""
+    if vision.tesseract() is None:
+        pytest.skip("tesseract no disponible")
+    img = Image.new("RGB", (600, 480), "white")
+    d = ImageDraw.Draw(img)
+    f = _font(36)
+    d.ellipse((150, 80, 370, 145), outline="black", width=5)
+    d.line((150, 112, 150, 352), fill="black", width=5)
+    d.line((370, 112, 370, 352), fill="black", width=5)
+    d.arc((150, 320, 370, 385), start=0, end=180, fill="black", width=5)
+    d.text((230, 25), "r=2", fill="black", font=f)
+    d.text((405, 215), "h=5", fill="black", font=f)
+
+    fig = math_photo.leer_figura_matematica(_to_png(img))
+    assert fig.tipo == "solido_3d"
+    res = math_solver.solve(fig.op, fig.entry)
+    assert res.seal["id"] == "ok"
+    assert "20" in " ".join(r["text"] for r in res.rows)
+
+
 def test_math_photo_fails_closed_on_blank():
     if vision.tesseract() is None:
         pytest.skip("tesseract no disponible")
