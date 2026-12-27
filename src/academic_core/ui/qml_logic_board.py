@@ -29,6 +29,8 @@ class LogicBoardBridge(QObject):
         self.drawing = drawing
         self._on, self._mine, self._seen = False, {}, None
         self._mode = "circuit"
+        self._p0_a, self._p0_b, self._p0_sel = 5, 9, 0
+        self._p1_xi, self._p1_yi, self._p1_xf, self._p1_yf, self._p1_fitxa = 2, 3, 5, 6, 0
         self._calc = DE2.CalculadoraDE2()
         self._game = DE2.JuegoDE2()
         self._game_state = DE2.EstadoPlacaDE2(ledg=0)
@@ -115,13 +117,29 @@ class LogicBoardBridge(QObject):
     def seven(self) -> None:
         self.drawing.take(L.seven())
 
-    # -- prácticas DE2 integradas (Práctica 2 y Práctica 3)
+    # -- prácticas DE2 integradas (Prácticas 0, 1, 2 y 3)
     @Slot(str)
     def setMode(self, mode: str) -> None:  # noqa: N802
-        if mode in ("circuit", "calc", "game") and mode != self._mode:
+        if mode in ("circuit", "p0", "p1", "calc", "game") and mode != self._mode:
             self._mode = mode
             self._game_error = ""
             self.changed.emit()
+
+    @Slot(int, int, int)
+    def setPractice0(self, a: int, b: int, sel: int) -> None:  # noqa: N802
+        self._p0_a = max(0, min(15, int(a)))
+        self._p0_b = max(0, min(15, int(b)))
+        self._p0_sel = 1 if sel else 0
+        self.changed.emit()
+
+    @Slot(int, int, int, int, int)
+    def setPractice1(self, xi: int, yi: int, xf: int, yf: int, fitxa: int) -> None:  # noqa: N802
+        self._p1_xi = max(0, min(7, int(xi)))
+        self._p1_yi = max(0, min(7, int(yi)))
+        self._p1_xf = max(0, min(7, int(xf)))
+        self._p1_yf = max(0, min(7, int(yf)))
+        self._p1_fitxa = 1 if fitxa else 0
+        self.changed.emit()
 
     @Slot(str)
     def pressKey(self, key: str) -> None:  # noqa: N802
@@ -185,21 +203,30 @@ class LogicBoardBridge(QObject):
     def _practice_view(self, state: DE2.EstadoPlacaDE2) -> dict:
         def led_row(bits: int, size: int, used_count: int) -> list[dict]:
             return [{"n": i, "used": i < used_count, "level": (bits >> i) & 1, "who": ""} for i in reversed(range(size))]
+        red_used = 18 if self._mode == "p0" else 4 if self._mode == "calc" else 0
+        green_used = 4 if self._mode in ("p0", "calc") else 3 if self._mode == "p1" else 8
         groups = {
-            "SW": [{"n": i, "used": False, "level": 0, "who": ""} for i in reversed(range(L.SIZES["SW"]))],
+            "SW": [{"n": i, "used": self._mode == "p0", "level": (state.sw >> i) & 1, "who": ""} for i in reversed(range(L.SIZES["SW"]))],
             "KEY": [{"n": i, "used": False, "level": 1, "who": ""} for i in reversed(range(L.SIZES["KEY"]))],
-            "LEDR": led_row(state.ledr, L.SIZES["LEDR"], 4 if self._mode == "calc" else 0),
-            "LEDG": led_row(state.ledg, L.SIZES["LEDG"], 4 if self._mode == "calc" else 8),
+            "LEDR": led_row(state.ledr, L.SIZES["LEDR"], red_used),
+            "LEDG": led_row(state.ledg, L.SIZES["LEDG"], green_used),
         }
+        used_hex = {0, 4, 6} if self._mode == "p0" else {0} if self._mode == "p1" else {0, 1}
         digits = []
         for k in reversed(range(8)):
             pat = state.hex_displays[k]
             bits = [(pat >> i) & 1 for i in range(7)]
-            used = k in (0, 1)
+            used = k in used_hex
             digits.append({"n": k, "used": used, "lit": [b == 0 for b in bits], "reads": L.digit(bits) if used else ""})
+        dx = DE2.delta_abs(self._p1_xi, self._p1_xf)
+        dy = DE2.delta_abs(self._p1_yi, self._p1_yf)
+        a_ok, t_ok, mok = DE2.dcsr_ajedrez(dx, dy, self._p1_fitxa)
         return {
             "on": True, "ready": True, "mode": self._mode, "ports": [], "groups": groups, "digits": digits, "wrong": 0,
             "mine": False, "clocked": "",
+            "p0": {"a": self._p0_a, "b": self._p0_b, "sel": self._p0_sel, "out": self._p0_b if self._p0_sel else self._p0_a},
+            "p1": {"xi": self._p1_xi, "yi": self._p1_yi, "xf": self._p1_xf, "yf": self._p1_yf, "fitxa": self._p1_fitxa,
+                   "dx": dx, "dy": dy, "a_ok": a_ok, "t_ok": t_ok, "mok": mok},
             "calc": {"state": self._calc.estado, "a": self._calc.reg_a, "b": self._calc.reg_b, "result": self._calc.resultado, "showing": self._calc.mostrando_resultado},
             "game": {"hint": self._game.indicacion, "guess": self._game.intento, "error": self._game_error},
         }
@@ -209,6 +236,16 @@ class LogicBoardBridge(QObject):
     def view(self) -> dict:
         if not self._on:
             return {"on": False, "ready": False, "mode": self._mode, "ports": [], "groups": {}, "digits": [], "wrong": 0}
+        if self._mode == "p0":
+            sw = (self._p0_a << 14) | (self._p0_b << 10) | self._p0_sel
+            return self._practice_view(DE2.practica0_mux4_bcd(sw))
+        if self._mode == "p1":
+            dx = DE2.delta_abs(self._p1_xi, self._p1_xf)
+            dy = DE2.delta_abs(self._p1_yi, self._p1_yf)
+            a_ok, t_ok, mok = DE2.dcsr_ajedrez(dx, dy, self._p1_fitxa)
+            hexs = [DE2.HEX_APAGADO] * 8
+            hexs[0] = DE2.bcd_a_7seg_activo_bajo(mok)
+            return self._practice_view(DE2.EstadoPlacaDE2(ledg=(a_ok << 2) | (t_ok << 1) | mok, hex_displays=tuple(hexs)))
         if self._mode == "calc":
             return self._practice_view(self._calc.estado_placa())
         if self._mode == "game":

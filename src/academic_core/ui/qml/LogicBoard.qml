@@ -28,7 +28,13 @@ AcCard {
         width: root.inside
         bar.objectName: "boardMode"
         bar.small: true
-        rows: [{ id: "circuit", text: "Tu circuito" }, { id: "calc", text: "Práctica 2 · Calculadora" }, { id: "game", text: "Práctica 3 · Juego" }]
+        rows: [
+            { id: "circuit", text: "Tu circuito" },
+            { id: "p0", text: "P0 · MUX BCD" },
+            { id: "p1", text: "P1 · Nucli_P1" },
+            { id: "calc", text: "P2 · Calculadora" },
+            { id: "game", text: "P3 · Juego" }
+        ]
         now: root.v.mode ?? "circuit"
         onChosen: id => logicboard.setMode(id)
     }
@@ -128,6 +134,38 @@ AcCard {
         }
         Words { visible: (root.v.mode ?? "circuit") === "circuit" && text !== ""; color: Theme.warning_ink; text: root.v.clocked ?? "" }
         Words { visible: (root.v.mode ?? "circuit") === "circuit"; font.pixelSize: 12; text: "Un pulsador da 1 suelto y 0 pulsado: un biestable de flanco de subida cambia al soltarlo. Un segmento se enciende con 0." }
+        Column {
+            visible: (root.v.mode ?? "circuit") === "p0"
+            width: root.inside
+            spacing: 10
+            Words { text: "Práctica 0 (MUX 2:1 de 4 bits + BCD→7seg): A en HEX6, B en HEX4 y la salida seleccionada en HEX0 y LEDG[3..0]." }
+            AcText { objectName: "boardP0Status"; width: root.inside; font.pixelSize: 13; font.weight: Font.DemiBold; text: "A = " + (root.v.p0?.a ?? 0) + " · B = " + (root.v.p0?.b ?? 0) + " · sel = " + (root.v.p0?.sel ?? 0) + " → Salida = " + (root.v.p0?.out ?? 0) }
+            Flow {
+                width: root.inside
+                spacing: 8
+                AcField { id: p0A; objectName: "boardP0A"; width: 64; label: "A (0–15)"; text: String(root.v.p0?.a ?? 5); onAccepted: logicboard.setPractice0(parseInt(p0A.text) || 0, parseInt(p0B.text) || 0, root.v.p0?.sel ?? 0) }
+                AcField { id: p0B; objectName: "boardP0B"; width: 64; label: "B (0–15)"; text: String(root.v.p0?.b ?? 9); onAccepted: logicboard.setPractice0(parseInt(p0A.text) || 0, parseInt(p0B.text) || 0, root.v.p0?.sel ?? 0) }
+                AcButton { objectName: "boardP0Apply"; small: true; kind: "primary"; text: "Aplicar"; onClicked: logicboard.setPractice0(parseInt(p0A.text) || 0, parseInt(p0B.text) || 0, root.v.p0?.sel ?? 0) }
+                AcButton { objectName: "boardP0ToggleSel"; small: true; text: (root.v.p0?.sel ?? 0) ? "Sel = 1 (B)" : "Sel = 0 (A)"; onClicked: logicboard.setPractice0(parseInt(p0A.text) || 0, parseInt(p0B.text) || 0, (root.v.p0?.sel ?? 0) ? 0 : 1) }
+            }
+        }
+        Column {
+            visible: (root.v.mode ?? "circuit") === "p1"
+            width: root.inside
+            spacing: 10
+            Words { text: "Práctica 1 (Nucli_P1 · Ajedrez): bloques DELTA y DCSR para alfil (0) y torre (1) en tablero 8×8. LEDG2=A_OK · LEDG1=T_OK · LEDG0=MOK." }
+            AcText { objectName: "boardP1Status"; width: root.inside; wrapMode: Text.WordWrap; font.pixelSize: 13; font.weight: Font.DemiBold; text: ((root.v.p1?.fitxa ?? 0) ? "Torre" : "Alfil") + " (" + (root.v.p1?.xi ?? 0) + "," + (root.v.p1?.yi ?? 0) + ") → (" + (root.v.p1?.xf ?? 0) + "," + (root.v.p1?.yf ?? 0) + ") · Δx=" + (root.v.p1?.dx ?? 0) + ", Δy=" + (root.v.p1?.dy ?? 0) + " → MOK = " + (root.v.p1?.mok ?? 0) }
+            Flow {
+                width: root.inside
+                spacing: 8
+                AcField { id: p1Xi; objectName: "boardP1Xi"; width: 52; label: "Xi"; text: String(root.v.p1?.xi ?? 2) }
+                AcField { id: p1Yi; objectName: "boardP1Yi"; width: 52; label: "Yi"; text: String(root.v.p1?.yi ?? 3) }
+                AcField { id: p1Xf; objectName: "boardP1Xf"; width: 52; label: "Xf"; text: String(root.v.p1?.xf ?? 5) }
+                AcField { id: p1Yf; objectName: "boardP1Yf"; width: 52; label: "Yf"; text: String(root.v.p1?.yf ?? 6) }
+                AcButton { objectName: "boardP1Piece"; small: true; text: (root.v.p1?.fitxa ?? 0) ? "Torre (1)" : "Alfil (0)"; onClicked: logicboard.setPractice1(parseInt(p1Xi.text) || 0, parseInt(p1Yi.text) || 0, parseInt(p1Xf.text) || 0, parseInt(p1Yf.text) || 0, (root.v.p1?.fitxa ?? 0) ? 0 : 1) }
+                AcButton { objectName: "boardP1Eval"; small: true; kind: "primary"; text: "Comprobar"; onClicked: logicboard.setPractice1(parseInt(p1Xi.text) || 0, parseInt(p1Yi.text) || 0, parseInt(p1Xf.text) || 0, parseInt(p1Yf.text) || 0, root.v.p1?.fitxa ?? 0) }
+            }
+        }
         Column {
             visible: (root.v.mode ?? "circuit") === "calc"
             width: root.inside

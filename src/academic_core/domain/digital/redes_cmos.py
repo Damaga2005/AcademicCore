@@ -518,5 +518,83 @@ def factoriza(productos: list[frozenset[str]]) -> Red:
     return hazlo(frozenset(productos))
 
 
-__all__ = ["Capacidad", "Circuito", "Datos", "Estado", "Etapa", "Gasto", "Medidas", "Oscilacion", "Paso", "Salto", "Transicion", "area", "camino", "capacidad", "con_medidas", "conduce", "consumo", "cuadros",
+@dataclass(frozen=True)
+class AnalisisLazoPaso:
+    """Resultado de DG-10: análisis de un lazo CMOS con transistores de paso / puertas de transmisión."""
+
+    nodos_lazo: tuple[str, ...]
+    pasos_en_lazo: tuple[str, ...]
+    comportamiento: str  # "oscila" | "biestable" | "fijo" | "degradado" | "abierto" | "corto" | "indeterminado"
+    periodo: Fraction | None
+    estados_estables: tuple[dict[str, int | str], ...]
+    caida_umbral: tuple[str, ...]
+    avisos: tuple[str, ...]
+
+
+def analizar_lazo_paso(c: Circuito, d: Datos, entradas: dict[str, int]) -> AnalisisLazoPaso:
+    """Analiza un lazo con transistores de paso o puertas de transmisión (DG-10).
+
+    Clasifica con precisión el régimen del lazo:
+    - ``oscila``: oscilador en anillo con periodo exacto (``oscila(c, d, entradas)``).
+    - ``biestable``: dos estados estables distintos (cerrojo/latch con memoria).
+    - ``fijo``: un único punto fijo estable.
+    - ``degradado``: nivel débil por caída de umbral (``V_DD - V_th`` en NMOS o ``|V_th|`` en PMOS).
+    - ``abierto`` / ``corto`` / ``indeterminado``: fallo cerrado explícito.
+    """
+    lazo = tuple(_dentro_de_lazo(c))
+    pasos_lazo = tuple(e.salida for e in c.elementos if isinstance(e, Paso) and e.salida in lazo)
+    if not lazo:
+        return AnalisisLazoPaso((), (), "fijo", None, (dict(evaluar(c, entradas).valores),), (), ("No hay ningún lazo realimentado en el circuito.",))
+
+    osc = oscila(c, d, entradas)
+    if osc is not None:
+        return AnalisisLazoPaso(lazo, pasos_lazo, "oscila", osc.periodo, (), (), ())
+
+    # Probar semillas 0 y 1 en el primer nodo del lazo para detectar biestabilidad (latch), degradación o bloqueo
+    estables: list[dict[str, int | str]] = []
+    caidas: list[str] = []
+    avisos: list[str] = []
+    hay_corto = False
+    hay_abierto = False
+    for semilla in (0, 1):
+        antes = {n: semilla for n in lazo}
+        est = evaluar(c, entradas, antes=antes)
+        for p in pasos_lazo:
+            st = est.estados.get(p, "")
+            if st == "debil1":
+                msg = f"{p}: 1 débil (V_DD − V_th) por NMOS de paso"
+                if msg not in caidas:
+                    caidas.append(msg)
+            elif st == "debil0":
+                msg = f"{p}: 0 débil (|V_th|) por PMOS de paso"
+                if msg not in caidas:
+                    caidas.append(msg)
+            elif st == "flotante":
+                hay_abierto = True
+        if any(est.estados.get(n) == "corto" for n in lazo):
+            hay_corto = True
+        if est.estable and all(est.valores.get(n) in (0, 1) for n in lazo):
+            snap = {n: est.valores[n] for n in c.nodos}
+            if snap not in estables:
+                estables.append(snap)
+
+    if hay_corto:
+        avisos.append("Cortocircuito detectado dentro del lazo (conducen NMOS y PMOS simultáneamente).")
+        return AnalisisLazoPaso(lazo, pasos_lazo, "corto", None, (), tuple(caidas), tuple(avisos))
+    if caidas:
+        avisos.append("La caída de umbral V_th reduce el margen de ruido y puede causar corriente estática en la etapa siguiente.")
+        return AnalisisLazoPaso(lazo, pasos_lazo, "degradado", None, tuple(estables), tuple(caidas), tuple(avisos))
+    if hay_abierto:
+        avisos.append("Un transistor de paso está en corte: el lazo queda abierto y el nodo conserva carga dinámica (flotante).")
+        return AnalisisLazoPaso(lazo, pasos_lazo, "abierto", None, tuple(estables), (), tuple(avisos))
+    if len(estables) >= 2:
+        avisos.append("Lazo biestable: mantiene 0 o 1 según el estado previo (comportamiento de cerrojo/latch).")
+        return AnalisisLazoPaso(lazo, pasos_lazo, "biestable", None, tuple(estables), (), tuple(avisos))
+    if len(estables) == 1:
+        return AnalisisLazoPaso(lazo, pasos_lazo, "fijo", None, tuple(estables), (), ())
+    avisos.append("El lazo no converge a un estado lógico determinado ni a una oscilación periódica.")
+    return AnalisisLazoPaso(lazo, pasos_lazo, "indeterminado", None, (), (), tuple(avisos))
+
+
+__all__ = ["AnalisisLazoPaso", "Capacidad", "Circuito", "Datos", "Estado", "Etapa", "Gasto", "Medidas", "Oscilacion", "Paso", "Salto", "Transicion", "analizar_lazo_paso", "area", "camino", "capacidad", "con_medidas", "conduce", "consumo", "cuadros",
            "dimensionar", "dual", "evaluar", "factoriza", "hojas", "medida", "oscila", "peor_consumo", "peor_retardo", "plana", "resistencia", "retardo", "tabla"]

@@ -282,6 +282,96 @@ def programar_pla(tabla: TruthTable) -> ProgramacionPLA:
     )
 
 
+@dataclass(frozen=True)
+class LimitesDRAM:
+    """Límites físicos y de temporización de una memoria dinámica (DRAM)."""
+
+    n_filas: int
+    t_retencion_ms: Decimal
+    t_refi_us: Decimal
+    t_rfc_ns: Decimal
+    sobrecarga_refresco_pct: Decimal
+    ancho_banda_util_pct: Decimal
+    t_rc_ns: Decimal
+    latencia_acceso_aleatorio_ns: Decimal
+    latencia_acierto_pagina_ns: Decimal
+    latencia_fallo_pagina_ns: Decimal
+    factible: bool
+    avisos: tuple[str, ...]
+
+
+def analizar_limites_dram(
+    n_filas: int,
+    t_retencion_ms: Decimal | str,
+    t_rfc_ns: Decimal | str,
+    *,
+    t_rcd_ns: Decimal | str = Decimal("15"),
+    t_cas_ns: Decimal | str = Decimal("15"),
+    t_rp_ns: Decimal | str = Decimal("15"),
+    t_ras_ns: Decimal | str = Decimal("35"),
+) -> LimitesDRAM:
+    """Calcula los límites de refresco, retención y latencias de fila/columna de una DRAM en ``Decimal``.
+
+    Fórmulas estándar (JEDEC):
+    - ``t_REFI = t_retencion / n_filas`` (intervalo medio entre refrescos).
+    - ``sobrecarga_refresco (%) = (n_filas · t_RFC / t_retencion) · 100``.
+    - ``t_RC = t_RAS + t_RP`` (tiempo de ciclo de fila).
+    - Acceso aleatorio (fila cerrada): ``t_RCD + t_CAS``; acierto de página (fila abierta): ``t_CAS``;
+      fallo de página (precarga + activación + CAS): ``t_RP + t_RCD + t_CAS``.
+    Falla cerrado (``factible=False``) si ``t_RFC >= t_REFI`` o la sobrecarga de refresco alcanza el 100 %.
+    """
+    if isinstance(n_filas, bool) or n_filas < 1:
+        raise ValidationError("INVALID_DRAM: n_filas debe ser un entero positivo")
+    t_ret = Decimal(str(t_retencion_ms))
+    trfc = Decimal(str(t_rfc_ns))
+    trcd = Decimal(str(t_rcd_ns))
+    tcas = Decimal(str(t_cas_ns))
+    trp = Decimal(str(t_rp_ns))
+    tras = Decimal(str(t_ras_ns))
+    if t_ret <= 0 or trfc <= 0 or trcd < 0 or tcas < 0 or trp < 0 or tras < 0:
+        raise ValidationError("INVALID_DRAM: todos los tiempos DRAM deben ser positivos/no negativos")
+
+    t_ret_us = t_ret * Decimal("1000")
+    t_ret_ns = t_ret * Decimal("1000000")
+    t_refi_us = t_ret_us / Decimal(n_filas)
+    t_refi_ns = t_ret_ns / Decimal(n_filas)
+    overhead_pct = (Decimal(n_filas) * trfc / t_ret_ns) * Decimal("100")
+    bw_util_pct = max(Decimal("0"), Decimal("100") - overhead_pct)
+    t_rc = tras + trp
+    lat_rand = trcd + tcas
+    lat_hit = tcas
+    lat_miss = trp + trcd + tcas
+
+    avisos: list[str] = []
+    factible = True
+    if trfc >= t_refi_ns or overhead_pct >= Decimal("100"):
+        factible = False
+        avisos.append(
+            f"Inviable: t_RFC ({trfc} ns) >= t_REFI ({t_refi_ns:.2f} ns); la DRAM pasaría ≥100 % del tiempo refrescando."
+        )
+    elif overhead_pct > Decimal("20"):
+        avisos.append(
+            f"Sobrecarga de refresco elevada ({overhead_pct:.2f} %): reduce el ancho de banda útil a {bw_util_pct:.2f} %."
+        )
+    if tras < trcd + tcas:
+        avisos.append(f"Atención: t_RAS ({tras} ns) < t_RCD + t_CAS ({trcd + tcas} ns); revisar hoja de datos.")
+
+    return LimitesDRAM(
+        n_filas=n_filas,
+        t_retencion_ms=t_ret,
+        t_refi_us=t_refi_us,
+        t_rfc_ns=trfc,
+        sobrecarga_refresco_pct=overhead_pct,
+        ancho_banda_util_pct=bw_util_pct,
+        t_rc_ns=t_rc,
+        latencia_acceso_aleatorio_ns=lat_rand,
+        latencia_acierto_pagina_ns=lat_hit,
+        latencia_fallo_pagina_ns=lat_miss,
+        factible=factible,
+        avisos=tuple(avisos),
+    )
+
+
 def mapear_a_luts(tabla: TruthTable, *, k: int = 4, salida_idx: int = 0) -> MapeoLUT:
     """Mapea una función booleana de ``n`` variables a LUTs de ``k`` entradas (descomposición Shannon).
 
