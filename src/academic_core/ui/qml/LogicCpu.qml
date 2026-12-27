@@ -15,7 +15,7 @@ Column {
     component Words: AcText { width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 13; color: Theme.secondary }
     component Small: Words { font.pixelSize: 12 }
     component Head: AcText { wrapMode: Text.WordWrap; font.pixelSize: 15; font.weight: Font.DemiBold; Accessible.role: Accessible.Heading; Accessible.name: text }
-    component Tag: AcText { height: 28; verticalAlignment: Text.AlignVCenter; font.pixelSize: 12; color: Theme.secondary }
+    component LabelTag: AcText { height: 28; verticalAlignment: Text.AlignVCenter; font.pixelSize: 12; color: Theme.secondary }
     component Line: MonoText { width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 13 }
     component Rolling: Flickable { id: rolling; default property alias inner: hold.data; property int now: -1; onNowChanged: Qt.callLater(follow); function follow() { if (now >= 0 && interactive) contentY = Math.max(0, Math.min(contentHeight - height, (now + 1.5) * contentHeight / (hold.children[0].rows.length + 1) - height / 2)) } height: Math.min(360, hold.implicitHeight); contentHeight: hold.implicitHeight; interactive: contentHeight > height; clip: true; Column { id: hold; width: parent.width } }
     component Boxes: Flow {

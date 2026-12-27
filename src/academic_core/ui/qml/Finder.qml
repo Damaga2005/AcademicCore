@@ -26,7 +26,7 @@ Popup {
     function step(by) { if (list.count) list.currentIndex = (list.currentIndex + by + list.count) % list.count }
     function tinted(text) { return text.replace(/<b>/g, "<b><font color='" + Theme.accent_text + "'>").replace(/<\/b>/g, "</font></b>") }
 
-    component Key: Rectangle {
+    component Keycap: Rectangle {
         property alias text: label.text
         width: label.implicitWidth + 12; height: 18; radius: 5
         color: "transparent"; border.color: Theme.hairline
@@ -65,7 +65,7 @@ Popup {
             }
             AcButton { id: clipBtn; objectName: "paletteClip"; anchors { right: ocrBtn.left; rightMargin: 4; verticalCenter: parent.verticalCenter } small: true; kind: "ghost"; text: "Pegar captura"; onClicked: finder.fromClipboard() }
             AcButton { id: ocrBtn; objectName: "palettePhoto"; anchors { right: esc.left; rightMargin: 8; verticalCenter: parent.verticalCenter } small: true; kind: "ghost"; text: "Foto / PDF"; onClicked: finder.fromPhoto() }
-            Key { id: esc; anchors { right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter } text: "Esc" }
+            Keycap { id: esc; anchors { right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter } text: "Esc" }
             Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.hairline }
         }
         AcText { objectName: "paletteError"; visible: finder.errorMessage !== ""; width: parent.width; leftPadding: 16; rightPadding: 16; topPadding: 10; text: finder.errorMessage; font.pixelSize: 13; color: Theme.error_ink; wrapMode: Text.WordWrap }

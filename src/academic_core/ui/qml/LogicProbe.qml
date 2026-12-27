@@ -16,7 +16,7 @@ GridLayout {
     Component.onDestruction: logicprobe.leave()
     component Words: AcText { width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 13; color: Theme.secondary }
     component Head: AcText { wrapMode: Text.WordWrap; font.pixelSize: 15; font.weight: Font.DemiBold; Accessible.role: Accessible.Heading; Accessible.name: text }
-    component Tag: AcText { height: 28; verticalAlignment: Text.AlignVCenter; font.pixelSize: 12; color: Theme.secondary }
+    component LabelTag: AcText { height: 28; verticalAlignment: Text.AlignVCenter; font.pixelSize: 12; color: Theme.secondary }
     component Rolling: Flickable {
         property alias table: inside
         height: Math.min(300, inside.implicitHeight)
@@ -51,17 +51,17 @@ GridLayout {
         Flow {
             width: self.inside
             spacing: 8
-            Tag { text: "Polinomio" }
+            LabelTag { text: "Polinomio" }
             CommitField { objectName: "probePoly"; width: 170; name: "Polinomio del generador"; value: root.v.poly ?? ""; onCommitted: text => logicprobe.put("poly", text) }
-            Tag { text: "Empieza en" }
+            LabelTag { text: "Empieza en" }
             CommitField { objectName: "probeSeed"; width: 110; mono: true; name: "Valor inicial del generador"; value: root.v.seed ?? ""; onCommitted: text => logicprobe.put("seed", text) }
-            Tag { text: "Ciclos" }
+            LabelTag { text: "Ciclos" }
             CommitField { objectName: "probeCount"; width: 70; name: "Ciclos"; value: root.v.cycles ?? ""; onCommitted: text => logicprobe.put("cycles", text) }
         }
         Flow {
             width: self.inside
             spacing: 8
-            Tag { text: "Firma de" }
+            LabelTag { text: "Firma de" }
             AcSegmented { objectName: "probeSign"; small: true; controlled: true; model: root.v.signs ?? []; currentIndex: root.v.sign ?? -1; onPicked: i => logicprobe.sign(root.v.sizes[i]) }
         }
         WarnNote { objectName: "probeWrong"; visible: (root.v.wrong ?? "") !== ""; width: self.inside; text: root.v.wrong ?? "" }

@@ -20,7 +20,7 @@ Column {
     component Words: AcText { width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 13; color: Theme.secondary }
     component Small: Words { font.pixelSize: 12 }
     component Head: AcText { wrapMode: Text.WordWrap; font.pixelSize: 15; font.weight: Font.DemiBold; Accessible.role: Accessible.Heading; Accessible.name: text }
-    component Tag: AcText { height: 28; verticalAlignment: Text.AlignVCenter; font.pixelSize: 12; color: Theme.secondary }
+    component LabelTag: AcText { height: 28; verticalAlignment: Text.AlignVCenter; font.pixelSize: 12; color: Theme.secondary }
     Words { width: root.width; text: "Varios biestables con el mismo reloj que guardan un dato. Di qué hacen en cada ciclo y mira cómo se mueven los bits." }
     GridLayout {
         width: root.width
@@ -37,7 +37,7 @@ Column {
                 spacing: 12
                 SimPick { key: "regBits"; label: "Bits"; field: 72; rows: root.a.sizes.map(n => ({ id: String(n), text: String(n) })); current: String(root.a.bits); onPicked: id => logicregisters.bits(Number(id)) }
                 SimPick { key: "regControls"; label: "Entradas de control"; field: 72; rows: [0, 1, 2, 3].map(n => ({ id: String(n), text: String(n) })); current: String(root.a.controls); onPicked: id => logicregisters.controls(Number(id)) }
-                Row { spacing: 6; Tag { text: "Biestables" } AcSegmented { objectName: "regFlip"; small: true; controlled: true; model: root.a.flips; currentIndex: root.a.flips.indexOf(root.a.flip); onPicked: i => logicregisters.flip(root.a.flips[i]) } }
+                Row { spacing: 6; LabelTag { text: "Biestables" } AcSegmented { objectName: "regFlip"; small: true; controlled: true; model: root.a.flips; currentIndex: root.a.flips.indexOf(root.a.flip); onPicked: i => logicregisters.flip(root.a.flips[i]) } }
             }
             Column {
                 width: from.inside
@@ -60,11 +60,11 @@ Column {
                 visible: root.a.serial.right || root.a.serial.left
                 width: from.inside
                 spacing: 12
-                Row { visible: root.a.serial.right; spacing: 6; Tag { text: "R" } CommitField { objectName: "regRight"; width: 130; mono: true; name: "Lo que entra al desplazar a la derecha"; placeholderText: "de fuera"; value: root.a.right; onCommitted: text => logicregisters.source("right", text) } }
-                Row { visible: root.a.serial.left; spacing: 6; Tag { text: "L" } CommitField { objectName: "regLeft"; width: 130; mono: true; name: "Lo que entra al desplazar a la izquierda"; placeholderText: "de fuera"; value: root.a.left; onCommitted: text => logicregisters.source("left", text) } }
+                Row { visible: root.a.serial.right; spacing: 6; LabelTag { text: "R" } CommitField { objectName: "regRight"; width: 130; mono: true; name: "Lo que entra al desplazar a la derecha"; placeholderText: "de fuera"; value: root.a.right; onCommitted: text => logicregisters.source("right", text) } }
+                Row { visible: root.a.serial.left; spacing: 6; LabelTag { text: "L" } CommitField { objectName: "regLeft"; width: 130; mono: true; name: "Lo que entra al desplazar a la izquierda"; placeholderText: "de fuera"; value: root.a.left; onCommitted: text => logicregisters.source("left", text) } }
             }
             Small { visible: root.a.serial.right || root.a.serial.left; width: from.inside; text: "R es lo que entra al ir hacia Q0; L, al ir hacia el de más peso. Vacío, viene de fuera; o realimenta: Q0' hace un contador Johnson, y Q1 XOR Q0, números que parecen al azar." }
-            Row { spacing: 6; Tag { text: "Empieza en" } CommitField { objectName: "regStart"; width: 130; mono: true; name: "Valor inicial"; value: root.a.start; onCommitted: text => logicregisters.begin(text) } }
+            Row { spacing: 6; LabelTag { text: "Empieza en" } CommitField { objectName: "regStart"; width: 130; mono: true; name: "Valor inicial"; value: root.a.start; onCommitted: text => logicregisters.begin(text) } }
             WarnNote { objectName: "regWrong"; visible: root.a.wrong !== ""; width: from.inside; text: root.a.wrong }
             AcButton { objectName: "regToDraw"; small: true; enabled: root.v.ready; text: "Abrir en el logigrama"; onClicked: logicregisters.toDraw() }
         }
@@ -120,14 +120,14 @@ Column {
                                     visible: (line.s.asksRight || line.s.asksLeft) ?? false
                                     anchors.verticalCenter: parent.verticalCenter
                                     spacing: 6
-                                    Tag { width: 14; text: line.s.asksRight ? "R" : "L" }
+                                    LabelTag { width: 14; text: line.s.asksRight ? "R" : "L" }
                                     AcButton { objectName: "regBit:" + line.index; anchors.verticalCenter: parent.verticalCenter; small: true; width: 34; text: line.s.asksRight ? line.s.right : line.s.left; Accessible.name: "Lo que entra: " + text; onClicked: logicregisters.cell(line.index, line.s.asksRight ? "right" : "left", text === "1" ? "0" : "1") }
                                 }
                                 Row {
                                     visible: line.s.asksWord ?? false
                                     anchors.verticalCenter: parent.verticalCenter
                                     spacing: 6
-                                    Tag { width: 14; text: "I" }
+                                    LabelTag { width: 14; text: "I" }
                                     CommitField { objectName: "regWord:" + line.index; width: grid.wordWidth; mono: true; name: "Dato que se carga en el ciclo " + (line.index + 1); value: line.s.word; onCommitted: text => logicregisters.cell(line.index, "word", text) }
                                 }
                             }
@@ -148,7 +148,7 @@ Column {
                 visible: (root.a.serial.right && root.a.right === "") || (root.a.serial.left && root.a.left === "")
                 width: play.inside
                 spacing: 8
-                Row { spacing: 6; Tag { text: "Meter en serie" } CommitField { id: serial; objectName: "regData"; width: 110; mono: true; name: "Dato que se mete bit a bit"; placeholderText: "1011"; value: root.a.data; onCommitted: text => logicregisters.serial(text) } }
+                Row { spacing: 6; LabelTag { text: "Meter en serie" } CommitField { id: serial; objectName: "regData"; width: 110; mono: true; name: "Dato que se mete bit a bit"; placeholderText: "1011"; value: root.a.data; onCommitted: text => logicregisters.serial(text) } }
                 AcButton { objectName: "regSend:right"; visible: root.a.serial.right && root.a.right === ""; small: true; text: "Por R"; onClicked: { logicregisters.serial(serial.text); logicregisters.send("right") } }
                 AcButton { objectName: "regSend:left"; visible: root.a.serial.left && root.a.left === ""; small: true; text: "Por L"; onClicked: { logicregisters.serial(serial.text); logicregisters.send("left") } }
             }

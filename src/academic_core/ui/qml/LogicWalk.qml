@@ -15,7 +15,7 @@ Column {
     component Words: AcText { width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 13; color: Theme.secondary }
     component Small: Words { font.pixelSize: 12 }
     component Head: AcText { wrapMode: Text.WordWrap; font.pixelSize: 15; font.weight: Font.DemiBold; Accessible.role: Accessible.Heading; Accessible.name: text }
-    component Tag: AcText { height: 28; verticalAlignment: Text.AlignVCenter; font.pixelSize: 12; color: Theme.secondary }
+    component LabelTag: AcText { height: 28; verticalAlignment: Text.AlignVCenter; font.pixelSize: 12; color: Theme.secondary }
     component Line: MonoText { width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 13 }
     component Rolled: Flickable {
         id: rolled
@@ -42,14 +42,14 @@ Column {
                 width: from.inside
                 spacing: 10
                 SimPick { key: "walkFmt"; label: "Formato"; field: 190; rows: root.a.formats; current: root.a.fmt; onPicked: id => logicwalk.put("fmt", id) }
-                Row { spacing: 6; Tag { text: from.inside < 380 ? "Empieza en" : "La tabla empieza en" } CommitField { objectName: "walkRoot"; width: 120; mono: true; name: "Dirección de la tabla del primer nivel"; value: root.a.root; onCommitted: text => logicwalk.put("root", text) } }
+                Row { spacing: 6; LabelTag { text: from.inside < 380 ? "Empieza en" : "La tabla empieza en" } CommitField { objectName: "walkRoot"; width: 120; mono: true; name: "Dirección de la tabla del primer nivel"; value: root.a.root; onCommitted: text => logicwalk.put("root", text) } }
                 SimPick { visible: root.a.bytes; key: "walkOrder"; label: "Bytes"; field: Math.min(250, from.inside - 50); rows: root.a.orders; current: root.a.order; onPicked: id => logicwalk.put("order", id) }
             }
             AcCheckBox { objectName: "walkSystem"; visible: root.a.rights; width: from.inside; text: from.inside < 380 ? "Accede el sistema" : "Accede el sistema, no un programa"; checked: root.a.system; onToggled: logicwalk.put("system", checked ? "1" : "0") }
-            Tag { text: "Memoria" }
+            LabelTag { text: "Memoria" }
             CodeArea { objectName: "walkMemory"; width: from.inside; lines: 9; name: "Memoria"; value: root.a.memory; onEdited: text => logicwalk.put("memory", text) }
             Small { width: from.inside; text: "En hexadecimal: la dirección y lo que hay desde ella, en bytes (07 20 00 00) o en palabras (00002007). Lo que no se escribe no se sabe." }
-            Tag { text: "Accesos" }
+            LabelTag { text: "Accesos" }
             CodeArea { objectName: "walkAsked"; width: from.inside; lines: 2; name: "Accesos, en orden"; value: root.a.asked; onEdited: text => logicwalk.put("asked", text) }
             Small { width: from.inside; text: "Separados por comas. Delante, E escribe, X ejecuta y C lee y escribe; sin nada, lee." }
             WarnNote { objectName: "walkWrong"; visible: root.a.wrong !== ""; width: from.inside; text: root.a.wrong }

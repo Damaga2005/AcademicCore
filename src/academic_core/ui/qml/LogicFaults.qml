@@ -19,7 +19,7 @@ Column {
     component Small: Words { font.pixelSize: 12 }
     component Head: AcText { wrapMode: Text.WordWrap; font.pixelSize: 15; font.weight: Font.DemiBold; Accessible.role: Accessible.Heading; Accessible.name: text }
     component Label2: AcText { font.pixelSize: 12; font.weight: Font.DemiBold; color: Theme.secondary }
-    component Tag: AcText { height: 28; verticalAlignment: Text.AlignVCenter; font.pixelSize: 12; color: Theme.secondary }
+    component LabelTag: AcText { height: 28; verticalAlignment: Text.AlignVCenter; font.pixelSize: 12; color: Theme.secondary }
     component Line: MonoText { width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 13 }
     Words { width: root.width; text: "Un cable cortado o tocando masa se queda siempre con el mismo valor. Aquí se ve qué entradas lo descubren y cómo encontrarlo midiendo solo las salidas." }
     GridLayout {
@@ -110,7 +110,7 @@ Column {
             Flow {
                 width: hunt.inside
                 spacing: 8
-                Tag { text: "Probar " + (root.r.order ?? "") }
+                LabelTag { text: "Probar " + (root.r.order ?? "") }
                 CommitField { id: more; objectName: "faultMore"; width: 110; mono: true; name: "Entradas que probar"; value: ""; onCommitted: text => logicfaults.add(text) }
                 AcButton { objectName: "faultAdd"; small: true; text: "Añadir"; onClicked: logicfaults.add(more.text) }
                 AcButton { objectName: "faultNext"; visible: root.r.next !== ""; small: true; text: "La que más aclara: " + root.r.next; onClicked: logicfaults.add(root.r.next) }

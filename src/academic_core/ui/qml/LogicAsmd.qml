@@ -16,7 +16,7 @@ Column {
     component Words: AcText { width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 13; color: Theme.secondary }
     component Small: Words { font.pixelSize: 12 }
     component Head: AcText { wrapMode: Text.WordWrap; font.pixelSize: 15; font.weight: Font.DemiBold; Accessible.role: Accessible.Heading; Accessible.name: text }
-    component Tag: AcText { height: 28; verticalAlignment: Text.AlignVCenter; font.pixelSize: 12; color: Theme.secondary }
+    component LabelTag: AcText { height: 28; verticalAlignment: Text.AlignVCenter; font.pixelSize: 12; color: Theme.secondary }
     component Line: MonoText { width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 13 }
     Words { width: root.width; text: "Un algoritmo hecho circuito: unos registros que guardan datos y un control que dice qué se hace en cada ciclo. Escríbelo, dale valores y síguelo." }
     GridLayout {
@@ -42,7 +42,7 @@ Column {
                         required property int index
                         readonly property var one: root.a.inputs[index] ?? ({ name: "", value: "" })
                         spacing: 6
-                        Tag { text: entry.one.name }
+                        LabelTag { text: entry.one.name }
                         CommitField { objectName: "asmdInput:" + entry.one.name; width: 110; mono: true; name: "Valores de " + entry.one.name; value: entry.one.value; onCommitted: text => logicasmd.feed(entry.one.name, text) }
                     }
                 }

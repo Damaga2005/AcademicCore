@@ -10,7 +10,8 @@ import pytest
 pytest.importorskip("PySide6")
 
 import shiboken6  # noqa: E402
-from PySide6.QtCore import QObject, QPointF, Qt, qInstallMessageHandler  # noqa: E402
+from PySide6.QtCore import QCoreApplication, QObject, QPointF, Qt, qInstallMessageHandler  # noqa: E402
+from PySide6.QtQuick import QQuickItem  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 
 from academic_core.ui import qml_nav  # noqa: E402
@@ -241,8 +242,12 @@ def _class(item):
 
 
 def _items(item):
+    if item is None or not isinstance(item, QQuickItem) or not shiboken6.isValid(item):
+        return
     _alive.append(item)
     for child in item.childItems():
+        if not isinstance(child, QQuickItem) or not shiboken6.isValid(child):
+            continue
         _alive.append(child)
         yield child
         yield from _items(child)
@@ -272,6 +277,7 @@ def screen(qapp, core, monkeypatch):
     for widget in opened:
         widget.close()
         widget.deleteLater()
+    QCoreApplication.processEvents()
     qInstallMessageHandler(previous)
     problems = [m for m in messages if ".qml" in m or "svg" in m.lower()]
     assert not problems, problems[:5]
@@ -288,8 +294,19 @@ def _top(widget):
     return _alive[-1].contentItem()
 
 
+def _all_named(widget, name):
+    root = widget.rootObject()
+    if root is not None and shiboken6.isValid(root):
+        found = [i for i in root.findChildren(QObject, name) if isinstance(i, QQuickItem) and shiboken6.isValid(i) and i.isVisible()]
+        if found:
+            _alive.extend(found)
+            return found
+    top = _top(widget)
+    return [i for i in _items(top) if i.objectName() == name and i.isVisible()]
+
+
 def _named(widget, name):
-    found = [i for i in _items(_top(widget)) if i.objectName() == name and i.isVisible()]
+    found = _all_named(widget, name)
     assert found, name
     return found[0]
 
@@ -301,12 +318,19 @@ def _click(widget, item, dx=None):
 
 
 def _fill(widget, name, text, index=0):
-    field = [i for i in _items(_top(widget)) if i.objectName() == name and i.isVisible()][index]
-    inner = next(i for i in _items(field) if i.metaObject().indexOfProperty("cursorPosition") >= 0)
+    field = _all_named(widget, name)[index]
+    inner = next(i for i in _items(field) if _has_prop(i, "cursorPosition"))
     inner.forceActiveFocus()
     inner.setProperty("text", "")
     QTest.keyClicks(widget, text)
     assert inner.property("text") == text
+
+
+def _has_prop(item, prop: str) -> bool:
+    meta = item.metaObject()
+    ok = meta.indexOfProperty(prop) >= 0
+    shiboken6.invalidate(meta)
+    return ok
 
 
 def _box(item):

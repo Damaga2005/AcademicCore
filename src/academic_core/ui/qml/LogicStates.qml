@@ -16,7 +16,7 @@ Column {
     Component.onDestruction: logicstates.leave()
     component Words: AcText { width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 13; color: Theme.secondary }
     component Head: AcText { wrapMode: Text.WordWrap; font.pixelSize: 15; font.weight: Font.DemiBold; Accessible.role: Accessible.Heading; Accessible.name: text }
-    component Tag: AcText { height: 28; verticalAlignment: Text.AlignVCenter; font.pixelSize: 12; color: Theme.secondary }
+    component LabelTag: AcText { height: 28; verticalAlignment: Text.AlignVCenter; font.pixelSize: 12; color: Theme.secondary }
     Words { width: root.width; text: "Circuitos que recuerdan: escribe la tabla de estados, o di qué tiene que hacer, y salen el diagrama, los estados que sobran y el circuito con biestables." }
     GridLayout {
         width: root.width
@@ -66,9 +66,9 @@ Column {
                 width: from.inside
                 spacing: 10
                 AcSegmented { objectName: "statesKind"; small: true; controlled: true; model: ["Moore", "Mealy"]; currentIndex: root.a.kind === "mealy" ? 1 : 0; onPicked: i => logicstates.kind(["moore", "mealy"][i]) }
-                Row { spacing: 6; Tag { text: "Entradas" } CommitField { objectName: "statesInputs"; width: 90; mono: true; name: "Entradas"; placeholderText: "ninguna"; value: root.a.inputs; onCommitted: text => logicstates.names("inputs", text) } }
-                Row { spacing: 6; Tag { text: "Salidas" } CommitField { objectName: "statesOutputs"; width: 110; mono: true; name: "Salidas"; placeholderText: "ninguna"; value: root.a.outputs; onCommitted: text => logicstates.names("outputs", text) } }
-                Row { spacing: 6; Tag { text: "Empieza en" } AcComboBox { objectName: "statesStart"; width: 90; model: root.a.states; currentIndex: root.a.states.indexOf(root.a.start); Accessible.name: "Estado inicial"; onActivated: i => logicstates.begin(root.a.states[i]) } }
+                Row { spacing: 6; LabelTag { text: "Entradas" } CommitField { objectName: "statesInputs"; width: 90; mono: true; name: "Entradas"; placeholderText: "ninguna"; value: root.a.inputs; onCommitted: text => logicstates.names("inputs", text) } }
+                Row { spacing: 6; LabelTag { text: "Salidas" } CommitField { objectName: "statesOutputs"; width: 110; mono: true; name: "Salidas"; placeholderText: "ninguna"; value: root.a.outputs; onCommitted: text => logicstates.names("outputs", text) } }
+                Row { spacing: 6; LabelTag { text: "Empieza en" } AcComboBox { objectName: "statesStart"; width: 90; model: root.a.states; currentIndex: root.a.states.indexOf(root.a.start); Accessible.name: "Estado inicial"; onActivated: i => logicstates.begin(root.a.states[i]) } }
             }
             Flickable {
                 objectName: "statesGrid"
@@ -191,7 +191,7 @@ Column {
             Flow {
                 width: parent.width
                 spacing: 12
-                Row { spacing: 8; Tag { text: "Biestables" } AcSegmented { objectName: "statesFlip"; small: true; controlled: true; model: root.a.flips; currentIndex: root.a.flips.indexOf(root.a.opt.flip); onPicked: i => logicstates.choose("flip", root.a.flips[i]) } }
+                Row { spacing: 8; LabelTag { text: "Biestables" } AcSegmented { objectName: "statesFlip"; small: true; controlled: true; model: root.a.flips; currentIndex: root.a.flips.indexOf(root.a.opt.flip); onPicked: i => logicstates.choose("flip", root.a.flips[i]) } }
                 SimPick { key: "statesCode"; label: "Código de los estados"; field: 150; rows: root.a.codes; current: root.a.opt.code; onPicked: id => logicstates.choose("code", id) }
                 SimPick { key: "statesUnused"; label: "Códigos sin estado"; field: 140; rows: root.a.unused; current: root.a.opt.unused; onPicked: id => logicstates.choose("unused", id) }
                 AcCheckBox { objectName: "statesReduce"; text: "Quitar antes los que sobran"; checked: root.a.opt.reduce; onClicked: logicstates.choose("reduce", checked) }

@@ -18,7 +18,7 @@ Column {
     component Words: AcText { width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 13; color: Theme.secondary }
     component Small: Words { font.pixelSize: 12 }
     component Head: AcText { wrapMode: Text.WordWrap; font.pixelSize: 15; font.weight: Font.DemiBold; Accessible.role: Accessible.Heading; Accessible.name: text }
-    component Tag: AcText { height: 28; verticalAlignment: Text.AlignVCenter; font.pixelSize: 12; color: Theme.secondary }
+    component LabelTag: AcText { height: 28; verticalAlignment: Text.AlignVCenter; font.pixelSize: 12; color: Theme.secondary }
     component Lines: Column {
         id: part
         property string key
@@ -86,8 +86,8 @@ Column {
                 width: from.inside
                 spacing: 8
                 AcButton { objectName: "phaseFromDraw"; small: true; text: "Lo que hay en el logigrama"; onClicked: logicphases.fromDrawing() }
-                Repeater { model: [["period", "Periodo"], ["gate", "Puerta"], ["setup", "Setup"], ["hold", "Hold"]]; Row { id: gate; required property var modelData; spacing: 5; Tag { text: gate.modelData[1] } CommitField { objectName: "phaseGate:" + gate.modelData[0]; width: 52; mono: true; name: gate.modelData[1] + " del logigrama, ns"; value: root.a.gate[gate.modelData[0]]; onCommitted: text => logicphases.given(gate.modelData[0], text) } } }
-                Tag { text: "ns" }
+                Repeater { model: [["period", "Periodo"], ["gate", "Puerta"], ["setup", "Setup"], ["hold", "Hold"]]; Row { id: gate; required property var modelData; spacing: 5; LabelTag { text: gate.modelData[1] } CommitField { objectName: "phaseGate:" + gate.modelData[0]; width: 52; mono: true; name: gate.modelData[1] + " del logigrama, ns"; value: root.a.gate[gate.modelData[0]]; onCommitted: text => logicphases.given(gate.modelData[0], text) } } }
+                LabelTag { text: "ns" }
             }
             WarnNote { objectName: "phaseWrong"; visible: root.a.wrong !== ""; width: from.inside; text: root.a.wrong }
             Rectangle { width: from.inside; height: 1; color: Theme.hairline }
@@ -138,8 +138,8 @@ Column {
                 width: seen.inside
                 spacing: 10
                 AcSegmented { objectName: "phaseUnit"; small: true; controlled: true; model: root.a.units; currentIndex: root.a.units.indexOf(root.a.unit); onPicked: i => logicphases.unit(root.a.units[i]) }
-                Row { spacing: 6; Tag { text: "Probar con periodo" } CommitField { objectName: "phasePeriod"; width: 84; mono: true; name: "Periodo con el que se mira"; placeholderText: "el suyo"; value: root.a.period; onCommitted: text => logicphases.period(text) } }
-                Row { spacing: 6; Tag { text: "Desfase" } CommitField { objectName: "phaseSkew"; width: 64; mono: true; name: "Desfase entre relojes"; placeholderText: "0"; value: root.a.skew; onCommitted: text => logicphases.skew(text) } }
+                Row { spacing: 6; LabelTag { text: "Probar con periodo" } CommitField { objectName: "phasePeriod"; width: 84; mono: true; name: "Periodo con el que se mira"; placeholderText: "el suyo"; value: root.a.period; onCommitted: text => logicphases.period(text) } }
+                Row { spacing: 6; LabelTag { text: "Desfase" } CommitField { objectName: "phaseSkew"; width: 64; mono: true; name: "Desfase entre relojes"; placeholderText: "0"; value: root.a.skew; onCommitted: text => logicphases.skew(text) } }
             }
             Small { width: seen.inside; text: "Al probar otro periodo, los flancos de todos los relojes se estiran o se encogen en proporción. El desfase es lo que puede llegar antes o después el reloj de uno respecto a otro." }
             SimKpis { objectName: "phaseFacts"; width: seen.inside; most: 2; rows: root.v.facts ?? [] }
@@ -162,7 +162,7 @@ Column {
             PickTable { objectName: "phaseLoans"; visible: rows.length > 0; width: parent.width; choosable: false; heads: ["Latch", "Se abre", "Llega", "Toma prestado", "Como mucho"]; least: 84; rows: root.v.loans ?? [] }
             Small { visible: (root.v.loans ?? []).length > 0; text: "Cuando ya se repite en cada vuelta. Un tiempo negativo es de antes de que empiece el periodo. Como mucho se puede pedir lo que está abierto menos el setup." }
             Head { width: parent.width; text: "Seguir un dato" }
-            Flow { width: parent.width; spacing: 6; Tag { text: "Sale de" } Repeater { model: root.v.starts ?? []; ToggleChip { required property string modelData; objectName: "phaseStart:" + modelData; text: modelData; on: modelData === root.v.start; onClicked: logicphases.follow(modelData) } } }
+            Flow { width: parent.width; spacing: 6; LabelTag { text: "Sale de" } Repeater { model: root.v.starts ?? []; ToggleChip { required property string modelData; objectName: "phaseStart:" + modelData; text: modelData; on: modelData === root.v.start; onClicked: logicphases.follow(modelData) } } }
             PickTable { objectName: "phaseTrip"; visible: rows.length > 0; width: parent.width; choosable: false; heads: ["", "Llega a", "Se abre", "Llega en", "Toma prestado", "Setup"]; shares: [3, 9, 8, 8, 10, 11]; least: 74; rows: root.v.trip ?? [] }
             Words { objectName: "phaseEnd"; color: Theme.ink; text: root.v.end ?? "" }
         }

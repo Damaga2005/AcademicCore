@@ -16,8 +16,8 @@ Column {
     component Words: AcText { width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 13; color: Theme.secondary }
     component Small: Words { font.pixelSize: 12 }
     component Head: AcText { wrapMode: Text.WordWrap; font.pixelSize: 15; font.weight: Font.DemiBold; Accessible.role: Accessible.Heading; Accessible.name: text }
-    component Tag: AcText { height: 28; verticalAlignment: Text.AlignVCenter; font.pixelSize: 12; color: Theme.secondary }
-    component Field: Row { id: field; property string label: ""; property string key: ""; property string value: ""; property string about: ""; property real wide: 48; signal put(string text); spacing: 6; Tag { visible: field.label !== ""; text: field.label } CommitField { objectName: field.key; width: field.wide; name: field.about !== "" ? field.about : field.label; value: field.value; onCommitted: text => field.put(text) } }
+    component LabelTag: AcText { height: 28; verticalAlignment: Text.AlignVCenter; font.pixelSize: 12; color: Theme.secondary }
+    component Field: Row { id: field; property string label: ""; property string key: ""; property string value: ""; property string about: ""; property real wide: 48; signal put(string text); spacing: 6; LabelTag { visible: field.label !== ""; text: field.label } CommitField { objectName: field.key; width: field.wide; name: field.about !== "" ? field.about : field.label; value: field.value; onCommitted: text => field.put(text) } }
     Words { width: root.width; text: "Un aparato avisa, el procesador deja lo que hacía, atiende su rutina y vuelve. Si avisan varios, manda la prioridad." }
     AcCard {
         id: from

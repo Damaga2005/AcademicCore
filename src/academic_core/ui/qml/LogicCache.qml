@@ -16,8 +16,8 @@ Column {
     component Words: AcText { width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 13; color: Theme.secondary }
     component Small: Words { font.pixelSize: 12 }
     component Head: AcText { wrapMode: Text.WordWrap; font.pixelSize: 15; font.weight: Font.DemiBold; Accessible.role: Accessible.Heading; Accessible.name: text }
-    component Tag: AcText { height: 28; verticalAlignment: Text.AlignVCenter; font.pixelSize: 12; color: Theme.secondary }
-    component Field: Row { id: field; property string label: ""; property string key: ""; property string value: ""; property real wide: 72; signal put(string text); spacing: 6; Tag { text: field.label } CommitField { objectName: field.key; width: field.wide; name: field.label; value: field.value; onCommitted: text => field.put(text) } }
+    component LabelTag: AcText { height: 28; verticalAlignment: Text.AlignVCenter; font.pixelSize: 12; color: Theme.secondary }
+    component Field: Row { id: field; property string label: ""; property string key: ""; property string value: ""; property real wide: 72; signal put(string text); spacing: 6; LabelTag { text: field.label } CommitField { objectName: field.key; width: field.wide; name: field.label; value: field.value; onCommitted: text => field.put(text) } }
     component Steps: Row {
         spacing: 8
         AcButton { objectName: "cacheBefore"; small: true; text: "‹ Anterior"; onClicked: logiccache.look(root.now.row - 1) }
@@ -114,7 +114,7 @@ Column {
             Head { width: play.inside; text: root.part === "cache" ? "La caché después del acceso " + (root.now.row + 1) : root.part === "space" ? "Acceso " + (root.now.row + 1) : "Paso " + (root.now.row + 1) }
             Words { objectName: "cacheSaid"; width: play.inside; font.pixelSize: 14; color: root.now.fault ? Theme.error_ink : Theme.ink; text: root.now.said ?? "" }
             Split { visible: root.part !== "swap"; width: play.inside; key: "cacheField"; parts: (root.part === "cache" ? root.now.fields : root.now.from) ?? [] }
-            Tag { visible: root.part === "space" && !root.now.fault; text: "Dirección real" }
+            LabelTag { visible: root.part === "space" && !root.now.fault; text: "Dirección real" }
             Split { visible: root.part === "space" && !root.now.fault; width: play.inside; key: "cacheReal"; parts: root.now.to ?? [] }
             Steps { visible: root.part !== "swap" }
             Flickable {
@@ -158,7 +158,7 @@ Column {
                 }
             }
             Small { visible: root.part === "cache"; width: play.inside; text: "En cada fila, un" + (root.now.setName === "Línea" ? "a línea" : " conjunto") + " con las etiquetas que guarda, en hexadecimal. • ha cambiado y la memoria aún no lo sabe" + ((root.now.ways ?? 1) > 1 ? "; ↗ la próxima en irse" : "") + ". " + (root.now.few ?? "") }
-            Tag { visible: victims.visible; text: "En la víctima, lo último echado" }
+            LabelTag { visible: victims.visible; text: "En la víctima, lo último echado" }
             Flow {
                 id: victims
                 visible: root.part === "cache" && root.a.cache.victim !== "0"
@@ -183,13 +183,13 @@ Column {
                 }
             }
             Small { visible: victims.visible; width: play.inside; text: "Aquí cada línea lleva su dirección entera sin la posición, porque cabe en cualquier sitio. La primera es la que saldrá antes." }
-            Tag { visible: root.part === "space"; text: "En la TLB" + ((root.now.free ?? 0) > 0 ? " (" + (root.now.free === 1 ? "queda 1 sitio" : "quedan " + root.now.free + " sitios") + ")" : "") }
+            LabelTag { visible: root.part === "space"; text: "En la TLB" + ((root.now.free ?? 0) > 0 ? " (" + (root.now.free === 1 ? "queda 1 sitio" : "quedan " + root.now.free + " sitios") + ")" : "") }
             Flow {
                 visible: root.part === "space"
                 width: play.inside
                 spacing: 6
                 Repeater { model: root.part === "space" ? root.now.held ?? [] : []; Rectangle { id: entry; required property var modelData; required property int index; objectName: "cacheTlb:" + index; width: said.implicitWidth + 20; height: 30; radius: 6; color: modelData.here ? Theme.accent_soft : Theme.field; border.width: 1; border.color: modelData.here ? Theme.accent : Theme.hairline; MonoText { id: said; anchors.centerIn: parent; font.pixelSize: 13; text: entry.modelData.text } } }
-                Tag { visible: (root.now.held ?? []).length === 0; text: "Vacía" }
+                LabelTag { visible: (root.now.held ?? []).length === 0; text: "Vacía" }
             }
             Flickable {
                 id: film
@@ -281,9 +281,9 @@ Column {
             }
             WarnNote { visible: root.a.timesWrong !== ""; width: cost.inside; text: root.a.timesWrong }
             Words { objectName: "cacheAverage"; visible: text !== ""; width: cost.inside; color: Theme.ink; font.pixelSize: 14; text: root.now.average ?? "" }
-            Tag { visible: root.part === "cache"; text: "Los mismos accesos con otras vías" }
+            LabelTag { visible: root.part === "cache"; text: "Los mismos accesos con otras vías" }
             PickTable { objectName: "cacheOthers"; visible: root.part === "cache"; width: cost.inside; choosable: false; least: 60; heads: ["Vías", root.a.cache.victim === "0" ? "Fallos" : "Memoria", "Media"]; rows: root.part === "cache" ? root.now.others ?? [] : []; now: root.now.other ?? -1 }
-            Tag { visible: more.visible; text: "Y con otra víctima" }
+            LabelTag { visible: more.visible; text: "Y con otra víctima" }
             PickTable { id: more; objectName: "cacheRescued"; visible: root.part === "cache" && rows.length > 0; width: cost.inside; choosable: false; least: 60; heads: ["Líneas", "Memoria", "Media"]; rows: root.part === "cache" ? root.now.rescued ?? [] : []; now: root.now.kept ?? -1 }
             Words { objectName: "cacheTraffic"; visible: text !== ""; width: cost.inside; text: root.now.traffic ?? "" }
             Words { objectName: "cacheStorage"; visible: text !== ""; width: cost.inside; text: root.now.storage ?? root.now.size ?? "" }

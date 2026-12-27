@@ -35,7 +35,7 @@ PageFlick {
         error: settings.errors[key] ?? ""
         AcSwitch { objectName: row.key; text: row.title; on: root.v[row.key] !== row.inverted; onClicked: settings.setFlag(row.key, !root.v[row.key]) }
     }
-    component Key: Rectangle {
+    component Keycap: Rectangle {
         property string text
         width: cap.implicitWidth + 13; height: 21; radius: 5
         color: Theme.card
@@ -239,7 +239,7 @@ PageFlick {
                         required property var modelData
                         small: true
                         title: modelData[0]
-                        Row { spacing: 4; Accessible.role: Accessible.StaticText; Accessible.name: key.modelData.slice(1).join("+"); Repeater { model: key.modelData.slice(1); Key { required property string modelData; text: modelData } } }
+                        Row { spacing: 4; Accessible.role: Accessible.StaticText; Accessible.name: key.modelData.slice(1).join("+"); Repeater { model: key.modelData.slice(1); Keycap { required property string modelData; text: modelData } } }
                     }
                 }
             }

@@ -20,7 +20,7 @@ Column {
     component Words: AcText { width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 13; color: Theme.secondary }
     component Small: Words { font.pixelSize: 12 }
     component Head: AcText { wrapMode: Text.WordWrap; font.pixelSize: 15; font.weight: Font.DemiBold; Accessible.role: Accessible.Heading; Accessible.name: text }
-    component Tag: AcText { height: 28; verticalAlignment: Text.AlignVCenter; font.pixelSize: 12; color: Theme.secondary }
+    component LabelTag: AcText { height: 28; verticalAlignment: Text.AlignVCenter; font.pixelSize: 12; color: Theme.secondary }
     component Count: SimPick { property int most: 16; property int low: 1; field: 72; rows: Array.from({ length: most - low + 1 }, (_, i) => ({ id: String(low + i), text: String(low + i) })) }
     AcSegmented { objectName: "memPart"; visible: root.width >= 540; controlled: true; model: root.a.parts.map(p => p.text); currentIndex: root.a.parts.findIndex(p => p.id === root.part); onPicked: i => logicmemory.go(root.a.parts[i].id) }
     SimPick { visible: root.width < 540; key: "memPart"; label: "Ver"; field: 180; rows: root.a.parts; current: root.part; onPicked: id => logicmemory.go(id) }
@@ -76,14 +76,14 @@ Column {
                             spacing: 8
                             AcButton { objectName: "memStep:" + line.index; anchors.verticalCenter: parent.verticalCenter; small: true; width: 34; kind: line.here ? "primary" : "normal"; text: String(line.index + 1); Accessible.name: "Ver el ciclo " + text; onClicked: logicmemory.look(line.index) }
                             AcButton { visible: root.part === "ram"; objectName: "memWrite:" + line.index; anchors.verticalCenter: parent.verticalCenter; small: true; width: 78; text: line.s.write ? "Escribe" : "Lee"; Accessible.name: "Ciclo " + (line.index + 1) + ": " + text + ". Pulsa para cambiarlo"; onClicked: logicmemory.flag(line.index, "write", !line.s.write) }
-                            Tag { visible: root.part === "ram"; anchors.verticalCenter: parent.verticalCenter; text: "en" }
+                            LabelTag { visible: root.part === "ram"; anchors.verticalCenter: parent.verticalCenter; text: "en" }
                             CommitField { visible: root.part === "ram"; objectName: "memWhere:" + line.index; width: 50; mono: true; name: "Dirección del ciclo " + (line.index + 1); value: line.s.where ?? ""; onCommitted: text => logicmemory.cell(line.index, "where", text) }
                             AcCheckBox { visible: root.part === "queue"; objectName: "memPop:" + line.index; anchors.verticalCenter: parent.verticalCenter; text: "Saca"; checked: line.s.pop ?? false; onClicked: logicmemory.flag(line.index, "pop", checked) }
                             AcCheckBox { visible: root.part === "queue"; objectName: "memPush:" + line.index; anchors.verticalCenter: parent.verticalCenter; text: "Mete"; checked: line.s.push ?? false; onClicked: logicmemory.flag(line.index, "push", checked) }
                             Item { width: grid.entry; height: 32; CommitField { visible: (root.part === "ram" ? line.s.write : line.s.push) ?? false; objectName: "memData:" + line.index; width: parent.width; mono: true; name: "Dato del ciclo " + (line.index + 1); value: line.s.data ?? ""; onCommitted: text => logicmemory.cell(line.index, "data", text) } }
-                            Tag { anchors.verticalCenter: parent.verticalCenter; text: "sale" }
+                            LabelTag { anchors.verticalCenter: parent.verticalCenter; text: "sale" }
                             MonoText { objectName: "memOut:" + line.index; anchors.verticalCenter: parent.verticalCenter; width: 14 + 9 * Math.ceil(root.model.width / 4); font.pixelSize: 14; font.weight: line.here ? Font.DemiBold : Font.Normal; color: line.here ? Theme.accent_text : Theme.ink; text: root.now.outs[line.index] ?? "" }
-                            Tag { visible: root.part === "queue"; anchors.verticalCenter: parent.verticalCenter; width: 62; color: ["se pierde", "no había"].includes(text) ? Theme.error_ink : Theme.secondary; text: (root.now.flags ?? [])[line.index] ?? "" }
+                            LabelTag { visible: root.part === "queue"; anchors.verticalCenter: parent.verticalCenter; width: 62; color: ["se pierde", "no había"].includes(text) ? Theme.error_ink : Theme.secondary; text: (root.now.flags ?? [])[line.index] ?? "" }
                             AcButton { objectName: "memLess:" + line.index; anchors.verticalCenter: parent.verticalCenter; small: true; kind: "ghost"; text: "✕"; Accessible.name: "Quitar el ciclo " + (line.index + 1); onClicked: logicmemory.less(line.index) }
                         }
                     }
@@ -103,7 +103,7 @@ Column {
                     readonly property var widths: [120, 84, 74, 110]
                     readonly property var names: ["Nombre", "Empieza en", "Tamaño", "Sin mirar"]
                     spacing: 4
-                    Row { spacing: 8; Repeater { model: list.names; Tag { required property string modelData; required property int index; width: list.widths[index]; text: modelData } } }
+                    Row { spacing: 8; Repeater { model: list.names; LabelTag { required property string modelData; required property int index; width: list.widths[index]; text: modelData } } }
                     Repeater {
                         model: root.part === "bus" ? root.a.bus.blocks.length : 0
                         Row {
@@ -224,8 +224,8 @@ Column {
             visible: !root.cells
             width: board.inside
             spacing: 8
-            Row { spacing: 6; Tag { text: "Quién contesta en" } CommitField { objectName: "memWho"; width: 84; mono: true; name: "Dirección que se consulta"; placeholderText: "8000"; value: root.a.bus.where; onCommitted: text => logicmemory.ask_who(text) } }
-            Tag { objectName: "memWhoSaid"; width: Math.min(implicitWidth, board.inside); height: Math.max(28, implicitHeight); wrapMode: Text.WordWrap; font.pixelSize: 13; color: root.a.bus.whereWrong ? Theme.error_ink : Theme.ink; text: root.a.bus.whereWrong || logicmemory.bus.who }
+            Row { spacing: 6; LabelTag { text: "Quién contesta en" } CommitField { objectName: "memWho"; width: 84; mono: true; name: "Dirección que se consulta"; placeholderText: "8000"; value: root.a.bus.where; onCommitted: text => logicmemory.ask_who(text) } }
+            LabelTag { objectName: "memWhoSaid"; width: Math.min(implicitWidth, board.inside); height: Math.max(28, implicitHeight); wrapMode: Text.WordWrap; font.pixelSize: 13; color: root.a.bus.whereWrong ? Theme.error_ink : Theme.ink; text: root.a.bus.whereWrong || logicmemory.bus.who }
         }
     }
     AcCard {
@@ -238,9 +238,9 @@ Column {
         Flow {
             width: burst.inside
             spacing: 12
-            Row { spacing: 6; Tag { text: "Datos seguidos" } CommitField { objectName: "memBurst"; width: 80; mono: true; name: "Datos seguidos"; value: root.a.burst.burst; onCommitted: text => logicmemory.burst("burst", text) } }
-            Row { spacing: 6; Tag { text: "Entran a" } CommitField { objectName: "memPut"; width: 80; mono: true; name: "Velocidad de entrada, en MHz"; value: root.a.burst.put; onCommitted: text => logicmemory.burst("put", text) } Tag { text: "MHz" } }
-            Row { spacing: 6; Tag { text: "Salen a" } CommitField { objectName: "memTake"; width: 80; mono: true; name: "Velocidad de salida, en MHz"; value: root.a.burst.take; onCommitted: text => logicmemory.burst("take", text) } Tag { text: "MHz" } }
+            Row { spacing: 6; LabelTag { text: "Datos seguidos" } CommitField { objectName: "memBurst"; width: 80; mono: true; name: "Datos seguidos"; value: root.a.burst.burst; onCommitted: text => logicmemory.burst("burst", text) } }
+            Row { spacing: 6; LabelTag { text: "Entran a" } CommitField { objectName: "memPut"; width: 80; mono: true; name: "Velocidad de entrada, en MHz"; value: root.a.burst.put; onCommitted: text => logicmemory.burst("put", text) } LabelTag { text: "MHz" } }
+            Row { spacing: 6; LabelTag { text: "Salen a" } CommitField { objectName: "memTake"; width: 80; mono: true; name: "Velocidad de salida, en MHz"; value: root.a.burst.take; onCommitted: text => logicmemory.burst("take", text) } LabelTag { text: "MHz" } }
         }
         WarnNote { visible: root.a.burstWrong !== ""; width: burst.inside; text: root.a.burstWrong }
         Words { objectName: "memDepthSaid"; visible: root.a.burstWrong === ""; width: burst.inside; color: Theme.ink; font.pixelSize: 14; text: "Hacen falta " + (logicmemory.queue.depth?.words ?? 0) + " sitios" + (logicmemory.queue.depth?.round !== logicmemory.queue.depth?.words ? ". Se suele hacer de " + (logicmemory.queue.depth?.round ?? 0) + ", la potencia de dos siguiente." : ", que ya es potencia de dos.") }

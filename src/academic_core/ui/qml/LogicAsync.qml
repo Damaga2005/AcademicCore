@@ -19,7 +19,7 @@ Column {
     component Words: AcText { width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 13; color: Theme.secondary }
     component Small: Words { font.pixelSize: 12 }
     component Head: AcText { wrapMode: Text.WordWrap; font.pixelSize: 15; font.weight: Font.DemiBold; Accessible.role: Accessible.Heading; Accessible.name: text }
-    component Tag: AcText { height: 28; verticalAlignment: Text.AlignVCenter; font.pixelSize: 12; color: Theme.secondary }
+    component LabelTag: AcText { height: 28; verticalAlignment: Text.AlignVCenter; font.pixelSize: 12; color: Theme.secondary }
     Words { width: root.width; text: "Circuitos que recuerdan sin reloj: puertas que se realimentan. Las entradas cambian de una en una, cuando el circuito ya está quieto." }
     GridLayout {
         width: root.width
@@ -43,8 +43,8 @@ Column {
                 visible: !root.given
                 width: from.inside
                 spacing: 10
-                Row { spacing: 6; Tag { text: "Entradas" } CommitField { objectName: "asyncInputs"; width: 90; mono: true; name: "Entradas"; value: root.a.inputs; onCommitted: text => logicasync.names("inputs", text) } }
-                Row { spacing: 6; Tag { text: "Salidas" } CommitField { objectName: "asyncOutputs"; width: 90; mono: true; name: "Salidas"; placeholderText: "ninguna"; value: root.a.outputs; onCommitted: text => logicasync.names("outputs", text) } }
+                Row { spacing: 6; LabelTag { text: "Entradas" } CommitField { objectName: "asyncInputs"; width: 90; mono: true; name: "Entradas"; value: root.a.inputs; onCommitted: text => logicasync.names("inputs", text) } }
+                Row { spacing: 6; LabelTag { text: "Salidas" } CommitField { objectName: "asyncOutputs"; width: 90; mono: true; name: "Salidas"; placeholderText: "ninguna"; value: root.a.outputs; onCommitted: text => logicasync.names("outputs", text) } }
                 AcSegmented { objectName: "asyncApart"; visible: root.a.outputs !== ""; Accessible.name: "La salida se da"; small: true; controlled: true; model: ["Por estado", "Por casilla"]; currentIndex: root.a.moore ? 0 : 1; onPicked: i => logicasync.apart(i === 0) }
             }
             Flickable {
@@ -175,7 +175,7 @@ Column {
             Flow {
                 width: parent.width
                 spacing: 8
-                Tag { text: "Mis códigos, para " + (root.v.order ?? "") }
+                LabelTag { text: "Mis códigos, para " + (root.v.order ?? "") }
                 CommitField { objectName: "asyncCodes"; width: 190; mono: true; name: "Códigos de los estados"; placeholderText: "los mejores"; value: root.a.opt.codes; onCommitted: text => logicasync.choose("codes", text) }
                 AcButton { objectName: "asyncBest"; visible: root.a.opt.codes !== ""; small: true; text: "Los mejores"; onClicked: logicasync.choose("codes", "") }
             }

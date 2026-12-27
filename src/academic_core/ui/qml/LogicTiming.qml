@@ -18,7 +18,7 @@ Column {
     Component.onDestruction: logictimes.leave()
     component Words: AcText { width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 13; color: Theme.secondary }
     component Head: AcText { wrapMode: Text.WordWrap; font.pixelSize: 15; font.weight: Font.DemiBold; Accessible.role: Accessible.Heading; Accessible.name: text }
-    component Tag: AcText { height: 28; verticalAlignment: Text.AlignVCenter; font.pixelSize: 12; color: Theme.secondary }
+    component LabelTag: AcText { height: 28; verticalAlignment: Text.AlignVCenter; font.pixelSize: 12; color: Theme.secondary }
     component Parts: Column {
         id: parts
         property string part
@@ -76,8 +76,8 @@ Column {
                 width: from.inside
                 spacing: 8
                 AcButton { objectName: "timingFromDraw"; small: true; text: "Lo que hay en el logigrama"; onClicked: logictimes.fromDrawing() }
-                Repeater { model: [["gate", "Puerta"], ["setup", "Setup"], ["hold", "Hold"]]; Row { id: gate; required property var modelData; spacing: 5; Tag { text: gate.modelData[1] } CommitField { objectName: "timingGate:" + gate.modelData[0]; width: 52; mono: true; name: gate.modelData[1] + " del logigrama, ns"; value: root.a.gate[gate.modelData[0]]; onCommitted: text => logictimes.given(gate.modelData[0], text) } } }
-                Tag { text: "ns" }
+                Repeater { model: [["gate", "Puerta"], ["setup", "Setup"], ["hold", "Hold"]]; Row { id: gate; required property var modelData; spacing: 5; LabelTag { text: gate.modelData[1] } CommitField { objectName: "timingGate:" + gate.modelData[0]; width: 52; mono: true; name: gate.modelData[1] + " del logigrama, ns"; value: root.a.gate[gate.modelData[0]]; onCommitted: text => logictimes.given(gate.modelData[0], text) } } }
+                LabelTag { text: "ns" }
             }
             WarnNote { objectName: "timingWrong"; visible: root.a.wrong !== ""; width: from.inside; text: root.a.wrong }
             Rectangle { width: from.inside; height: 1; color: Theme.hairline }
@@ -121,8 +121,8 @@ Column {
                 width: seen.inside
                 spacing: 10
                 AcSegmented { objectName: "timingUnit"; small: true; controlled: true; model: root.a.units; currentIndex: root.a.units.indexOf(root.a.unit); onPicked: i => logictimes.unit(root.a.units[i]) }
-                Row { spacing: 6; Tag { text: "Periodo" } CommitField { objectName: "timingPeriod"; width: 84; mono: true; name: "Periodo del reloj"; placeholderText: "mínimo"; value: root.a.period; onCommitted: text => logictimes.period(text) } }
-                Row { spacing: 6; Tag { text: "Desfase entre relojes" } CommitField { objectName: "timingSkew"; width: 64; mono: true; name: "Desfase entre dos registros cualesquiera"; placeholderText: "0"; value: root.a.skew; onCommitted: text => logictimes.skew(text) } }
+                Row { spacing: 6; LabelTag { text: "Periodo" } CommitField { objectName: "timingPeriod"; width: 84; mono: true; name: "Periodo del reloj"; placeholderText: "mínimo"; value: root.a.period; onCommitted: text => logictimes.period(text) } }
+                Row { spacing: 6; LabelTag { text: "Desfase entre relojes" } CommitField { objectName: "timingSkew"; width: 64; mono: true; name: "Desfase entre dos registros cualesquiera"; placeholderText: "0"; value: root.a.skew; onCommitted: text => logictimes.skew(text) } }
             }
             WarnNote { visible: root.a.periodWrong !== ""; width: seen.inside; text: root.a.periodWrong }
             Words { width: seen.inside; font.pixelSize: 12; text: "El desfase entre relojes es el peor caso: el flanco puede llegar a un registro ese tiempo antes o después que a otro." }

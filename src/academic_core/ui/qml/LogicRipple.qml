@@ -17,7 +17,7 @@ Column {
     component Words: AcText { width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 13; color: Theme.secondary }
     component Small: Words { font.pixelSize: 12 }
     component Head: AcText { wrapMode: Text.WordWrap; font.pixelSize: 15; font.weight: Font.DemiBold; Accessible.role: Accessible.Heading; Accessible.name: text }
-    component Tag: AcText { height: 28; verticalAlignment: Text.AlignVCenter; font.pixelSize: 12; color: Theme.secondary }
+    component LabelTag: AcText { height: 28; verticalAlignment: Text.AlignVCenter; font.pixelSize: 12; color: Theme.secondary }
     Words { width: root.width; text: "El reloj solo llega al primer biestable; cada uno mueve al siguiente. Con menos cables que un contador síncrono, pero los cambios llegan en fila y entre una cuenta y otra aparecen códigos que no tocan." }
     GridLayout {
         width: root.width
@@ -34,13 +34,13 @@ Column {
                 Row {
                     spacing: 6
                     AcButton { objectName: "rippleLess"; small: true; text: "−"; Accessible.name: "Un biestable menos"; enabled: root.a.bits > 1; onClicked: logicripple.want("bits", root.a.bits - 1) }
-                    Tag { objectName: "rippleBits"; text: root.a.bits === 1 ? "1 biestable" : root.a.bits + " biestables" }
+                    LabelTag { objectName: "rippleBits"; text: root.a.bits === 1 ? "1 biestable" : root.a.bits + " biestables" }
                     AcButton { objectName: "rippleMore"; small: true; text: "+"; Accessible.name: "Un biestable más"; enabled: root.a.bits < root.a.most; onClicked: logicripple.want("bits", root.a.bits + 1) }
                 }
                 AcSegmented { objectName: "rippleFlip"; Accessible.name: "Biestable"; small: true; controlled: true; model: root.a.flips; currentIndex: root.a.flips.indexOf(root.a.flip); onPicked: i => logicripple.want("flip", root.a.flips[i]) }
                 AcSegmented { objectName: "rippleEdge"; Accessible.name: "Flanco"; small: true; controlled: true; model: root.a.edges.map(e => e.text); currentIndex: root.a.edges.findIndex(e => e.id === root.a.edge); onPicked: i => logicripple.want("edge", root.a.edges[i].id) }
                 AcSegmented { objectName: "rippleWay"; Accessible.name: "Sentido"; small: true; controlled: true; model: ["Sube", "Baja"]; currentIndex: !root.a.plan ? -1 : root.a.up ? 0 : 1; onPicked: i => logicripple.want("up", i === 0) }
-                Row { spacing: 6; Tag { text: "Cuenta" } CommitField { objectName: "rippleCount"; width: 56; mono: true; name: "Cuántos valores cuenta"; value: root.a.count; onCommitted: text => logicripple.want("count", text) } Tag { text: "valores" } }
+                Row { spacing: 6; LabelTag { text: "Cuenta" } CommitField { objectName: "rippleCount"; width: 56; mono: true; name: "Cuántos valores cuenta"; value: root.a.count; onCommitted: text => logicripple.want("count", text) } LabelTag { text: "valores" } }
             }
             CodeArea { objectName: "rippleText"; width: from.inside; lines: 5; name: "Biestables del contador"; value: root.a.text; onEdited: text => logicripple.write(text) }
             Small { width: from.inside; text: "O escríbelo: uno por línea, del de menos peso al de más. ↓ es flanco de bajada; clr y pre borran o ponen a 1 sin esperar al reloj." }
@@ -99,9 +99,9 @@ Column {
                 visible: root.v.ready ?? false
                 width: play.inside
                 spacing: 6
-                Tag { text: "Después de" }
+                LabelTag { text: "Después de" }
                 CommitField { objectName: "ripplePulses"; width: 72; mono: true; name: "Pulsos de reloj"; placeholderText: "100"; value: root.v.pulses ?? ""; onCommitted: text => logicripple.pulses(text) }
-                Tag { objectName: "rippleAfter"; color: root.v.after ? Theme.ink : Theme.secondary; text: "pulsos" + (root.v.after ? ": " + root.v.after : "") }
+                LabelTag { objectName: "rippleAfter"; color: root.v.after ? Theme.ink : Theme.secondary; text: "pulsos" + (root.v.after ? ": " + root.v.after : "") }
             }
             WarnNote { visible: text !== ""; width: play.inside; text: root.v.pulsesWrong ?? "" }
         }
@@ -130,7 +130,7 @@ Column {
                 Head { width: parent.width; text: "Como divisor de frecuencia" }
                 PickTable { objectName: "rippleSplits"; width: parent.width; choosable: false; heads: ["Salida", "Divide", "Con este reloj", "Tiempo a 1"]; shares: [7, 8, 11, 9]; least: 84; rows: root.v.splits ?? [] }
                 Head { width: parent.width; topPadding: 10; text: "Si detecto un valor con una puerta" }
-                Row { spacing: 6; Tag { text: "Valor" } CommitField { objectName: "rippleDecode"; width: 110; mono: true; name: "Valor que se detecta"; placeholderText: "0"; value: root.v.decode ?? ""; onCommitted: text => logicripple.decode(text) } }
+                Row { spacing: 6; LabelTag { text: "Valor" } CommitField { objectName: "rippleDecode"; width: 110; mono: true; name: "Valor que se detecta"; placeholderText: "0"; value: root.v.decode ?? ""; onCommitted: text => logicripple.decode(text) } }
                 WarnNote { visible: text !== ""; width: parent.width; text: root.v.decodeWrong ?? "" }
                 Words { objectName: "rippleClean"; visible: text !== ""; color: Theme.success_ink; text: root.v.clean ?? "" }
                 Words { objectName: "ripplePeaks"; visible: (root.v.glitches ?? []).length > 0; color: Theme.warning_ink; text: "La puerta da " + (root.v.glitches?.length === 1 ? "un pico" : root.v.glitches?.length + " picos") + " en cada vuelta sin que la cuenta sea esa:" }
@@ -157,7 +157,7 @@ Column {
                 width: parent.width
                 spacing: 8
                 CommitField { id: mine; objectName: "rippleMine"; width: Math.min(280, drill.inside); mono: true; name: "Tu respuesta"; value: root.h.mine; onCommitted: text => logicripple.answer(text) }
-                Tag { visible: text !== ""; text: root.h.unit }
+                LabelTag { visible: text !== ""; text: root.h.unit }
                 AcButton { objectName: "rippleJudge"; small: true; kind: "primary"; text: "Corregir"; onClicked: logicripple.answer(mine.text) }
                 AcButton { objectName: "rippleReveal"; small: true; text: root.h.shown ? "Ocultar la solución" : "Ver la solución"; onClicked: logicripple.reveal() }
                 AcButton { objectName: "rippleAnother"; small: true; text: "Otro"; onClicked: logicripple.another() }
