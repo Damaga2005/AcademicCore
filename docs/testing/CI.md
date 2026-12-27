@@ -9,8 +9,8 @@
 ```text
 checkout -> setup Python -> pip install -r requirements-lock.txt
   -> pip install -e . --no-deps -> python -m compileall -q src
-  -> pytest -m "not external and not slow" -q
-  -> (job slow, aparte) pytest -m "slow and not external" -q
+  -> pytest -m "not external and not slow" -n auto --dist worksteal -q
+  -> (job slow, aparte) pytest -m "slow and not external" -n auto --dist worksteal -q
   -> (job package, solo si test está verde) pip install build
   -> python -m build -> verifica sdist+wheel -> sube dist/
 ```
