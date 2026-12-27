@@ -1820,6 +1820,74 @@ def _start_not_exact(circuit: Circuit, subs: dict, ground: str) -> set:
     return out
 
 
+def _factor_plu_decimal(mat: list[list[Decimal]], ctx):
+    """Factorización PA = LU con pivoteo parcial en Decimal a la precisión de `ctx`.
+
+    Devuelve ``(lu, perm)`` o ``None`` si algún pivote es nulo o casi nulo (en ese
+    caso el llamador cae al camino general ``linsolve`` para el diagnóstico exacto).
+    """
+    n = len(mat)
+    if n == 0:
+        return None
+    lu = [list(row) for row in mat]
+    perm = list(range(n))
+    zero = Decimal(0)
+    tiny = Decimal("1e-40")
+    for k in range(n):
+        piv_row = k
+        piv_abs = abs(lu[k][k])
+        for i in range(k + 1, n):
+            v = abs(lu[i][k])
+            if v > piv_abs:
+                piv_abs = v
+                piv_row = i
+        if piv_abs <= tiny:
+            return None
+        if piv_row != k:
+            lu[k], lu[piv_row] = lu[piv_row], lu[k]
+            perm[k], perm[piv_row] = perm[piv_row], perm[k]
+        piv = lu[k][k]
+        row_k = lu[k]
+        for i in range(k + 1, n):
+            row_i = lu[i]
+            aik = row_i[k]
+            if aik == zero:
+                continue
+            mult = ctx.divide(aik, piv)
+            row_i[k] = mult
+            for j in range(k + 1, n):
+                rkj = row_k[j]
+                if rkj != zero:
+                    row_i[j] = ctx.subtract(row_i[j], ctx.multiply(mult, rkj))
+    return lu, perm
+
+
+def _solve_plu_decimal(plu, rhs: list[Decimal], ctx) -> tuple[Decimal, ...]:
+    """Resuelve P·L·U·x = rhs en O(n²) en Decimal a la precisión de `ctx`."""
+    lu, perm = plu
+    n = len(lu)
+    zero = Decimal(0)
+    y = [rhs[p] for p in perm]
+    for i in range(1, n):
+        s = y[i]
+        row_i = lu[i]
+        for j in range(i):
+            lij = row_i[j]
+            if lij != zero and y[j] != zero:
+                s = ctx.subtract(s, ctx.multiply(lij, y[j]))
+        y[i] = s
+    x = [zero] * n
+    for i in range(n - 1, -1, -1):
+        s = y[i]
+        row_i = lu[i]
+        for j in range(i + 1, n):
+            uij = row_i[j]
+            if uij != zero and x[j] != zero:
+                s = ctx.subtract(s, ctx.multiply(uij, x[j]))
+        x[i] = ctx.divide(s, row_i[i])
+    return tuple(x)
+
+
 def solve_transient(circuit: Circuit, config: TransientConfig,
                     observer=None, *, _probe: bool = False) -> TransientResult:
     """Time-domain transient analysis (F8-L) with implicit DAE integration.
@@ -2541,6 +2609,9 @@ def solve_transient(circuit: Circuit, config: TransientConfig,
             return None
 
     incognitas = max(1, len(x_hist[-1]))
+    _is_linear = not (system.diode_list or system.variant_list or system.bjt_list
+                      or system.mos_list or system.jfet_list)
+    _lu_cache: dict = {}
     while t_hist[-1] < config.tstop:
         if len(t_hist) - 1 >= MAX_TRANSIENT_STEPS:
             return _fail(TransientStatus.MAX_STEPS,
@@ -2633,31 +2704,55 @@ def solve_transient(circuit: Circuit, config: TransientConfig,
         newton_failure: str | None = None
         failed_iteration: tuple | None = None
         while not newton_ok and it < MAX_ITER:
-            jac = system.jacobian(x, comps, ctx)
-            if jac is None:
-                newton_failure = "Jacobian evaluation non-finite"
-                break
-            try:
-                lin = linsolve(
-                    ComplexLinearProblem.from_sequences(
-                        jac, [ctx.minus(v) for v in final_f]),
-                    NumericMode.HIGH_PRECISION,
-                    compute_digest=False)
-            except Exception:
-                newton_failure = "linear-solve entry refused"
-                break
-            if lin.status in (LinearStatus.SINGULAR,
-                              LinearStatus.INCONSISTENT):
-                singular = True
-                newton_failure = f"Jacobian {lin.status.value}"
-                if newton_log is not None:
-                    failed_iteration = (it + 1, tuple(x), tuple(final_f),
-                                        tuple(tuple(r) for r in jac), None, ())
-                break
-            if lin.status != LinearStatus.SOLVED or lin.solution is None:
-                newton_failure = f"Newton step not certified ({lin.status.value})"
-                break
-            dx = tuple(entry.re for entry in lin.solution)
+            dx = None
+            jac = None
+            if _is_linear:
+                _lu_key = (h, step_method, hpm if step_method == "BDF2" else None)
+                cached_lu = _lu_cache.get(_lu_key)
+                if cached_lu is None:
+                    jac = system.jacobian(x, comps, ctx)
+                    if jac is None:
+                        newton_failure = "Jacobian evaluation non-finite"
+                        break
+                    plu = _factor_plu_decimal(jac, ctx)
+                    if plu is not None:
+                        cached_lu = (jac, plu)
+                        if len(_lu_cache) >= 32:
+                            _lu_cache.clear()
+                        _lu_cache[_lu_key] = cached_lu
+                if cached_lu is not None:
+                    jac, plu = cached_lu
+                    try:
+                        dx = _solve_plu_decimal(plu, [ctx.minus(v) for v in final_f], ctx)
+                    except (Overflow, InvalidOperation):
+                        dx = None
+            if dx is None:
+                if jac is None:
+                    jac = system.jacobian(x, comps, ctx)
+                    if jac is None:
+                        newton_failure = "Jacobian evaluation non-finite"
+                        break
+                try:
+                    lin = linsolve(
+                        ComplexLinearProblem.from_sequences(
+                            jac, [ctx.minus(v) for v in final_f]),
+                        NumericMode.HIGH_PRECISION,
+                        compute_digest=False)
+                except Exception:
+                    newton_failure = "linear-solve entry refused"
+                    break
+                if lin.status in (LinearStatus.SINGULAR,
+                                  LinearStatus.INCONSISTENT):
+                    singular = True
+                    newton_failure = f"Jacobian {lin.status.value}"
+                    if newton_log is not None:
+                        failed_iteration = (it + 1, tuple(x), tuple(final_f),
+                                            tuple(tuple(r) for r in jac), None, ())
+                    break
+                if lin.status != LinearStatus.SOLVED or lin.solution is None:
+                    newton_failure = f"Newton step not certified ({lin.status.value})"
+                    break
+                dx = tuple(entry.re for entry in lin.solution)
             # Converged at x: the residual passes AND the Newton correction
             # at x is negligible. At the rounding floor no trial can strictly
             # lower the residual, so backtracking would fail on a solution.

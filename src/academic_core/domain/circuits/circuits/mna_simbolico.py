@@ -60,26 +60,66 @@ def _mono(pares) -> tuple:
 
 
 def _mul_m(a: tuple, b: tuple) -> tuple:
-    d = dict(a)
-    for v, e in b:
-        d[v] = d.get(v, 0) + e
-    return tuple(sorted((v, e) for v, e in d.items() if e))
+    """Producto de dos monomios ya ordenados por variable (fusión lineal sin dict ni sort)."""
+    if not a:
+        return b
+    if not b:
+        return a
+    out = []
+    i = j = 0
+    la, lb = len(a), len(b)
+    while i < la and j < lb:
+        va, ea = a[i]
+        vb, eb = b[j]
+        if va == vb:
+            e = ea + eb
+            if e:
+                out.append((va, e))
+            i += 1
+            j += 1
+        elif va < vb:
+            out.append((va, ea))
+            i += 1
+        else:
+            out.append((vb, eb))
+            j += 1
+    if i < la:
+        out.extend(a[i:])
+    elif j < lb:
+        out.extend(b[j:])
+    return tuple(out)
 
 
 def _suma(p, q):
+    if not p:
+        return dict(q)
+    if not q:
+        return dict(p)
     r = dict(p)
     for m, c in q.items():
-        r[m] = r.get(m, 0) + c
-    return {m: c for m, c in r.items() if c}
+        nv = r.get(m, 0) + c
+        if nv:
+            r[m] = nv
+        elif m in r:
+            del r[m]
+    return r
 
 
 def _prod(p, q):
+    if not p or not q:
+        return {}
+    if len(p) > len(q):
+        p, q = q, p
     r: dict = {}
     for m1, c1 in p.items():
         for m2, c2 in q.items():
             m = _mul_m(m1, m2)
-            r[m] = r.get(m, 0) + c1 * c2
-    return {m: c for m, c in r.items() if c}
+            nv = r.get(m, 0) + c1 * c2
+            if nv:
+                r[m] = nv
+            elif m in r:
+                del r[m]
+    return r
 
 
 def _neg(p):
@@ -145,9 +185,18 @@ def _det(A):
             menor = resuelve(k + 1, usadas | (1 << j))
             if not menor:
                 continue
-            t = _prod(fila[j], menor)
-            mayores = bin(usadas >> (j + 1)).count("1")
-            r = _suma(r, t if mayores % 2 == 0 else _neg(t))
+            neg = bool((usadas >> (j + 1)).bit_count() & 1)
+            fj = fila[j]
+            for m1, c1 in fj.items():
+                if neg:
+                    c1 = -c1
+                for m2, c2 in menor.items():
+                    m = _mul_m(m1, m2)
+                    nv = r.get(m, 0) + c1 * c2
+                    if nv:
+                        r[m] = nv
+                    elif m in r:
+                        del r[m]
         memo[clave] = r
         return r
 

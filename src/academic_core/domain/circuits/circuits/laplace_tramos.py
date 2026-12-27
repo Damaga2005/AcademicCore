@@ -689,13 +689,26 @@ def resolver_laplace_a_tramos(circuito: Circuit, nodo: str, modelos: dict,
         raise InvarianteRota("el último trozo del transitorio con diodos tiene final")
     trozos = []
     exacto = len(plan) == 1 and not con_onda and t_hor is None
+    _equiv_cache: dict = {}
+
+    def _equiv_const(estados):
+        clave = tuple(sorted(estados.items()))
+        eq = _equiv_cache.get(clave)
+        if eq is None:
+            eq, _sust = _equivalente(red, modelos, estados)
+            eq.nets.update(red.nets)
+            _equiv_cache[clave] = eq
+        return eq
 
     def construye(k, t0, t1, estados, x0, traza):
         """El `TrozoLaplace` de un trozo del plan (y si es exacto)."""
         if con_onda or not reales:
-            pieza = trocea(red, t0, t1) if con_onda else red
-            equiv, _sust = _equivalente(pieza, modelos, estados)
-            equiv.nets.update(red.nets)
+            if con_onda:
+                pieza = trocea(red, t0, t1)
+                equiv, _sust = _equivalente(pieza, modelos, estados)
+                equiv.nets.update(red.nets)
+            else:
+                equiv = _equiv_const(estados)
             etiqueta = f"trozo {k} [{t0}, {'∞' if t1 is None else t1}) {estados}"
             if str(nodo) == "0":
                 raise EntradaInvalida("el nodo es la referencia: su tensión es 0")
@@ -711,7 +724,7 @@ def resolver_laplace_a_tramos(circuito: Circuit, nodo: str, modelos: dict,
             es_exacto = False
             formula = resp.formula
         else:
-            equiv, _sust = _equivalente(red, modelos, estados)
+            equiv = _equiv_const(estados)
             cond = {r: Fraction(v) for r, v in x0.items()}
             if k == 0:
                 cond = {r: ini.get(r, Fraction(0)) for r in alm}

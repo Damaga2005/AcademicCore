@@ -36,6 +36,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from decimal import Decimal, getcontext, localcontext
 from fractions import Fraction
+from functools import lru_cache
 
 from academic_core.domain.circuits.circuits.contrato import EntradaInvalida
 from academic_core.domain.circuits.circuits.invariantes import InvarianteRota
@@ -104,26 +105,48 @@ def _dc(x: Fraction) -> _C:
 
 
 def _horner(p, z):
-    acc = _C(Decimal(0))
+    zr, zi = z.re, z.im
+    ar = ai = Decimal(0)
     for c in p:
-        acc = acc * z + _dc(c)
-    return acc
+        cd = c if isinstance(c, Decimal) else _dec(c)
+        ar, ai = ar * zr - ai * zi + cd, ar * zi + ai * zr
+    return _C(ar, ai)
 
 
-def _pi() -> Decimal:
-    """π a la precisión en curso (Machin), para cos/sen de `evalua`."""
-    def arctan_inv(x: int) -> Decimal:
+def _horner_y_deriv_dec(p_dec: tuple[Decimal, ...], z: _C) -> tuple[_C, _C]:
+    """Evalúa P(z) y P'(z) en una sola pasada de Horner con coeficientes ya en Decimal."""
+    zr, zi = z.re, z.im
+    pr = p_dec[0]
+    pi = Decimal(0)
+    dr = di = Decimal(0)
+    for c in p_dec[1:]:
+        dr, di = dr * zr - di * zi + pr, dr * zi + di * zr + pi
+        pr, pi = pr * zr - pi * zi + c, pr * zi + pi * zr
+    return _C(pr, pi), _C(dr, di)
+
+
+@lru_cache(maxsize=64)
+def _pi_a_prec(prec: int) -> Decimal:
+    """π a `prec` cifras (Machin), cacheado por precisión."""
+    def arctan_inv(x: int, work_prec: int) -> Decimal:
         x2, term, total, k = x * x, Decimal(1) / x, Decimal(1) / x, 1
-        eps = Decimal(10) ** (-(getcontext().prec + 2))
+        eps = Decimal(10) ** (-(work_prec + 2))
         while abs(term) > eps:
             term = -term / x2
             total += term / (2 * k + 1)
             k += 1
         return total
     with localcontext() as ctx:
-        ctx.prec += 10
-        v = 16 * arctan_inv(5) - 4 * arctan_inv(239)
-    return +v
+        ctx.prec = prec + 10
+        v = 16 * arctan_inv(5, ctx.prec) - 4 * arctan_inv(239, ctx.prec)
+    with localcontext() as ctx:
+        ctx.prec = prec
+        return +v
+
+
+def _pi() -> Decimal:
+    """π a la precisión en curso (Machin), para cos/sen de `evalua`."""
+    return _pi_a_prec(getcontext().prec)
 
 
 def _cos_sen(x: Decimal) -> tuple:
@@ -234,25 +257,36 @@ def _aberth(den) -> list:
     # la recombinación; el ruido de redondeo queda ~10^{−(cifras − grado)}
     umbral = Decimal(10) ** -min(getcontext().prec - 15, 40)
     uno = _C(Decimal(1))
+    # Preconvertir coeficientes Fraction -> Decimal una sola vez a la precisión en curso
+    den_d = tuple(Decimal(c.numerator) / Decimal(c.denominator) for c in den)
+    cero = Decimal(0)
+    uno_d = Decimal(1)
     for _ in range(_MAX_ITER + 20 * n):
-        mayor = Decimal(0)
+        mayor = cero
         nuevos = []
         for k in range(n):
-            pz = _horner(den, zs[k])
-            dpz = _horner(dd, zs[k])
+            zk = zs[k]
+            pz, dpz = _horner_y_deriv_dec(den_d, zk)
             if dpz.is_zero_exact():
-                zs[k] = zs[k] + _C(Decimal("1e-20"), Decimal("1e-20"))
-                nuevos.append(zs[k])
-                mayor = Decimal(1)
+                zk = zk + _C(Decimal("1e-20"), Decimal("1e-20"))
+                zs[k] = zk
+                nuevos.append(zk)
+                mayor = uno_d
                 continue
             w = pz / dpz
-            suma = _C(Decimal(0))
+            sr = si = cero
+            zkr, zki = zk.re, zk.im
             for j in range(n):
                 if j != k:
-                    suma = suma + uno / (zs[k] - zs[j])
-            corr = w / (uno - w * suma)
-            nuevos.append(zs[k] - corr)
-            escala = max(Decimal(1), zs[k].modulus())
+                    zj = zs[j]
+                    dr = zkr - zj.re
+                    di = zki - zj.im
+                    den_j = dr * dr + di * di
+                    sr += dr / den_j
+                    si -= di / den_j
+            corr = w / (uno - w * _C(sr, si))
+            nuevos.append(zk - corr)
+            escala = max(uno_d, zk.modulus())
             mayor = max(mayor, corr.modulus() / escala)
         zs = nuevos
         if mayor < umbral:
