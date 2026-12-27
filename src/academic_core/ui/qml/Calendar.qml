@@ -274,5 +274,40 @@ PageFlick {
         AcLink { visible: !!detail.item.subject && (detail.task || detail.lesson); text: detail.lesson ? "Abrir la asignatura ›" : (detail.item.subjectName ?? "") + " ›"; onClicked: { detail.close(); nav.openSubject(detail.item.subject) } }
         AcText { visible: detail.item.state === "anulada" || detail.item.state === "otro_tipo"; width: parent.width; text: detail.item.state === "anulada" ? "Ese día no hay clase." : "Solo se da los días " + detail.item.tag + "."; color: Theme.warning_ink; wrapMode: Text.WordWrap }
         AcText { visible: !!detail.item.clash; text: "Se solapa con otra cosa."; color: Theme.warning_ink }
+        Flow {
+            visible: detail.lesson && !!detail.item.dayIso
+            width: parent.width
+            spacing: 8
+            AcButton { objectName: "detailCancelSession"; visible: detail.item.state !== "anulada"; small: true; text: "Anular solo hoy"; onClicked: { agenda.cancelSession(detail.item.id, detail.item.dayIso, ""); detail.close() } }
+            AcButton { objectName: "detailMoveSession"; visible: detail.item.state !== "anulada"; small: true; text: "Mover esta clase…"; onClicked: { moveSession.start(detail.item); detail.close() } }
+            AcButton { objectName: "detailRestoreSession"; visible: detail.item.state === "anulada"; small: true; text: "Restaurar esta clase"; onClicked: { agenda.restoreSession(detail.item.id, detail.item.dayIso); detail.close() } }
+        }
+    }
+
+    AcFormDialog {
+        id: moveSession
+        objectName: "moveSessionDialog"
+        property var target: ({})
+        title: "Mover solo esta clase"
+        saveText: "Mover"
+        error: agenda.formError
+        function start(it) {
+            agenda.clearFormError()
+            target = it
+            mvDay.text = it.dayIso ?? ""
+            mvStart.text = it.start ?? ""
+            mvEnd.text = it.end ?? ""
+            mvRoom.text = it.room ?? ""
+            open()
+        }
+        save: function() { return agenda.moveSession(target.id ?? "", target.dayIso ?? "", mvDay.text.trim(), mvStart.text.trim(), mvEnd.text.trim(), mvRoom.text.trim()) }
+        AcField { id: mvDay; objectName: "moveSessionDay"; width: parent.width; label: "Nueva fecha (AAAA-MM-DD)"; placeholderText: "2026-05-15" }
+        RowLayout {
+            width: parent.width
+            spacing: 10
+            AcField { id: mvStart; objectName: "moveSessionStart"; Layout.fillWidth: true; label: "Hora inicio"; placeholderText: "10:00" }
+            AcField { id: mvEnd; objectName: "moveSessionEnd"; Layout.fillWidth: true; label: "Hora fin"; placeholderText: "12:00" }
+        }
+        AcField { id: mvRoom; objectName: "moveSessionRoom"; width: parent.width; label: "Aula (opcional)"; placeholderText: "A3-102" }
     }
 }

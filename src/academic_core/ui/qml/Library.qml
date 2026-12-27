@@ -56,6 +56,29 @@ PageFlick {
                 font.pixelSize: 12; color: Theme.tertiary; wrapMode: Text.WordWrap
             }
             AcLink { objectName: "toSheet"; visible: root.place === "library/subject" && shelf.subject.id !== undefined; size: 12; text: "Ficha de la asignatura ›"; onClicked: nav.openSubject(shelf.subject.id) }
+            Row {
+                objectName: "folderColorPicker"
+                visible: root.place === "library/subject" && shelf.subject.id !== undefined
+                spacing: 6
+                AcText { anchors.verticalCenter: parent.verticalCenter; text: "Color de carpeta:"; font.pixelSize: 12; color: Theme.tertiary }
+                Repeater {
+                    model: ["#2563eb", "#059669", "#d97706", "#dc2626", "#7c3aed", "#0891b2", "#db2777", "#475569"]
+                    AbstractButton {
+                        id: swatch
+                        required property string modelData
+                        width: 18; height: 18
+                        Accessible.name: "Color de carpeta " + modelData
+                        onClicked: shelf.setFolderColor(shelf.subject.id, modelData)
+                        HoverHandler { cursorShape: Qt.PointingHandCursor }
+                        background: Rectangle {
+                            radius: 9
+                            color: swatch.modelData
+                            border.width: swatch.hovered || swatch.visualFocus ? 2 : 1
+                            border.color: swatch.hovered || swatch.visualFocus ? Theme.ink : Theme.hairline
+                        }
+                    }
+                }
+            }
         }
         AcButton { objectName: "import"; visible: root.place !== "library/saved"; Layout.alignment: root.wide ? Qt.AlignRight | Qt.AlignTop : Qt.AlignLeft; kind: "primary"; text: root.place === "library/subject" ? "Importar" : "Importar archivos"; enabled: shelf.subjects.length > 0; onClicked: shelf.startImport() }
     }

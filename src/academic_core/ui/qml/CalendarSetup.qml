@@ -115,12 +115,13 @@ AcFormDialog {
             AcText { anchors.verticalCenter: parent.verticalCenter; text: "Ese día se sigue el horario del"; font.pixelSize: 13 }
             AcComboBox { id: follows; width: 140; model: ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]; Accessible.name: "Horario que se sigue" }
         }
-        AcText { topPadding: 6; text: "Días A/B"; font.weight: Font.DemiBold }
+        AcText { topPadding: 6; text: "Días A/B y calendario escolar"; font.weight: Font.DemiBold }
         Flow {
             width: parent.width
             spacing: 10
             AcButton { objectName: "paintDays"; text: "Marcarlos en el mes"; onClicked: { root.close(); agenda.setBrush(1) } }
-            AcText { width: Math.min(implicitWidth, parent.width); wrapMode: Text.WordWrap; text: "Copia del calendario de tu escuela qué días son A y cuáles B."; font.pixelSize: 12; color: Theme.tertiary }
+            AcButton { objectName: "importSchoolPdf"; text: "Importar calendario escolar (PDF)…"; onClicked: agenda.chooseSchoolPdf() }
+            AcText { width: Math.min(implicitWidth, parent.width); wrapMode: Text.WordWrap; text: "Copia del calendario de tu escuela qué días son A y cuáles B, o importa el PDF oficial."; font.pixelSize: 12; color: Theme.tertiary }
         }
     }
 

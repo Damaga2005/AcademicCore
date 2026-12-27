@@ -99,7 +99,7 @@ PageFlick {
             model: root.tabs.map(t => t[1])
             controlled: true
             currentIndex: root.tab
-            onPicked: index => nav.go("learn/subject/" + root.tabs[index][0])
+            onPicked: index => { if (pages.item && pages.item.flushPending) pages.item.flushPending(); nav.go("learn/subject/" + root.tabs[index][0]) }
         }
     }
     Item { width: 1; height: 18 }

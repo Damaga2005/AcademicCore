@@ -494,18 +494,18 @@ class CourseBridge(DataBridge):
 
     @Property("QVariantList", notify=changed)
     def studyHours(self) -> list[dict]:  # noqa: N802
-        return so.study_hours(self.core, self._subject_id) if self.core and self._subject_id else []
+        return so.study_hours(self.core, self._open) if self.core and self._open else []
 
     @Property(str, notify=changed)
     def totalStudyHours(self) -> str:  # noqa: N802
-        return so.num(so.total_study_hours(self.core, self._subject_id)) if self.core and self._subject_id else "0"
+        return so.num(so.total_study_hours(self.core, self._open)) if self.core and self._open else "0"
 
     @Slot(str, str, result=bool)
     def logStudyHours(self, hours: str, note: str = "") -> bool:  # noqa: N802
-        if not self.core or not self._subject_id:
+        if not self.core or not self._open:
             return False
         try:
-            so.log_study_hours(self.core, self._subject_id, hours, note)
+            so.log_study_hours(self.core, self._open, hours, note)
         except Exception as exc:  # noqa: BLE001
             self._show(exc)
             return False
@@ -514,23 +514,23 @@ class CourseBridge(DataBridge):
 
     @Slot(str, result=bool)
     def deleteStudyLog(self, entry_id: str) -> bool:  # noqa: N802
-        if not self.core or not self._subject_id:
+        if not self.core or not self._open:
             return False
-        ok = so.delete_study_log(self.core, self._subject_id, entry_id)
+        ok = so.delete_study_log(self.core, self._open, entry_id)
         if ok:
             self.changed.emit()
         return ok
 
     @Property(str, notify=changed)
     def gradeFormula(self) -> str:  # noqa: N802
-        return so.grade_formula(self.core, self._subject_id) if self.core and self._subject_id else ""
+        return so.grade_formula(self.core, self._open) if self.core and self._open else ""
 
     @Slot(str, result=bool)
     def setGradeFormula(self, formula: str) -> bool:  # noqa: N802
-        if not self.core or not self._subject_id:
+        if not self.core or not self._open:
             return False
         try:
-            so.set_grade_formula(self.core, self._subject_id, formula)
+            so.set_grade_formula(self.core, self._open, formula)
         except Exception as exc:  # noqa: BLE001
             self._show(exc)
             return False

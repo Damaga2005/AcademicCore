@@ -88,6 +88,16 @@ class CalendarBridge(DataBridge):
             self.refresh()
         return ok
 
+    @Slot()
+    def chooseSchoolPdf(self) -> None:  # noqa: N802
+        path, _filter = QFileDialog.getOpenFileName(None, "Calendario escolar (PDF)", "", "PDF (*.pdf)")
+        if path:
+            n = self.importSchoolPdf(path)
+            if n:
+                self.said.emit(f"Importados {n} periodos del calendario escolar")
+            else:
+                self.said.emit("No se detectaron fechas escolares en el PDF")
+
     @Slot(str, result=int)
     def importSchoolPdf(self, path: str) -> int:  # noqa: N802
         if self.core is None:
@@ -137,7 +147,7 @@ class CalendarBridge(DataBridge):
         return {
             "id": i.id, "source": i.source, "project": i.project_id, "title": title, "subject": i.subject_id, "subjectName": name,
             "label": i.label, "family": i.family, "time": time, "room": i.room, "tag": i.day_type,
-            "date": full(i.day), "start": i.start, "end": i.end, "state": i.state, "clash": i.clash,
+            "date": full(i.day), "dayIso": i.day.isoformat(), "start": i.start, "end": i.end, "state": i.state, "clash": i.clash,
             "rawTitle": i.title,
             "text": title + (f" · {i.end}" if i.end and not i.start else ""), "tone": "",
             "note": " · ".join(x for x in ((i.label, i.room) if is_class else (time, i.room)) if x),

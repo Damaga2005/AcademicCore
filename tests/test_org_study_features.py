@@ -172,3 +172,44 @@ def test_project_save_from_lab(tmp_path, monkeypatch):
         "Dos lentes convergentes",
         "# Resultado\nTamaño imagen: 0,10 m\n",
     ) == fid
+
+
+def test_block2_qml_visual_controls_wired(tmp_path, monkeypatch):
+    """Comprueba que los controles visuales QML del Bloque 2 existen en sus pantallas y los puentes responden."""
+    pytest.importorskip("PySide6")
+    from pathlib import Path
+    from PySide6.QtWidgets import QApplication
+    from academic_core.ui import qml_nav, qml_subjects, qml_projects
+
+    _app = QApplication.instance() or QApplication([])
+    core, subj = _make_app(tmp_path, monkeypatch)
+    nav = qml_nav.Nav(core=core)
+    nav.openSubject(subj.stable_id)
+    sheet = qml_subjects.CourseBridge(nav)
+    sheet.refresh()
+    assert sheet.logStudyHours("2,5", "Óptica") is True
+    assert sheet.totalStudyHours == "2,5"
+    assert sheet.setGradeFormula("máx(0.4*P1 + 0.6*EF, EF)") is True
+    assert sheet.gradeFormula == "máx(0.4*P1 + 0.6*EF, EF)"
+
+    proj = core.projects.create("Proyecto Física", subj.stable_id, "active")
+    board = qml_projects.ProjectsBridge(nav)
+    assert board.saveFromLab(proj.stable_id, "physics", "Lente delgada", "f = 0,2 m") is True
+
+    qml_dir = Path("src/academic_core/ui/qml")
+    expected_objects = {
+        "Library.qml": "folderColorPicker",
+        "LibrarySide.qml": ("pdfAnnotations", "sendPartToLab"),
+        "Calendar.qml": ("detailCancelSession", "detailMoveSession", "detailRestoreSession", "moveSessionDialog"),
+        "CalendarSetup.qml": "importSchoolPdf",
+        "SubjectSummary.qml": ("studyHoursCard", "logStudyHours"),
+        "SubjectGrades.qml": ("gradeFormulaCard", "saveGradeFormula"),
+        "SaveProjectButton.qml": "saveProjectDialog",
+        "PhysResult.qml": "SaveProjectButton",
+        "MathResult.qml": "SaveProjectButton",
+        "BenchAnswers.qml": "SaveProjectButton",
+    }
+    for fname, tokens in expected_objects.items():
+        src = (qml_dir / fname).read_text(encoding="utf-8")
+        for tok in ((tokens,) if isinstance(tokens, str) else tokens):
+            assert tok in src, f"{tok} ausente en {fname}"

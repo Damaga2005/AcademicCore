@@ -20,10 +20,11 @@ AcCard {
     }
     GridLayout {
         width: root.inside
-        columns: root.inside < 340 ? 1 : 3                  // en el móvil los botones no caben al lado
+        columns: root.inside < 460 ? 1 : 4                  // en el móvil los botones no caben al lado
         AcText { Layout.fillWidth: true; text: "Resultado"; font.pixelSize: 15; font.weight: Font.DemiBold; Accessible.role: Accessible.Heading; Accessible.name: text }
         AcButton { id: copy; property bool done: false; objectName: "physCopy"; small: true; text: done ? "Copiado" : "Copiar informe"; onClicked: { done = physics.copy(); wait.restart() } Timer { id: wait; interval: 1600; onTriggered: copy.done = false } }
         NoteButton { source: "physics" }
+        SaveProjectButton { lab: "physics"; titleText: root.v.title ?? "Cálculo de Física"; bodyText: root.v.report ?? "" }
     }
     SimKpis { objectName: "physKpis"; visible: rows.length > 0; width: root.inside; rows: root.v.kpis ?? [] }
     Repeater { model: root.v.main ?? []; Line { required property var modelData; width: root.inside; row: modelData } }

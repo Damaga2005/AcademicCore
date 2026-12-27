@@ -207,6 +207,32 @@ Column {
                 GradeBar { visible: !!marks.g.id; width: parent.width; height: 8; obtained: marks.g.obtainedShare ?? 0; lost: marks.g.lostShare ?? 0 }
             }
             AcCard {
+                objectName: "studyHoursCard"
+                Layout.fillWidth: true
+                AcCardHead { width: parent.width; size: 14; title: "Horas de estudio"; note: sheet.totalStudyHours + " h en total" }
+                RowLayout {
+                    width: parent.width
+                    spacing: 6
+                    AcField { id: hoursInput; objectName: "studyHoursInput"; Layout.preferredWidth: 68; placeholderText: "1,5"; Accessible.name: "Horas estudiadas" }
+                    AcField { id: hoursNote; objectName: "studyHoursNote"; Layout.fillWidth: true; placeholderText: "Tema o práctica…"; Accessible.name: "Nota de estudio"; onAccepted: if (hoursInput.text.trim() !== "" && sheet.logStudyHours(hoursInput.text, hoursNote.text)) { hoursInput.text = ""; hoursNote.text = "" } }
+                    AcButton { objectName: "logStudyHours"; small: true; text: "+ Añadir"; enabled: hoursInput.text.trim() !== ""; onClicked: if (sheet.logStudyHours(hoursInput.text, hoursNote.text)) { hoursInput.text = ""; hoursNote.text = "" } }
+                }
+                AcText { visible: sheet.studyHours.length === 0; text: "Aún no has registrado sesiones de estudio."; font.pixelSize: 12; color: Theme.tertiary }
+                Repeater {
+                    model: sheet.studyHours
+                    RowLayout {
+                        id: logRow
+                        required property var modelData
+                        objectName: "studyHourRow"
+                        width: parent.width
+                        spacing: 8
+                        AcText { text: logRow.modelData.hours + " h"; font.pixelSize: 13; font.weight: Font.DemiBold }
+                        AcText { Layout.fillWidth: true; text: logRow.modelData.note || logRow.modelData.date; font.pixelSize: 12; color: Theme.secondary; elide: Text.ElideRight }
+                        AcLink { text: "✕"; color: Theme.tertiary; Accessible.name: "Borrar sesión de estudio"; onClicked: sheet.deleteStudyLog(logRow.modelData.id) }
+                    }
+                }
+            }
+            AcCard {
                 Layout.fillWidth: true
                 AcCardHead {
                     width: parent.width

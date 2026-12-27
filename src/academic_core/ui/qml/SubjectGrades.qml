@@ -9,6 +9,15 @@ Column {
     readonly property bool defined: !!g.id
     readonly property bool wide: width >= 900
     property string focusId  // al guardar se rehacen las filas: a cuál vuelve el foco
+    property string pendingId: ""
+    property string pendingText: ""
+    function flushPending() {
+        if (pendingId !== "") {
+            const id = pendingId, txt = pendingText
+            pendingId = ""; pendingText = ""
+            sheet.setScore(id, txt)
+        }
+    }
     readonly property var tests: (g.parts ?? []).reduce((all, p) => all.concat(p.tests), [])
     spacing: 18
 
@@ -50,12 +59,14 @@ Column {
         // guardar rehace las filas y destruye este campo: siempre es lo último que hace
         Keys.onReturnPressed: {
             done = true
+            root.pendingId = ""; root.pendingText = ""
             if (!root.record(test, text)) done = false
         }
-        Keys.onEscapePressed: text = test.score
+        Keys.onEscapePressed: { text = test.score; root.pendingId = ""; root.pendingText = "" }
+        onTextEdited: { root.pendingId = test.id; root.pendingText = text }
         onActiveFocusChanged: {
             if (activeFocus) root.focusId = test.id
-            else if (!done && text !== test.score) Qt.callLater(sheet.setScore, test.id, text)
+            else if (!done && text !== test.score) { root.pendingId = ""; root.pendingText = ""; Qt.callLater(sheet.setScore, test.id, text) }
         }
         background: Rectangle { radius: 8; color: Theme.card; border.width: field.activeFocus ? 2 : 1; border.color: field.activeFocus ? Theme.accent : Theme.border_control }
     }
@@ -258,6 +269,19 @@ Column {
         AcText { visible: text !== ""; width: parent.width; text: guess.v.error ?? ""; color: Theme.error_ink; wrapMode: Text.WordWrap; Accessible.role: Accessible.AlertMessage; Accessible.name: text }
         AcText { objectName: "guessed"; visible: text !== ""; width: parent.width; text: guess.v.text ?? ""; font.pixelSize: 15; color: guess.v.good ? Theme.success_ink : Theme.warning_ink; wrapMode: Text.WordWrap }
         Repeater { model: guess.v.low ?? []; AcText { required property string modelData; width: guess.width - 40; text: modelData; font.pixelSize: 12; color: Theme.warning_ink; wrapMode: Text.WordWrap } }
+    }
+
+    FoldCard {
+        objectName: "gradeFormulaCard"
+        width: parent.width
+        heading: "Fórmula de nota personalizada (máx / mín)"
+        AcText { width: parent.width; text: "Por ejemplo: máx(0.4*P1 + 0.6*EF, EF) o mín(10, 0.3*Lab + 0.7*EF)."; font.pixelSize: 12; color: Theme.tertiary; wrapMode: Text.WordWrap }
+        RowLayout {
+            width: parent.width
+            spacing: 8
+            AcField { id: formulaInput; objectName: "gradeFormulaInput"; Layout.fillWidth: true; text: sheet.gradeFormula; placeholderText: "máx(0.4*P1 + 0.6*EF, EF)"; Accessible.name: "Fórmula de nota con máx o mín"; onAccepted: sheet.setGradeFormula(formulaInput.text) }
+            AcButton { objectName: "saveGradeFormula"; small: true; text: "Guardar"; onClicked: sheet.setGradeFormula(formulaInput.text) }
+        }
     }
 
     AcCard {

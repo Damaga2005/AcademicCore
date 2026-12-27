@@ -49,7 +49,13 @@ GridLayout {
                 background: Rectangle { radius: 10; color: line.modelData.on ? Theme.accent_soft : line.hovered ? Theme.ground : Theme.card; border.width: line.visualFocus ? 2 : 1; border.color: line.modelData.on || line.visualFocus ? Theme.accent : Theme.hairline }
             }
         }
-        NoteButton { visible: bench.answers.some(x => !x.hidden && x.error === ""); source: "bench" }
+        Flow {
+            visible: bench.answers.some(x => !x.hidden && x.error === "")
+            width: parent.width
+            spacing: 6
+            NoteButton { source: "bench" }
+            SaveProjectButton { lab: "circuits"; titleText: root.a.ask || "Circuito"; bodyText: (root.a.ask ? root.a.ask + " = " : "") + (root.a.text || "") }
+        }
         Small { visible: bench.answers.some(x => x.checked); color: Theme.tertiary; text: "«Comprobado»: el motor lo ha calculado por dos caminos y cuadran KCL, KVL y potencias." }
     }
     Column {

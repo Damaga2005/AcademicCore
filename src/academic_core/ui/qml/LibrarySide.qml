@@ -56,10 +56,11 @@ PageFlick {
                         }
                         AcText { visible: text !== ""; width: parent.width; text: part.q.text; textFormat: Text.PlainText; font.pixelSize: 13; wrapMode: Text.Wrap; maximumLineCount: 6; elide: Text.ElideRight }
                         Flow {
-                            visible: part.q.route !== "" || part.q.official !== ""
+                            visible: part.q.route !== "" || part.q.official !== "" || part.q.text !== ""
                             width: parent.width
                             spacing: 10
                             AcButton { objectName: "partLab"; visible: part.q.route !== ""; small: true; kind: "primary"; text: part.q.tool + " ›"; Accessible.name: "Abrir " + part.q.tool; onClicked: { const to = part.q.route; shelf.close(); nav.go(to) } }
+                            AcButton { objectName: "sendPartToLab"; visible: part.q.route === "" && part.q.text !== ""; small: true; text: "Al laboratorio ›"; Accessible.name: "Enviar el apartado " + part.q.number + " al laboratorio"; onClicked: { const hit = shelf.sendPartToLab(part.q.text); if (hit && hit.route) shelf.close() } }
                             AcLink { objectName: "showOfficial"; visible: part.q.official !== ""; size: 12; topPadding: 4; text: (part.open ? "ocultar" : "ver") + " solución oficial"; onClicked: part.open = !part.open }
                         }
                         Rectangle {
@@ -174,6 +175,37 @@ PageFlick {
             AcButton { objectName: "addErratum"; text: "Apuntar errata"; enabled: erratum.text.trim() !== ""; onClicked: if (shelf.addErratum(erratum.text)) erratum.text = "" }
         }
         NoteBox { objectName: "fileNotes"; visible: root.side === "notes"; width: parent.width; lines: 10; name: "Tus notas"; placeholderText: "Tus notas sobre este archivo…"; value: root.file.notes ?? ""; onCommitted: text => shelf.saveNotes(text) }
+
+        // -- anotaciones por página sobre el PDF
+        Column {
+            objectName: "pdfAnnotations"
+            visible: root.side === "notes" || root.side === "errata"
+            width: parent.width
+            spacing: 8
+            Rule {}
+            AcText { text: "Anotaciones sobre el PDF"; font.weight: Font.DemiBold }
+            Note { visible: shelf.pdfAnnotations.length === 0; text: "Añade comentarios vinculados a un número de página." }
+            Repeater {
+                model: (root.side === "notes" || root.side === "errata") ? shelf.pdfAnnotations : []
+                RowLayout {
+                    id: ann
+                    required property var modelData
+                    objectName: "pdfAnnotationRow"
+                    width: parent.width
+                    spacing: 8
+                    AcTag { text: "p. " + ann.modelData.page; tone: "accent" }
+                    AcText { Layout.fillWidth: true; text: ann.modelData.text; textFormat: Text.PlainText; font.pixelSize: 13; wrapMode: Text.Wrap }
+                    AcLink { text: "✕"; color: Theme.tertiary; Accessible.name: "Borrar anotación"; onClicked: shelf.deleteAnnotation(ann.modelData.id) }
+                }
+            }
+            RowLayout {
+                width: parent.width
+                spacing: 6
+                AcField { id: annPage; objectName: "annPage"; Layout.preferredWidth: 56; text: "1"; placeholderText: "Pág."; Accessible.name: "Página de la anotación" }
+                AcField { id: annText; objectName: "annText"; Layout.fillWidth: true; placeholderText: "Anotación en esta página…"; Accessible.name: "Texto de la anotación"; onAccepted: if (annText.text.trim() !== "" && shelf.addAnnotation(parseInt(annPage.text) || 1, annText.text)) annText.text = "" }
+                AcButton { objectName: "addAnn"; small: true; text: "Anotar"; enabled: annText.text.trim() !== ""; onClicked: if (shelf.addAnnotation(parseInt(annPage.text) || 1, annText.text)) annText.text = "" }
+            }
+        }
     }
 
     AcConfirmDialog { id: proposal; objectName: "partsFound"; title: "¿Añadir estos apartados?"; acceptText: "Añadir"; onAccepted: shelf.keepQuestions() }
