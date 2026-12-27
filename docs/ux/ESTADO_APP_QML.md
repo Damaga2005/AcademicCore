@@ -37,7 +37,7 @@ El detalle de cada pantalla (qué hace, en qué difiere de la maqueta, límites)
 | UI-20 | Colores, letra y componentes `Ac*`: claro, oscuro, alto contraste y daltonismo | `ui/theme.py`, `ui/qml_base.py`, `Ac*.qml`; se ven juntos en `Gallery.qml` |
 | UI-21, UI-1 | Marco: menú lateral, migas, atrás y adelante, atajos | `Shell.qml`, `ui/qml_nav.py`, `ui/routes.py` |
 | UI-22 | Puente entre Python y QML: hilo aparte, cancelar, errores | `ui/qml_bridge.py`, `ui/qml_screen.py` |
-| UI-23 | Gráficas con cursores y zoom, cronogramas, espectrogramas y 3D | `AcPlot.qml`, `AcTiming.qml`, `AcSpectrogram.qml`, `AcScene3D.qml` |
+| UI-23 | Gráficas con cursores y zoom, cronogramas, espectrogramas y 3D acelerado por GPU (`QtQuick3D` `View3D` + `QQuick3DGeometry`) | `AcPlot.qml`, `AcTiming.qml`, `AcSpectrogram.qml`, `AcScene3D.qml`, `ui/qml_scene3d.py` |
 | UI-24 | Editor de esquemas de Circuitos | `BenchCanvas.qml`, `ui/qml_bench.py` |
 
 ### Organizarse y estudiar

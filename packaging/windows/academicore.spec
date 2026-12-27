@@ -75,7 +75,7 @@ a = Analysis(
     # translations/qtwebengine_locales. NO VERIFICADO en Windows todavía.
     # collect_submodules: textos_digital, math_lab y aero_panel importan por nombre.
     hiddenimports=["PySide6.QtWebEngineCore", "PySide6.QtWebEngineWidgets",
-                   "PySide6.QtQml", "PySide6.QtQuick", "PySide6.QtQuickControls2",
+                   "PySide6.QtQml", "PySide6.QtQuick", "PySide6.QtQuick3D", "PySide6.QtQuickControls2",
                    "PySide6.QtQuickWidgets", "numpy",
                    *collect_submodules("academic_core"), *pdfium_hidden],
     hookspath=[],
@@ -100,6 +100,7 @@ _QML_ESTILOS_NO_USADOS = (
 _QML_RAICES_USADAS = (
     "PySide6/qml/QtQml/",
     "PySide6/qml/QtQuick/",
+    "PySide6/qml/QtQuick3D/",
 )
 
 

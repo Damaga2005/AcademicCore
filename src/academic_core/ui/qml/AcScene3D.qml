@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
-// UI-23: curvas y mallas 3D. Arrastrar o flechas giran, rueda o + - acercan, 0 reinicia.
+// UI-23: curvas y mallas 3D aceleradas por GPU con QtQuick3D (View3D + QQuick3DGeometry).
+// Arrastrar o flechas giran, rueda o + - acercan, 0 o doble clic reinician.
 import QtQuick
+import QtQuick3D
 import AcademicCore 1.0
 
 Item {
@@ -13,50 +15,116 @@ Item {
     Accessible.name: "Gráfica 3D"
     Accessible.description: model ? model.summary : ""
 
-    Scene3DModel { id: model; objectName: "sceneModel"; onChanged: canvas.requestPaint() }
-    Connections { target: Theme; function onValueChanged() { canvas.requestPaint() } }
+    Scene3DModel { id: model; objectName: "sceneModel" }
+    onWidthChanged: model.resize(width, height)
+    onHeightChanged: model.resize(width, height)
+    Component.onCompleted: model.resize(width, height)
 
-    Canvas {
-        id: canvas
+    View3D {
+        id: view3d
         anchors.fill: parent
-        onWidthChanged: model.resize(width, height)
-        onHeightChanged: model.resize(width, height)
-        Component.onCompleted: model.resize(width, height)
-        onPaint: {
-            var c = getContext("2d")
-            c.reset()
-            var s = model.scene
-            if (!s || s.empty) return
-            function path(points) {
-                c.beginPath(); c.moveTo(points[0][0], points[0][1])
-                for (var i = 1; i < points.length; i++) c.lineTo(points[i][0], points[i][1])
-            }
-            s.faces.forEach(function(f) { c.fillStyle = f.color; path(f.points); c.closePath(); c.fill() })
-            c.lineWidth = 2
-            s.curves.forEach(function(k) { c.strokeStyle = k.color; k.lines.forEach(function(l) { path(l); c.stroke() }) })
-            c.lineWidth = 1
-            c.strokeStyle = Theme.ink
-            c.fillStyle = Theme.ink
-            c.font = "11px '" + Theme.font + "'"
-            c.textAlign = "center"
-            s.axes.forEach(function(a) { path([[44, height - 30], [a[1], a[2]]]); c.stroke(); c.fillText(a[0], a[1], a[2] + 4) })
-            c.textAlign = "right"
-            s.legend.forEach(function(e, i) {
-                c.fillStyle = e.color; c.fillRect(width - 22, 12 + 18 * i, 12, 3)
-                c.fillStyle = Theme.ink; c.fillText(e.name, width - 28, 17 + 18 * i)
-            })
+        visible: !model.empty
+        environment: SceneEnvironment {
+            backgroundMode: SceneEnvironment.Transparent
+            antialiasingMode: SceneEnvironment.MSAA
+            antialiasingQuality: SceneEnvironment.Medium
         }
-        MouseArea {
-            anchors.fill: parent
-            preventStealing: true
-            property real lastX
-            property real lastY
-            onPressed: function(e) { root.forceActiveFocus(Qt.MouseFocusReason); lastX = e.x; lastY = e.y }
-            onPositionChanged: function(e) { model.rotate(e.x - lastX, e.y - lastY); lastX = e.x; lastY = e.y }
-            onDoubleClicked: model.resetView()
-            onWheel: function(e) { model.zoomBy(e.angleDelta.y > 0 ? 1 : -1) }
+
+        PerspectiveCamera {
+            id: cam
+            position: Qt.vector3d(0, 0, model.cameraZ)
+            clipNear: 1.0
+            clipFar: 5000.0
+        }
+
+        DirectionalLight {
+            eulerRotation: Qt.vector3d(-25, 25, 0)
+            brightness: 1.15
+        }
+        DirectionalLight {
+            eulerRotation: Qt.vector3d(35, -145, 0)
+            brightness: 0.45
+        }
+
+        Node {
+            id: rig
+            eulerRotation: Qt.vector3d(model.pitchDeg, model.yawDeg, 0)
+
+            Model {
+                visible: model.hasMesh
+                geometry: model.meshGeometry
+                materials: PrincipledMaterial {
+                    vertexColorsEnabled: true
+                    lighting: PrincipledMaterial.FragmentLighting
+                    cullMode: Material.NoCulling
+                    roughness: 0.45
+                    metalness: 0.05
+                }
+            }
+
+            Model {
+                visible: model.hasCurves
+                geometry: model.curveGeometry
+                materials: PrincipledMaterial {
+                    vertexColorsEnabled: true
+                    lighting: PrincipledMaterial.NoLighting
+                }
+            }
         }
     }
+
+    // Leyenda declarativa QML (sin Canvas software)
+    Column {
+        anchors.top: parent.top
+        anchors.right: parent.right
+        anchors.margins: 10
+        spacing: 4
+        visible: !model.empty && model.legend.length > 0
+        Repeater {
+            model: model.legend
+            Row {
+                required property var modelData
+                spacing: 6
+                anchors.right: parent ? parent.right : undefined
+                Text {
+                    text: modelData.name
+                    font.family: Theme.font
+                    font.pixelSize: 11
+                    color: Theme.ink
+                }
+                Rectangle {
+                    width: 12
+                    height: 3
+                    anchors.verticalCenter: parent.verticalCenter
+                    color: modelData.color
+                }
+            }
+        }
+    }
+
+    // Indicador de ejes 3D (X rojo, Y verde, Z azul)
+    Row {
+        anchors.left: parent.left
+        anchors.bottom: parent.bottom
+        anchors.margins: 10
+        spacing: 10
+        visible: !model.empty
+        Text { text: "X"; font.pixelSize: 11; font.bold: true; color: "#d94040" }
+        Text { text: "Y"; font.pixelSize: 11; font.bold: true; color: "#33b359" }
+        Text { text: "Z"; font.pixelSize: 11; font.bold: true; color: "#4073e6" }
+    }
+
+    MouseArea {
+        anchors.fill: parent
+        preventStealing: true
+        property real lastX
+        property real lastY
+        onPressed: function(e) { root.forceActiveFocus(Qt.MouseFocusReason); lastX = e.x; lastY = e.y }
+        onPositionChanged: function(e) { model.rotate(e.x - lastX, e.y - lastY); lastX = e.x; lastY = e.y }
+        onDoubleClicked: model.resetView()
+        onWheel: function(e) { model.zoomBy(e.angleDelta.y > 0 ? 1 : -1) }
+    }
+
     Keys.onPressed: function(e) {
         e.accepted = true
         if (e.key === Qt.Key_Left) model.rotate(-20, 0)
@@ -68,5 +136,6 @@ Item {
         else if (e.key === Qt.Key_0) model.resetView()
         else e.accepted = false
     }
+
     Rectangle { anchors.fill: parent; color: "transparent"; border.color: Theme.accent; border.width: 2; visible: root.activeFocus }
 }
