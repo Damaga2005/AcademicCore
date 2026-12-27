@@ -531,7 +531,7 @@ def leer_figura_imagen(datos: bytes) -> FiguraMatematica:
     if V.tesseract() is None:
         raise FiguraMatematicaError("OCR no disponible: instala Tesseract para leer figuras en foto")
 
-    gris = V.cargar(bytes(datos))
+    gris = _normalizar_sombras(V.cargar(bytes(datos)))
     binaria = V.tinta(gris)
     palabras = V.palabras(gris, psm=11, idioma="eng")
     texto_all = " ".join(w.texto for w in palabras)
@@ -674,9 +674,118 @@ def leer_figura_imagen(datos: bytes) -> FiguraMatematica:
     raise FiguraMatematicaError("no se reconoció una figura geométrica con cotas suficientes, grafo, matriz ni sistema en la imagen")
 
 
+def _normalizar_sombras(gris):
+    """Corrige sombras diagonales o iluminación desigual en fotos sin alterar imágenes digitales limpias."""
+    cv2, np = V._cv()
+    fondo = cv2.morphologyEx(gris, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (31, 31)))
+    fondo = cv2.GaussianBlur(fondo, (31, 31), 0)
+    p5, p95 = float(np.percentile(fondo, 5)), float(np.percentile(fondo, 95))
+    if p95 - p5 < 28.0:
+        return gris
+    normalizada = cv2.divide(gris, np.maximum(fondo, 1), scale=255)
+    return normalizada
+
+
+def _punto_en_elipse(px: float, py: float, elipse: tuple[float, float, float, float, float]) -> bool:
+    """Devuelve True si (px, py) cae dentro de la elipse (cx, cy, rx, ry, ang_deg)."""
+    cx, cy, rx, ry, ang_deg = elipse
+    th = math.radians(ang_deg)
+    dx, dy = px - cx, py - cy
+    ux = dx * math.cos(th) + dy * math.sin(th)
+    uy = -dx * math.sin(th) + dy * math.cos(th)
+    return (ux / max(1.0, rx)) ** 2 + (uy / max(1.0, ry)) ** 2 < 0.94
+
+
+def _detectar_elipses_venn(gris, binaria) -> list[tuple[float, float, float, float, float]]:
+    """Detecta elipses no circulares solapadas (diagramas de Venn elípticos) mediante reconstrucción de
+    regiones interiores y fitEllipse sobre contornos."""
+    cv2, np = V._cv()
+    h, w = binaria.shape[:2]
+    min_axis = max(24.0, min(h, w) * 0.08)
+    max_axis = max(h, w) * 0.48
+
+    # 1) Cuando 2 elipses se cruzan, forman 3 regiones interiores cerradas (L, M, R):
+    # unir cada región lateral con la central reconstruye las 2 elipses completas con exactitud.
+    bin_cerrada = cv2.dilate(binaria, np.ones((3, 3), np.uint8))
+    inv = np.where(bin_cerrada == 0, 255, 0).astype(np.uint8)
+    n_reg, labels, stats, _ = cv2.connectedComponentsWithStats(inv, connectivity=4)
+    fondo_lbl = int(labels[0, 0])
+    interiores: list[tuple[int, int, float, float]] = []
+    for lbl in range(1, n_reg):
+        if lbl == fondo_lbl:
+            continue
+        rx = int(stats[lbl, cv2.CC_STAT_LEFT])
+        ry = int(stats[lbl, cv2.CC_STAT_TOP])
+        rw = int(stats[lbl, cv2.CC_STAT_WIDTH])
+        rh = int(stats[lbl, cv2.CC_STAT_HEIGHT])
+        ra = int(stats[lbl, cv2.CC_STAT_AREA])
+        if rx <= 1 or ry <= 1 or rx + rw >= w - 1 or ry + rh >= h - 1:
+            continue
+        if ra >= h * w * 0.015:
+            interiores.append((lbl, ra, rx + 0.5 * rw, ry + 0.5 * rh))
+    if len(interiores) == 3:
+        interiores.sort(key=lambda t: t[2])
+        lbl_l, lbl_m, lbl_r = interiores[0][0], interiores[1][0], interiores[2][0]
+        reconstruidas: list[tuple[float, float, float, float, float]] = []
+        for side_lbl in (lbl_l, lbl_r):
+            m_union = np.where((labels == side_lbl) | (labels == lbl_m), 255, 0).astype(np.uint8)
+            cnts, _ = cv2.findContours(m_union, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+            if not cnts:
+                continue
+            hull = cv2.convexHull(np.vstack(cnts))
+            if len(hull) < 5:
+                continue
+            (ecx, ecy), (ew, eh), eang = cv2.fitEllipse(hull)
+            erx, ery = 0.5 * ew, 0.5 * eh
+            if min(erx, ery) >= min_axis and max(erx, ery) <= max_axis and max(erx, ery) / max(1.0, min(erx, ery)) <= 3.2:
+                if 0.85 <= cv2.contourArea(hull) / max(1.0, math.pi * erx * ery) <= 1.15:
+                    reconstruidas.append((float(ecx), float(ecy), float(erx), float(ery), float(eang)))
+        if len(reconstruidas) == 2:
+            return reconstruidas
+
+    # 2) Respaldo general por contornos elípticos cerrados
+    contornos, _ = cv2.findContours(binaria, cv2.RETR_LIST, cv2.CHAIN_APPROX_NONE)
+    candidatas: list[tuple[float, float, float, float, float]] = []
+    for c in contornos:
+        if len(c) < 35:
+            continue
+        area_c = cv2.contourArea(c)
+        if area_c < math.pi * min_axis * min_axis * 0.7:
+            continue
+        (cx, cy), (w_e, h_e), ang = cv2.fitEllipse(c)
+        rx, ry = 0.5 * w_e, 0.5 * h_e
+        if min(rx, ry) < min_axis or max(rx, ry) > max_axis:
+            continue
+        if max(rx, ry) / max(1.0, min(rx, ry)) > 3.2:
+            continue
+        area_e = math.pi * rx * ry
+        if not (0.82 <= area_c / max(1.0, area_e) <= 1.18):
+            continue
+        if any(math.hypot(cx - ox, cy - oy) < 0.25 * min(rx, ry, orx, ory) and abs(rx - orx) < 18 and abs(ry - ory) < 18 for ox, oy, orx, ory, _a in candidatas):
+            continue
+        candidatas.append((float(cx), float(cy), float(rx), float(ry), float(ang)))
+    if len(candidatas) < 2:
+        return []
+    grupo = [candidatas[0]]
+    restantes = candidatas[1:]
+    cambio = True
+    while cambio and len(grupo) < 12:
+        cambio = False
+        for e in list(restantes):
+            cx, cy, rx, ry, _a = e
+            rm = max(rx, ry)
+            if any(0.20 * min(rm, max(grx, gry)) < math.hypot(cx - gx, cy - gy) < 0.98 * (rm + max(grx, gry)) for gx, gy, grx, gry, _ga in grupo):
+                grupo.append(e)
+                restantes.remove(e)
+                cambio = True
+                if len(grupo) >= 12:
+                    break
+    return grupo if len(grupo) >= 2 else []
+
+
 def _leer_venn_visual(gris, binaria) -> FiguraMatematica | None:
-    """Detecta visualmente diagramas de Venn de 2 hasta 6 círculos solapados (sin palabra clave)
-    y lee los cardinales numéricos de sus regiones disjuntas."""
+    """Detecta visualmente diagramas de Venn de 2 hasta 12 conjuntos (círculos o elipses no circulares,
+    sin palabra clave) y lee los cardinales numéricos de sus regiones disjuntas."""
     cv2, np = V._cv()
     h, w = gris.shape[:2]
     blur = cv2.GaussianBlur(gris, (5, 5), 1.2)
@@ -692,50 +801,61 @@ def _leer_venn_visual(gris, binaria) -> FiguraMatematica | None:
         minRadius=min_r,
         maxRadius=max_r,
     )
-    if circles is None or len(circles[0]) < 2:
-        return None
+    grupo_elipses: list[tuple[float, float, float, float, float]] = []
+    if circles is not None and len(circles[0]) >= 2:
+        # Filtrar hasta 12 círculos distintos de radio similar que formen un grafo conexo de solapes
+        crudos = [(float(c[0]), float(c[1]), float(c[2])) for c in circles[0][:32]]
+        r_ref = crudos[0][2]
+        unicos: list[tuple[float, float, float]] = []
+        for x, y, r in crudos:
+            if max(r, r_ref) / max(1.0, min(r, r_ref)) > 1.22:
+                continue
+            if any(math.hypot(x - ux, y - uy) < 0.55 * min(r, ur) for ux, uy, ur in unicos):
+                continue
+            unicos.append((x, y, r))
+            if len(unicos) >= 12:
+                break
+        if len(unicos) >= 2:
+            grupo_c = [unicos[0]]
+            restantes = unicos[1:]
+            cambio = True
+            while cambio and len(grupo_c) < 12:
+                cambio = False
+                for c in list(restantes):
+                    x, y, r = c
+                    if any(0.30 * min(r, gr) < math.hypot(x - gx, y - gy) < 0.96 * (r + gr) for gx, gy, gr in grupo_c):
+                        grupo_c.append(c)
+                        restantes.remove(c)
+                        cambio = True
+                        if len(grupo_c) >= 12:
+                            break
+            if len(grupo_c) >= 2:
+                grupo_elipses = [(x, y, r, r, 0.0) for x, y, r in grupo_c]
 
-    # Filtrar hasta 6 círculos distintos de radio similar que formen un grafo conexo de solapes
-    crudos = [(float(c[0]), float(c[1]), float(c[2])) for c in circles[0][:24]]
-    r_ref = crudos[0][2]
-    unicos: list[tuple[float, float, float]] = []
-    for x, y, r in crudos:
-        if max(r, r_ref) / max(1.0, min(r, r_ref)) > 1.22:
-            continue
-        if any(math.hypot(x - ux, y - uy) < 0.55 * min(r, ur) for ux, uy, ur in unicos):
-            continue
-        unicos.append((x, y, r))
-        if len(unicos) >= 6:
-            break
-    if len(unicos) < 2:
-        return None
-
-    # Componente conexo de círculos que se solapan con el más votado (índice 0)
-    grupo = [unicos[0]]
-    restantes = unicos[1:]
-    cambio = True
-    while cambio and len(grupo) < 6:
-        cambio = False
-        for c in list(restantes):
-            x, y, r = c
-            if any(0.30 * min(r, gr) < math.hypot(x - gx, y - gy) < 0.96 * (r + gr) for gx, gy, gr in grupo):
-                grupo.append(c)
-                restantes.remove(c)
-                cambio = True
-                if len(grupo) >= 6:
-                    break
-    k = len(grupo)
+    # Si HoughCircles no encontró >=2 círculos, intentar detección de elipses no circulares
+    if len(grupo_elipses) < 2:
+        grupo_elipses = _detectar_elipses_venn(gris, binaria)
+    k = len(grupo_elipses)
     if k < 2:
         return None
 
-    # Borrar todas las circunferencias
+    # Borrar todas las elipses/circunferencias detectadas
     limpia = gris.copy()
-    for gx, gy, gr in grupo:
-        cv2.circle(limpia, (int(round(gx)), int(round(gy))), int(round(gr)), 255, thickness=14)
+    for gx, gy, grx, gry, gang in grupo_elipses:
+        cv2.ellipse(
+            limpia,
+            (int(round(gx)), int(round(gy))),
+            (int(round(grx)), int(round(gry))),
+            gang,
+            0.0,
+            360.0,
+            255,
+            thickness=14,
+        )
 
-    # Caso clásico de 2 conjuntos horizontales: recorte dirigido en L, M, R (máxima precisión para 1 dígito)
-    if k == 2:
-        (x1, y1, r1), (x2, y2, r2) = sorted(grupo, key=lambda c: c[0])
+    # Caso clásico de 2 círculos horizontales: recorte dirigido en L, M, R (máxima precisión para 1 dígito)
+    if k == 2 and all(abs(e[2] - e[3]) < 0.15 * max(e[2], e[3]) for e in grupo_elipses):
+        (x1, y1, r1, _, _), (x2, y2, r2, _, _) = sorted(grupo_elipses, key=lambda c: c[0])
         if abs(y1 - y2) < 0.45 * max(r1, r2):
             dist = math.hypot(x2 - x1, y2 - y1)
             half_box_x = max(18, min(int(min(r1, r2) * 0.36), int(dist * 0.42)))
@@ -769,7 +889,7 @@ def _leer_venn_visual(gris, binaria) -> FiguraMatematica | None:
                     avisos=("Diagrama de Venn reconocido visualmente desde imagen: revisa los cardinales.",),
                 )
 
-    # Caso general de 2 a 6 conjuntos: detectar cada número dentro de la unión de los k círculos y clasificarlo por máscara de bits
+    # Caso general de 2 a 12 conjuntos (círculos o elipses): detectar cada número y clasificarlo por máscara de bits
     bin_limpia = V.tinta(limpia)
     agrupado = cv2.dilate(bin_limpia, cv2.getStructuringElement(cv2.MORPH_RECT, (14, 6)))
     n_lab, _lbl, stats, _ = cv2.connectedComponentsWithStats(agrupado, connectivity=8)
@@ -783,8 +903,8 @@ def _leer_venn_visual(gris, binaria) -> FiguraMatematica | None:
             continue
         cx, cy = bx + 0.5 * bw, by + 0.5 * bh
         mask_bits = 0
-        for ci, (gx, gy, gr) in enumerate(grupo):
-            if math.hypot(cx - gx, cy - gy) < gr * 0.96:
+        for ci, elip in enumerate(grupo_elipses):
+            if _punto_en_elipse(cx, cy, elip):
                 mask_bits |= 1 << ci
         if mask_bits == 0:
             continue

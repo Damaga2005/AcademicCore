@@ -379,6 +379,54 @@ def test_math_photo_cylinder_3d_visual():
     assert "20" in " ".join(r["text"] for r in res.rows)
 
 
+def test_math_photo_venn_ellipses_non_circular():
+    """Diagrama de Venn visual con 2 elipses no circulares (relación 2:1, sin palabra clave)."""
+    if vision.tesseract() is None:
+        pytest.skip("tesseract no disponible")
+    img = Image.new("RGB", (760, 420), "white")
+    d = ImageDraw.Draw(img)
+    f = _font(38)
+    # Dos elipses horizontales solapadas (rx=200, ry=105)
+    d.ellipse((60, 105, 460, 315), outline="black", width=5)
+    d.ellipse((300, 105, 700, 315), outline="black", width=5)
+    d.text((155, 190), "14", fill="black", font=f)
+    d.text((360, 190), "6", fill="black", font=f)
+    d.text((545, 190), "19", fill="black", font=f)
+
+    fig = math_photo.leer_figura_matematica(_to_png(img))
+    assert fig.tipo == "venn"
+    res = math_solver.solve(fig.op, fig.entry)
+    assert res.seal["id"] == "ok"
+    assert "39" in " ".join(r["text"] for r in res.rows)
+
+
+def test_math_photo_shadowed_lighting_cube_3d():
+    """Foto con sombra diagonal fuerte (fondo de 115 a 255) sobre cubo 3D isométrico."""
+    if vision.tesseract() is None:
+        pytest.skip("tesseract no disponible")
+    import numpy as np
+
+    img = Image.new("RGB", (600, 460), "white")
+    d = ImageDraw.Draw(img)
+    f = _font(40)
+    top, tr, br, bot, bl, tl, mid = (280, 90), (400, 155), (400, 285), (280, 350), (160, 285), (160, 155), (280, 220)
+    d.polygon([top, tr, br, bot, bl, tl], outline="black", width=5)
+    d.line([tl, mid, tr], fill="black", width=4)
+    d.line([mid, bot], fill="black", width=4)
+    d.text((425, 200), "4", fill="black", font=f)
+
+    # Aplicar gradiente de sombra diagonal severo (iluminación desigual tipo foto de móvil)
+    arr = np.array(img, dtype=np.float32)
+    yy, xx = np.mgrid[0:460, 0:600]
+    shade = 0.48 + 0.52 * ((xx / 600.0) * 0.6 + (yy / 460.0) * 0.4)
+    shaded = np.clip(arr * shade[:, :, None], 0, 255).astype(np.uint8)
+    fig = math_photo.leer_figura_matematica(_to_png(Image.fromarray(shaded)))
+    assert fig.tipo == "solido_3d"
+    res = math_solver.solve(fig.op, fig.entry)
+    assert res.seal["id"] == "ok"
+    assert "64" in " ".join(r["text"] for r in res.rows)
+
+
 def test_math_photo_fails_closed_on_blank():
     if vision.tesseract() is None:
         pytest.skip("tesseract no disponible")
