@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // UI-10, «Señales y Fourier»: una señal escrita, o la base de una periódica, y su espectro.
 import QtQuick
+import QtQuick.Dialogs
 import QtQuick.Layouts
 
 PageFlick {
@@ -10,6 +11,12 @@ PageFlick {
     readonly property real room: width - 14
     Component.onCompleted: fou.start()
     Component.onDestruction: fou.leave()
+    FileDialog {
+        id: fouPhotoDialog
+        title: "Elegir foto de gráfica o señal"
+        nameFilters: ["Imágenes (*.png *.jpg *.jpeg *.bmp *.webp)", "Todos (*)"]
+        onAccepted: fou.fromPhotoFile(selectedFile)
+    }
     Column {
         width: root.room
         spacing: 4
@@ -17,7 +24,11 @@ PageFlick {
         AcText { width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 13; color: Theme.secondary; text: "Con periodo, lo escrito es la base x_b(t) y se repite cada T: coeficientes a_k, espectro, potencia y autocorrelación. Sin periodo, la señal sola: X(f) y energía." }
     }
     WaveInput { width: root.room }
-    AcButton { objectName: "fourierPasteSignal"; kind: "ghost"; small: true; text: "Pegar captura de señal (OCR)"; onClicked: fou.pasteSignal() }
+    Row {
+        spacing: 8
+        AcButton { objectName: "fourierPhotoSignal"; kind: "ghost"; small: true; text: "Foto de gráfica / señal…"; onClicked: fouPhotoDialog.open() }
+        AcButton { objectName: "fourierPasteSignal"; kind: "ghost"; small: true; text: "Pegar captura de señal (OCR)"; onClicked: fou.pasteSignal() }
+    }
     WaveSpectrum { visible: fou.view.ready; width: root.room }
     WavePower { visible: fou.view.ready; width: root.room }
     FoldCard {

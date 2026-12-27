@@ -106,21 +106,24 @@ class FourierBridge(_Saved):
         self.changed.emit()
         self.figured.emit()
 
-    @Slot()
-    def pasteSignal(self) -> None:  # noqa: N802
-        """Pega una captura del portapapeles con una expresión de señal y la carga en Fourier."""
+    def _loadPhotoBytes(self, data: bytes) -> None:  # noqa: N802
         import re
 
+        from academic_core.application import signals_photo as SP
         from academic_core.application import statement_ocr as O
         from academic_core.application.statement_signals import pulse
 
-        from .qml_clipboard import clipboard_image_png
-
-        data = clipboard_image_png()
-        if not data:
-            self._message = "No hay ninguna imagen en el portapapeles (captura con Win+Shift+S)."
-            self.changed.emit()
+        # 1. Intentar primero reconocimiento visual de gráfica/espectro/tallos
+        try:
+            fig = SP.leer_senal_imagen(data)
+        except Exception:  # noqa: BLE001
+            fig = None
+        if fig is not None and fig.tipo != "discreta":
+            self._message = fig.why
+            self._set(signal=fig.signal, period=fig.period, unit=fig.unit if fig.unit in S.UNITS else self._texts["unit"])
             return
+
+        # 2. Si no es una gráfica continua reconocible, leer texto OCR de expresión
         try:
             res = O.leer_enunciado_imagen(data, dominio="senales")
         except Exception as exc:  # noqa: BLE001
@@ -133,6 +136,34 @@ class FourierBridge(_Saved):
             m = re.search(r"x\s*\(\s*t\s*\)\s*=\s*([^\n.;]+)", txt, re.I)
             sig = m[1].strip() if m else txt
         self.put("signal", sig)
+
+    @Slot(str)
+    def fromPhotoFile(self, url: str) -> None:  # noqa: N802
+        """Carga una foto o captura de una gráfica de señal o expresión desde archivo."""
+        from pathlib import Path
+        from PySide6.QtCore import QUrl
+
+        u = QUrl(url)
+        path = Path(u.toLocalFile() if u.isLocalFile() else url)
+        try:
+            data = path.read_bytes()
+        except OSError as exc:
+            self._message = f"No se pudo abrir la imagen: {exc}"
+            self.changed.emit()
+            return
+        self._loadPhotoBytes(data)
+
+    @Slot()
+    def pasteSignal(self) -> None:  # noqa: N802
+        """Pega una captura del portapapeles con una gráfica de señal o expresión y la carga en Fourier."""
+        from .qml_clipboard import clipboard_image_png
+
+        data = clipboard_image_png()
+        if not data:
+            self._message = "No hay ninguna imagen en el portapapeles (captura con Win+Shift+S)."
+            self.changed.emit()
+            return
+        self._loadPhotoBytes(data)
 
     @Slot()
     def loadFromAbove(self) -> None:  # noqa: N802
