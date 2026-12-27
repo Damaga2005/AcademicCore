@@ -324,7 +324,7 @@ def test_the_drawing_labels_are_all_readable(screen, width, theme):  # noqa: F81
     widget, _nav = screen("learn/physics", width, 1200, **theme)
     physics = widget.rootContext().contextProperty("physics")
     drawn = [(op, case) for op in OPS for case in [v for v, _t in P.casos(op)] or [""] if P.solve(op, datos(op, case), case).sketch]
-    assert len(drawn) == 227 and {op for op, _case in drawn} == set(OPS)
+    assert len(drawn) == 523 and {op for op, _case in drawn} == set(OPS)
     for op, case in drawn:
         physics.take(op, case, datos(op, case))
         _wait(physics)

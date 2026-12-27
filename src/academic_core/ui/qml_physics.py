@@ -532,6 +532,15 @@ class PhysicsBridge(_Saved):
         return self._found.sketch if self._found else None
 
     @Property("QVariant", notify=figured)
+    def space(self):
+        if not self._found:
+            return None
+        from academic_core.application.physics_space3d import space3d
+
+        vals = {r.key: r.value for r in self._found.rows if r.value is not None}
+        return space3d(self._found.op, self._found.entry, vals)
+
+    @Property("QVariant", notify=figured)
     def sketchNotes(self) -> list:  # noqa: N802
         return [f"{t}." for t in self._found.sketch.notes] if self._found and self._found.sketch else []
 

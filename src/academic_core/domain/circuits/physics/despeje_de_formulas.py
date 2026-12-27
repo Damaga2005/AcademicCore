@@ -466,10 +466,20 @@ def _newton_sistema(tema: Tema, idxs: tuple[int, ...], incog: tuple[str, ...], v
                 vals = eval_f([float(c) for c in xv])
                 return vals if vals is not None else [1e12] * n
 
-            for x0 in semillas[:4]:
+            # Semillas con escalado automático por Jacobiano (maneja órdenes de magnitud muy dispares)
+            trf_seeds = list(semillas[:4])
+            # Añadir semillas log-espaciadas para variables positivas/no negativas si las escalas son dispares
+            for exp_val in (-6, -2, 2, 6):
+                scale = 10.0 ** exp_val
+                cand_log = [
+                    min(max(scale if por_letra[incog[k]].signo in ("+", "0") else semillas[0][k], lbs[k]), ubs[k])
+                    for k in range(n)
+                ]
+                trf_seeds.append(tuple(cand_log))
+            for x0 in trf_seeds:
                 x_clamped = [min(max(x0[k], lbs[k]), ubs[k]) for k in range(n)]
                 try:
-                    sol = least_squares(res_vec, x_clamped, bounds=(lbs, ubs), method="trf", ftol=1e-13, xtol=1e-13, gtol=1e-13, max_nfev=300)
+                    sol = least_squares(res_vec, x_clamped, bounds=(lbs, ubs), method="trf", x_scale="jac", ftol=1e-13, xtol=1e-13, gtol=1e-13, max_nfev=400)
                 except Exception:  # noqa: BLE001
                     continue
                 if sol.success or sol.cost < 1e-18:

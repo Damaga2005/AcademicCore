@@ -291,3 +291,31 @@ def test_sistema_sin_raiz_real_falla_cerrado():
     c = _claves("prisma")
     with pytest.raises(ValidationError):
         despejar_formulas({"tema": "prisma", c["n"]: 1.5, c["n0"]: 1.0, c["A"]: 60.0, c["de"]: 179.0}, Trace())
+
+
+def test_escenas_3d_interactivas_fisica():
+    """Las 12 operaciones 3D de Física generan escenas 3D interactivas (curvas/mallas)
+    compatibles con AcScene3D / Scene3DModel (rotación y zoom)."""
+    pytest.importorskip("PySide6")
+    from PySide6.QtWidgets import QApplication
+
+    from academic_core.application import physics_desk as P
+    from academic_core.application.physics_space3d import OPS_3D, space3d
+    from academic_core.ui.qml_scene3d import Scene3DModel
+
+    _app = QApplication.instance() or QApplication([])
+    model = Scene3DModel()
+    model.resize(560, 340)
+
+    for op in sorted(OPS_3D):
+        cases = [k for k, _ in P.casos(op)] or [""]
+        fig = space3d(op, P.datos(op, cases[0]), {})
+        assert fig is not None, op
+        model.figure = fig
+        sc1 = model.scene
+        assert not sc1["empty"], op
+        assert sc1["curves"] or sc1["faces"], op
+        model.rotate(30, 15)
+        model.zoomBy(1)
+        sc2 = model.scene
+        assert not sc2["empty"], op
