@@ -17,7 +17,13 @@ from academic_core.errors import UnsupportedError, ValidationError
 class Expr:
     """Base of all nodes (frozen dataclasses below)."""
 
-    __slots__ = ()
+    # El hash memorizado va en un slot y no en ``__dict__``: hay código que
+    # reconstruye nodos con ``type(n)(**n.__dict__)``.
+    __slots__ = ("_h",)
+
+    def __getstate__(self) -> dict:
+        # copy/pickle llevan solo los campos: el hash de un str cambia por proceso.
+        return dict(self.__dict__)
 
 
 @dataclass(frozen=True)
@@ -64,7 +70,7 @@ class Add(Expr):
     right: Expr
 
     def __hash__(self) -> int:
-        h = self.__dict__.get("_h")
+        h = getattr(self, "_h", None)
         if h is None:
             h = hash((Add, self.left, self.right))
             object.__setattr__(self, "_h", h)
@@ -77,7 +83,7 @@ class Sub(Expr):
     right: Expr
 
     def __hash__(self) -> int:
-        h = self.__dict__.get("_h")
+        h = getattr(self, "_h", None)
         if h is None:
             h = hash((Sub, self.left, self.right))
             object.__setattr__(self, "_h", h)
@@ -90,7 +96,7 @@ class Mul(Expr):
     right: Expr
 
     def __hash__(self) -> int:
-        h = self.__dict__.get("_h")
+        h = getattr(self, "_h", None)
         if h is None:
             h = hash((Mul, self.left, self.right))
             object.__setattr__(self, "_h", h)
@@ -103,7 +109,7 @@ class Div(Expr):
     right: Expr
 
     def __hash__(self) -> int:
-        h = self.__dict__.get("_h")
+        h = getattr(self, "_h", None)
         if h is None:
             h = hash((Div, self.left, self.right))
             object.__setattr__(self, "_h", h)
@@ -116,7 +122,7 @@ class Pow(Expr):
     exponent: Expr
 
     def __hash__(self) -> int:
-        h = self.__dict__.get("_h")
+        h = getattr(self, "_h", None)
         if h is None:
             h = hash((Pow, self.base, self.exponent))
             object.__setattr__(self, "_h", h)
@@ -128,7 +134,7 @@ class Neg(Expr):
     arg: Expr
 
     def __hash__(self) -> int:
-        h = self.__dict__.get("_h")
+        h = getattr(self, "_h", None)
         if h is None:
             h = hash((Neg, self.arg))
             object.__setattr__(self, "_h", h)
@@ -143,7 +149,7 @@ class Call(Expr):
     args: tuple[Expr, ...]
 
     def __hash__(self) -> int:
-        h = self.__dict__.get("_h")
+        h = getattr(self, "_h", None)
         if h is None:
             h = hash((Call, self.name, self.args))
             object.__setattr__(self, "_h", h)
@@ -158,7 +164,7 @@ class Root(Expr):
     radicand: Expr
 
     def __hash__(self) -> int:
-        h = self.__dict__.get("_h")
+        h = getattr(self, "_h", None)
         if h is None:
             h = hash((Root, self.degree, self.radicand))
             object.__setattr__(self, "_h", h)

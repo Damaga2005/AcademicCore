@@ -7,6 +7,8 @@ Complies with SIGNALS_LAB specification and UPC ETSETB 230913 curriculum.
 from __future__ import annotations
 
 import importlib
+import sys
+import types
 from typing import Any
 
 _EXPORTS: dict[str, tuple[str, str]] = {
@@ -1043,3 +1045,19 @@ def __getattr__(name: str) -> Any:
 
 def __dir__() -> list[str]:
     return sorted(set(globals()) | set(__all__))
+
+
+class _Paquete(types.ModuleType):
+    """``backend`` es el objeto exportado, no el submódulo del mismo nombre.
+
+    Al importar ``signals.backend``, Python asigna el submódulo como atributo del
+    paquete y taparía la exportación según el orden de importación.
+    """
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        if name == "backend" and isinstance(value, types.ModuleType):
+            value = value.backend
+        super().__setattr__(name, value)
+
+
+sys.modules[__name__].__class__ = _Paquete
