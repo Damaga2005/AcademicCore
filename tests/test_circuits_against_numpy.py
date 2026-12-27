@@ -155,7 +155,7 @@ def test_it_is_told_in_words():
     assert float(run.curves[0].y[-1]) == pytest.approx(10 * (1 - np.exp(-5)), abs=0.01)
     slow = S.simulate("V1 1 0 1\nR1 1 2 300k\nL1 2 0 1m\nC1 2 0 1u", "tr", ["V(2)"], {"start": "rest"})
     assert slow.error == "" and any("tarda unos" in n for n in slow.notes)                          # mil oscilaciones no caben en la pantalla
-    for text, said in (("V1 1 0 5\nV2 1 0 3\nR1 1 0 1k", "bucle"), ("V1 1 0 5\nR1 1 2 1k\nR3 3 4 1k\nV3 3 4 3", "ningún camino hasta la masa (nudo 0) desde: 3, 4"),
+    for text, said in (("V1 1 0 5\nV2 1 0 3\nR1 1 0 1k", "bucle"), ("V1 1 0 5\nR1 1 2 1k\nR3 3 4 1k\nV3 3 4 3", "ningún camino hasta la masa (nodo 0) desde: 3, 4"),
                        ("V1 1 0 5\nR1 1 2 1k\nC1 2 3 1u\nR2 3 4 1k", "3, 4 sin camino DC a tierra")):
         assert said in S.simulate(text, "op", [], {}).error
 

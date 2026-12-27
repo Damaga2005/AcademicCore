@@ -183,7 +183,7 @@ def test_it_is_only_offered_with_a_bipolar_and_a_voltage_source():
 
 def test_what_cannot_be_drawn_keeps_the_real_curve():
     r = S.simulate(UMA_15, "dc", ["I(R3)"], {"what": "V2", "model": "1"})
-    assert not r.error and r.curves and not r.model and "nudo" in r.notes[-1]
+    assert not r.error and r.curves and not r.model and "nodo" in r.notes[-1]
     r = S.simulate(UMA_15, "dc", ["V(c)"], {"what": "V2", "model": "1", "beta": "0"})
     assert r.curves and not r.model and "β" in r.notes[-1]
 
