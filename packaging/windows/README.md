@@ -54,7 +54,12 @@ Remove-Item -Recurse -Force dist, build
   `36443350048`, `36449517250`.
 - Smoke local: `.exe` vivo 20 s, `academic.db` + migraciones 001–021 en
   `%LOCALAPPDATA%/AcademicCore` aislado.
-- SHA-256 del Setup reconstruido del árbol final:
+- SHA-256 del Setup reconstruido del árbol final (2026-12-27, con `PySide6.QtQuick3D` y `PySide6/qml/QtQuick3D` verificados en `dist/AcademicCore/_internal/`, 330,9 MB):
+  `5352B2AF1F418317D24655531BD59AAFED619DDE3B6234D22B1512C6AD080FDC`.
+  Smoke local aislado (`LOCALAPPDATA` temporal + `QT_QPA_PLATFORM=offscreen`):
+  `AcademicCore.exe` vivo 12 s sin fallos y `AcademicCore\data\academic.db`
+  creada (`1 048 576` bytes).
+- SHA-256 histórico (build anterior):
   `359084474C65928F57CFFB963198E3BF039205E8757325D79EFCC31AE474C3F1`.
 - UX 2026 (prompt 11): DPI 100/125/150/200 % medido con `QT_SCALE_FACTOR`
   (sin scroll horizontal; ver `docs/ux/INFORMATION-ARCHITECTURE-2026.md` §14.6),

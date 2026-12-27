@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-12-27 — Bloque 2 QML, QtQuick3D, Circuitos, Lógica digital, Señales, Matemáticas, Física e instalador Windows
+
+- **Escenas 3D con `QtQuick3D`** (`AcScene3D.qml`, `qml_scene3d.py`): malla y curvas 3D aceleradas por GPU con respaldo automático en `Canvas` software bajo `offscreen`/`minimal`; escenas 3D interactivas en 12 operaciones de Física (`physics_space3d.py`) y 335/335 dibujos del catálogo de Física.
+- **Organización y estudio (Bloque 2 — backend + controles visuales QML)**:
+  - Biblioteca: selector manual de color de carpeta (`Library.qml`), panel de anotaciones por página sobre PDF y botón «Al laboratorio ›» (`LibrarySide.qml`).
+  - Calendario: «Anular solo hoy», «Mover esta clase…», «Restaurar esta clase» (`Calendar.qml`) e «Importar calendario escolar (PDF)…» (`CalendarSetup.qml`).
+  - Asignaturas: registro de horas de estudio (`SubjectSummary.qml`) y fórmula de nota personalizada con `máx`/`mín` en `Decimal` exacto (`SubjectGrades.qml`).
+  - Proyectos / Laboratorios: botón reutilizable `SaveProjectButton.qml` («Guardar en proyecto…») en Física, Matemáticas y Circuitos.
+- **Circuitos**: dibujo final en fasores y Laplace en Transformar (`qml_transform.py`, `Turn.qml`); vía rápida PLU `Decimal` real en Newton no lineal para transitorios rígidos (`mna/transient.py`, `mna/nonlinear.py`); ampliación del motor exacto por tramos con `ModeloMOSFETTramos` y `ModeloOpAmpSaturacion` (`tramos_bjt.py`) y lectura de `Vγ`/`Rs`/`Vz` en transitorios de diodos (`resolutor.py`).
+- **Lógica digital**: analizador DG-10 de lazos con transistores de paso y puertas de transmisión (`analizar_lazo_paso` en `redes_cmos.py`), límites físicos y de refresco de memorias dinámicas DRAM (`analizar_limites_dram` en `memorias_pld.py`), y las 4 prácticas de la placa DE2 (Prácticas 0, 1 `Nucli_P1`, 2 `calc` y 3 `jocDE2`) integradas en `LogicBoard.qml` / `qml_logic_board.py`.
+- **Señales y Sistemas**: `SignalsDrillBridge` conectado a «Dominio» (F10 Mastery) y 16/32-APSK + EVM/MER + Monte Carlo en Comunicaciones (`digital_link_study.py`).
+- **Matemáticas y Física**: 4 nuevas reglas generales en el demostrador formal (`pruebas_reglas_generales.py`, 20/20 familias en `math_family_gate.py --local-ok`), `mathlab_bridge.py` conectado a `MathDrillBridge`, lector visual OpenCV de diagramas de Venn (hasta 12 círculos y 3+ elipses cruzadas) y sólidos 3D sin palabras clave en `math_foto_figura.py`; solver N×N por componentes conexos con respaldo TRF en `despeje_de_formulas.py` y encadenado completo `a) → b) → c)` en `physics_parts.py`.
+- **Instalador Windows**: reconstruido `dist/AcademicCore-1.0.0-Setup.exe` (330,9 MB, PyInstaller 6.21.0 + NSIS 3) con `PySide6.QtQuick3D` y `PySide6/qml/QtQuick3D` empaquetados; smoke test aislado en `offscreen` superado (`AcademicCore\data\academic.db` creada). Sin verificar en sesión gráfica física Direct3D 11, NVDA ni instalación/desinstalación con privilegios de administrador.
+
 ## 2026-12-26 — Biblioteca: carpetas animadas, en la rama `ui/qml-base`
 
 - Pieza nueva `AcFolderCard.qml`: carpeta de 220 × 160 con hasta cuatro miniaturas que se abren en abanico con el ratón o el foco. Las miniaturas salen de la primera
