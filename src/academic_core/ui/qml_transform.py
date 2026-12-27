@@ -275,9 +275,12 @@ class TransformBridge(DataBridge):
         return self._picture(self._at, self._hidden(self._at))
 
     def _left(self) -> dict | None:
-        """El circuito que queda, dibujado de nuevo."""
+        """El circuito que queda, dibujado de nuevo (o con impedancias / s en fasores y Laplace)."""
         s = self._story
         if not s.lines:
+            if s.mode in ("fasores", "laplace_simbolico") and s.steps and self.bench.sketch is not None and not s.error:
+                last = s.steps[-1]
+                return scene(self.bench.sketch, values=last.volts, style=self.bench._style, subs=last.subs) | {"step": STEP, "drawn": True}
             return None
         try:
             sketch = draw(s.lines, s.extra)

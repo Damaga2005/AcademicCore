@@ -131,6 +131,7 @@ PageFlick {
                 Label { text: "El circuito que queda" }
                 Loader { width: parent.width; active: !!turn.after; sourceComponent: SimSheet { objectName: "turnAfter"; box: turn.after ?? turn.drawing; most: 360; Accessible.description: turn.netlist } }
                 Flow {
+                    visible: root.v.canOpen
                     width: parent.width
                     spacing: 8
                     AcButton { objectName: "openLeft"; small: true; text: "Abrir en Resolver"; onClicked: turn.open() }

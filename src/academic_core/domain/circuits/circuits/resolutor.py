@@ -1014,10 +1014,27 @@ def _transitorio(c: Circuit, args: list, previo, iniciales, res: Resolucion, usa
         return _transitorio_numerico(c, ref, args, estado, res, usados)
     if _no_lineal(c):
         from academic_core.domain.circuits.circuits.tramos import ModeloDiodo
-        modelos = {x.ref: ModeloDiodo(x.ref, "IDEAL", Fraction(0), Fraction(0)) for x in c.components
-                   if x.type.upper() == "D"}
+        modelos = {}
+        alguno_ideal = False
+        for x in c.components:
+            if x.type.upper() != "D":
+                continue
+            p = {k.lower(): v for k, v in (x.parameters or {}).items()}
+            vg_raw = p.get("vgamma") or p.get("von") or p.get("v_on")
+            rs_raw = p.get("rs")
+            vz_raw = p.get("vz") or p.get("bv")
+            vg = Fraction(str(vg_raw)) if vg_raw is not None else Fraction(0)
+            rs = Fraction(str(rs_raw)) if rs_raw is not None else Fraction(0)
+            if vz_raw is not None:
+                modelos[x.ref] = ModeloDiodo(x.ref, "ZENER", vg, rs, vz=Fraction(str(vz_raw)))
+            elif vg > 0 or rs > 0:
+                modelos[x.ref] = ModeloDiodo(x.ref, "VGAMMA_RS" if rs > 0 else "VGAMMA", vg, rs)
+            else:
+                modelos[x.ref] = ModeloDiodo(x.ref, "IDEAL", Fraction(0), Fraction(0))
+                alguno_ideal = True
         sol = solve_con_diodos(tramos, ref, modelos, estado)
-        res.avisos.append("diodos tratados como ideales en el transitorio")
+        if alguno_ideal:
+            res.avisos.append("diodos sin Vγ/Rs explícitos tratados como ideales en el transitorio")
     else:
         sol = solve_transitorio(tramos, ref, estado)
     usados.append("TRANSITORIO")

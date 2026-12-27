@@ -2732,6 +2732,13 @@ def solve_transient(circuit: Circuit, config: TransientConfig,
                     if jac is None:
                         newton_failure = "Jacobian evaluation non-finite"
                         break
+                plu = _factor_plu_decimal(jac, ctx)
+                if plu is not None:
+                    try:
+                        dx = _solve_plu_decimal(plu, [ctx.minus(v) for v in final_f], ctx)
+                    except (Overflow, InvalidOperation):
+                        dx = None
+            if dx is None:
                 try:
                     lin = linsolve(
                         ComplexLinearProblem.from_sequences(

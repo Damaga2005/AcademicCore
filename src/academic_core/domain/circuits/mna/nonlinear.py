@@ -1001,52 +1001,64 @@ def _solve_nonlinear_dc_impl(circuit: Circuit, max_iter: int,
                     f"(exp overflow at current iterate)",
                 ]),
             )
+        dx = None
         try:
-            lin = linsolve(
-                ComplexLinearProblem.from_sequences(
-                    jac, [ctx.minus(v) for v in final_f]),
-                NumericMode.HIGH_PRECISION,
-                compute_digest=False,
+            from academic_core.domain.circuits.mna.transient import (
+                _factor_plu_decimal,
+                _solve_plu_decimal,
             )
-        except Exception as exc:
-            _failed("DIVERGED: linear-solve entry refused")
-            return NonlinearResult(
-                status=NonlinearStatus.DIVERGED,
-                system_summary=_summary(problem, diodes, bjts, mosfets, jfets, variants, it),
-                provenance=_provenance(problem, diodes, bjts, mosfets, jfets, variants, max_iter, it,
-                                       NonlinearStatus.DIVERGED, final_f,
-                                       backtrack_uses, warnings),
-                diagnostics=tuple(diagnostics + [
-                    f"iter {it}: linear-solve entry refused: {exc}",
-                ]),
-            )
-        if lin.status in (LinearStatus.SINGULAR, LinearStatus.INCONSISTENT):
-            _failed(f"SINGULAR_JACOBIAN: {lin.status.value}")
-            return NonlinearResult(
-                status=NonlinearStatus.SINGULAR_JACOBIAN,
-                system_summary=_summary(problem, diodes, bjts, mosfets, jfets, variants, it),
-                provenance=_provenance(problem, diodes, bjts, mosfets, jfets, variants, max_iter, it,
-                                       NonlinearStatus.SINGULAR_JACOBIAN,
-                                       final_f, backtrack_uses, warnings),
-                diagnostics=tuple(diagnostics + [
-                    f"iter {it}: Jacobian {lin.status.value} "
-                    f"(rank {lin.rank_A}/{n}): Newton step undefined",
-                ]),
-            )
-        if lin.status != LinearStatus.SOLVED or lin.solution is None:
-            _failed("DIVERGED: Newton step not certified")
-            return NonlinearResult(
-                status=NonlinearStatus.DIVERGED,
-                system_summary=_summary(problem, diodes, bjts, mosfets, jfets, variants, it),
-                provenance=_provenance(problem, diodes, bjts, mosfets, jfets, variants, max_iter, it,
-                                       NonlinearStatus.DIVERGED, final_f,
-                                       backtrack_uses, warnings),
-                diagnostics=tuple(diagnostics + [
-                    f"iter {it}: Newton step not certified "
-                    f"(linsolve: {lin.status.value})",
-                ]),
-            )
-        dx = tuple(entry.re for entry in lin.solution)
+            plu = _factor_plu_decimal(jac, ctx)
+            if plu is not None:
+                dx = _solve_plu_decimal(plu, [ctx.minus(v) for v in final_f], ctx)
+        except Exception:
+            dx = None
+        if dx is None:
+            try:
+                lin = linsolve(
+                    ComplexLinearProblem.from_sequences(
+                        jac, [ctx.minus(v) for v in final_f]),
+                    NumericMode.HIGH_PRECISION,
+                    compute_digest=False,
+                )
+            except Exception as exc:
+                _failed("DIVERGED: linear-solve entry refused")
+                return NonlinearResult(
+                    status=NonlinearStatus.DIVERGED,
+                    system_summary=_summary(problem, diodes, bjts, mosfets, jfets, variants, it),
+                    provenance=_provenance(problem, diodes, bjts, mosfets, jfets, variants, max_iter, it,
+                                           NonlinearStatus.DIVERGED, final_f,
+                                           backtrack_uses, warnings),
+                    diagnostics=tuple(diagnostics + [
+                        f"iter {it}: linear-solve entry refused: {exc}",
+                    ]),
+                )
+            if lin.status in (LinearStatus.SINGULAR, LinearStatus.INCONSISTENT):
+                _failed(f"SINGULAR_JACOBIAN: {lin.status.value}")
+                return NonlinearResult(
+                    status=NonlinearStatus.SINGULAR_JACOBIAN,
+                    system_summary=_summary(problem, diodes, bjts, mosfets, jfets, variants, it),
+                    provenance=_provenance(problem, diodes, bjts, mosfets, jfets, variants, max_iter, it,
+                                           NonlinearStatus.SINGULAR_JACOBIAN,
+                                           final_f, backtrack_uses, warnings),
+                    diagnostics=tuple(diagnostics + [
+                        f"iter {it}: Jacobian {lin.status.value} "
+                        f"(rank {lin.rank_A}/{n}): Newton step undefined",
+                    ]),
+                )
+            if lin.status != LinearStatus.SOLVED or lin.solution is None:
+                _failed("DIVERGED: Newton step not certified")
+                return NonlinearResult(
+                    status=NonlinearStatus.DIVERGED,
+                    system_summary=_summary(problem, diodes, bjts, mosfets, jfets, variants, it),
+                    provenance=_provenance(problem, diodes, bjts, mosfets, jfets, variants, max_iter, it,
+                                           NonlinearStatus.DIVERGED, final_f,
+                                           backtrack_uses, warnings),
+                    diagnostics=tuple(diagnostics + [
+                        f"iter {it}: Newton step not certified "
+                        f"(linsolve: {lin.status.value})",
+                    ]),
+                )
+            dx = tuple(entry.re for entry in lin.solution)
         # Converged at x: the residual passes AND the Newton correction at x
         # is negligible (the residual-and-step certificate, with the step
         # being the correction Newton would take). This also covers a warm

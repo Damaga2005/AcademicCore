@@ -83,6 +83,44 @@ TOPE_COMBINACIONES = 6561
 TOLERANCIA_NO_LINEAL = Fraction(1, 10**15)
 ESTADOS_BJT = ("CORTE", "ACTIVA", "SATURACION")
 ESTADOS_BJT_CON_INVERSA = ESTADOS_BJT + ("INVERSA",)
+ESTADOS_MOS_TRAMOS = ("CORTE", "CONDUCCION")
+ESTADOS_OPAMP_SAT = ("LINEAL", "SAT_POS", "SAT_NEG")
+
+
+@dataclass(frozen=True)
+class ModeloMOSFETTramos:
+    """Modelo lineal por tramos exacto (en ``Fraction``) de un MOSFET interruptor/canal:
+    - ``CORTE``: canal abierto; exige ``V_GS ≤ V_th`` (NMOS) o ``V_SG ≤ |V_th|`` (PMOS).
+    - ``CONDUCCION``: resistencia ``R_DS,on`` entre D y S; exige ``V_GS ≥ V_th`` (NMOS) o ``V_SG ≥ |V_th|`` (PMOS).
+    """
+
+    ref: str
+    vth: Fraction
+    rds_on: Fraction
+    polaridad: str = "NMOS"
+
+    def __post_init__(self):
+        if self.polaridad not in ("NMOS", "PMOS"):
+            raise EntradaInvalida(f"{self.ref}: polaridad {self.polaridad!r}; es NMOS o PMOS")
+        if Fraction(self.rds_on) <= 0:
+            raise EntradaInvalida(f"{self.ref}: R_DS,on debe ser > 0")
+
+
+@dataclass(frozen=True)
+class ModeloOpAmpSaturacion:
+    """Modelo lineal por tramos exacto (en ``Fraction``) de un op-amp con saturación de salida:
+    - ``LINEAL``: op-amp ideal ``O``; exige ``V_sat_neg ≤ V_out ≤ V_sat_pos``.
+    - ``SAT_POS``: salida fijada a ``V_sat_pos``; exige ``V_+ ≥ V_-``.
+    - ``SAT_NEG``: salida fijada a ``V_sat_neg``; exige ``V_+ ≤ V_-``.
+    """
+
+    ref: str
+    v_sat_pos: Fraction
+    v_sat_neg: Fraction
+
+    def __post_init__(self):
+        if Fraction(self.v_sat_pos) <= Fraction(self.v_sat_neg):
+            raise EntradaInvalida(f"{self.ref}: V_sat_pos debe ser mayor que V_sat_neg")
 
 
 def estados_bjt(mod) -> tuple:
@@ -281,8 +319,11 @@ def _signo(mod: ModeloBJTTramos) -> int:
     return 1 if mod.polaridad == "NPN" else -1
 
 
-def _equivalente(circuito: Circuit, diodos: dict, bjts: dict, estado: dict):
+def _equivalente(circuito: Circuit, diodos: dict, bjts: dict, estado: dict,
+                 mos_tramos: dict | None = None, opamps: dict | None = None):
     """El circuito lineal del estado y las fuentes sustitutas de cada elemento."""
+    mos_tramos = mos_tramos or {}
+    opamps = opamps or {}
     etiqueta = ",".join(f"{r}={e}" for r, e in sorted(estado.items()))
     copia = Circuit(f"{circuito.name} [{etiqueta}]")
     usados = {c.ref.upper() for c in circuito.components}
@@ -354,6 +395,27 @@ def _equivalente(circuito: Circuit, diodos: dict, bjts: dict, estado: dict):
                 entrada["vc"] = vc
             sust[r] = entrada
             continue
+        if r in mos_tramos:
+            mod, e = mos_tramos[r], estado[r]
+            if e == "CORTE":
+                continue
+            r_on = _nuevo_ref(usados, "R")
+            copia.add(Component(r_on, "R", _qty(Fraction(mod.rds_on), "ohm"),
+                                {"1": c.pins["D"], "2": c.pins["S"]}))
+            sust[r] = {"rds": r_on}
+            continue
+        if r in opamps:
+            mod, e = opamps[r], estado[r]
+            if e == "LINEAL":
+                copia.add(c)
+                sust[r] = {}
+            else:
+                v_sat = Fraction(mod.v_sat_pos) if e == "SAT_POS" else Fraction(mod.v_sat_neg)
+                vs = _nuevo_ref(usados, "V")
+                out_pin = c.pins.get("out") or c.pins.get("OUT") or c.pins.get("o")
+                copia.add(Component(vs, "V", _qty(v_sat, "V"), {"+": out_pin, "-": "0"}))
+                sust[r] = {"vs": vs}
+            continue
         copia.add(c)
     copia.nets.update(circuito.nets)
     return copia, sust
@@ -381,10 +443,13 @@ def _tension(t: dict, equiv: Circuit, p: str, n: str) -> Fraction | None:
     return _vth_puerto(equiv, p, n)
 
 
-def _holguras(circuito, diodos, bjts, estado, equiv, sust, t, i) -> list:
+def _holguras(circuito, diodos, bjts, estado, equiv, sust, t, i,
+              mos_tramos: dict | None = None, opamps: dict | None = None) -> list:
     """Las condiciones del estado como holguras que deben ser ≥ 0:
     ``[(elemento, descripción, valor o None si no se puede mirar), ...]``.
     En un circuito lineal por tramos cada holgura es afín en la excitación."""
+    mos_tramos = mos_tramos or {}
+    opamps = opamps or {}
     comps = {c.ref.upper(): c for c in circuito.components}
     h = []
     for r, mod in diodos.items():
@@ -427,13 +492,38 @@ def _holguras(circuito, diodos, bjts, estado, equiv, sust, t, i) -> list:
                           else ic + (Fraction(mod.beta_r) + 1) * ib))
             h.append((r, "β·I_B − I_C",
                       None if (ic is None or ib is None) else Fraction(mod.beta) * ib - ic))
+    for r, mod in mos_tramos.items():
+        c, e = comps[r], estado[r]
+        s = Fraction(1) if mod.polaridad == "NMOS" else Fraction(-1)
+        vgs = _tension(t, equiv, c.pins["G"], c.pins["S"])
+        vth_eff = Fraction(mod.vth) if mod.polaridad == "NMOS" else abs(Fraction(mod.vth))
+        if e == "CORTE":
+            h.append((r, "V_th − V_GS", None if vgs is None else vth_eff - s * vgs))
+        else:
+            h.append((r, "V_GS − V_th", None if vgs is None else s * vgs - vth_eff))
+    for r, mod in opamps.items():
+        c, e = comps[r], estado[r]
+        p_pin = c.pins.get("in+") or c.pins.get("+") or c.pins.get("vp")
+        n_pin = c.pins.get("in-") or c.pins.get("-") or c.pins.get("vn")
+        out_pin = c.pins.get("out") or c.pins.get("OUT") or c.pins.get("o")
+        if e == "LINEAL":
+            vo = _tension(t, equiv, out_pin, "0")
+            h.append((r, "V_sat+ − V_out", None if vo is None else Fraction(mod.v_sat_pos) - vo))
+            h.append((r, "V_out − V_sat−", None if vo is None else vo - Fraction(mod.v_sat_neg)))
+        elif e == "SAT_POS":
+            vdiff = _tension(t, equiv, p_pin, n_pin)
+            h.append((r, "V_+ − V_-", vdiff))
+        else:
+            vdiff = _tension(t, equiv, n_pin, p_pin)
+            h.append((r, "V_- − V_+", vdiff))
     return h
 
 
-def _comprueba(circuito, diodos, bjts, estado, equiv, sust, t, i, tol=Fraction(0)):
+def _comprueba(circuito, diodos, bjts, estado, equiv, sust, t, i, tol=Fraction(0),
+               mos_tramos: dict | None = None, opamps: dict | None = None):
     """Condiciones de cada elemento con la solución del equivalente (``tol`` > 0 solo
     con el OP no lineal, que no es exacto)."""
-    for r, desc, val in _holguras(circuito, diodos, bjts, estado, equiv, sust, t, i):
+    for r, desc, val in _holguras(circuito, diodos, bjts, estado, equiv, sust, t, i, mos_tramos, opamps):
         if val is None:
             return False, f"{r} {estado[r]}: {desc} no se puede mirar (no confirmable)"
         if val < -tol:
@@ -441,12 +531,15 @@ def _comprueba(circuito, diodos, bjts, estado, equiv, sust, t, i, tol=Fraction(0
     return True, ""
 
 
-def _mos_de(circuito: Circuit) -> list:
+def _mos_de(circuito: Circuit, excluir: set | None = None) -> list:
     """Los MOS (nivel 1) y JFET del circuito; pasan al OP no lineal en cada estado a tramos."""
     from academic_core.domain.circuits.mna.jfet import extract_jfet_params
     from academic_core.domain.circuits.mna.mosfet import extract_mosfet_params
+    excluir = excluir or set()
     out = []
     for c in circuito.components:
+        if c.ref.upper() in excluir:
+            continue
         t = c.type.upper()
         if t == "M":
             try:
@@ -746,10 +839,11 @@ def _kcl(circuito_equiv: Circuit, sol) -> None:
 
 def solve_piecewise_bjt(circuito: Circuit, modelos: dict, traza: Traza | None = None
                         ) -> SolucionTramosBJT:
-    """Resuelve un circuito con diodos (``ModeloDiodo``) y BJT (``ModeloBJTTramos``) a
-    tramos: enumera todos los estados, comprueba cada uno y devuelve el consistente."""
+    """Resuelve un circuito con diodos (``ModeloDiodo``), BJT (``ModeloBJTTramos``),
+    MOSFET a tramos (``ModeloMOSFETTramos``) y op-amp saturables (``ModeloOpAmpSaturacion``):
+    enumera todos los estados, comprueba cada uno y devuelve el consistente."""
     traza = Traza() if traza is None else traza
-    diodos, bjts = {}, {}
+    diodos, bjts, mos_tramos, opamps = {}, {}, {}, {}
     comps = {c.ref.upper(): c for c in circuito.components}
     for r, mod in modelos.items():
         ru = r.upper()
@@ -764,6 +858,14 @@ def solve_piecewise_bjt(circuito: Circuit, modelos: dict, traza: Traza | None = 
             if c.type.upper() != "Q":
                 raise EntradaInvalida(f"{r} no es un BJT (es {c.type})")
             bjts[ru] = mod
+        elif isinstance(mod, ModeloMOSFETTramos):
+            if c.type.upper() != "M":
+                raise EntradaInvalida(f"{r} no es un MOSFET (es {c.type})")
+            mos_tramos[ru] = mod
+        elif isinstance(mod, ModeloOpAmpSaturacion):
+            if c.type.upper() != "O":
+                raise EntradaInvalida(f"{r} no es un op-amp (es {c.type})")
+            opamps[ru] = mod
         else:
             raise EntradaInvalida(f"{r}: modelo {type(mod).__name__} no admitido")
     sin_modelo = [c.ref for c in circuito.components
@@ -771,12 +873,18 @@ def solve_piecewise_bjt(circuito: Circuit, modelos: dict, traza: Traza | None = 
     if sin_modelo:
         raise EntradaInvalida(
             "elementos no lineales sin modelo a tramos: " + ", ".join(sin_modelo))
-    mos_refs = _mos_de(circuito)
-    if not bjts and not diodos and not mos_refs:
-        raise EntradaInvalida("sin diodos, BJT ni MOS no hay nada no lineal que resolver")
+    mos_refs = _mos_de(circuito, excluir=set(mos_tramos))
+    if not bjts and not diodos and not mos_tramos and not opamps and not mos_refs:
+        raise EntradaInvalida("sin diodos, BJT, MOSFET ni op-amp saturable no hay nada no lineal que resolver")
     tol = TOLERANCIA_NO_LINEAL if mos_refs else Fraction(0)
-    refs = sorted(diodos) + sorted(bjts)
-    listas = [_estados_de(diodos[r]) if r in diodos else estados_bjt(bjts[r]) for r in refs]
+    refs = sorted(diodos) + sorted(bjts) + sorted(mos_tramos) + sorted(opamps)
+    listas = [
+        _estados_de(diodos[r]) if r in diodos
+        else estados_bjt(bjts[r]) if r in bjts
+        else ESTADOS_MOS_TRAMOS if r in mos_tramos
+        else ESTADOS_OPAMP_SAT
+        for r in refs
+    ]
     combos = 1
     for lst in listas:
         combos *= len(lst)
@@ -784,7 +892,7 @@ def solve_piecewise_bjt(circuito: Circuit, modelos: dict, traza: Traza | None = 
         raise EntradaInvalida(f"{combos} combinaciones de estados: el tope de la enumeración "
                               f"exhaustiva es {TOPE_COMBINACIONES}")
     traza.anade("CLASSIFY", "TRAMOS_BJT",
-                f"{len(diodos)} diodos y {len(bjts)} BJT a tramos, {combos} combinaciones"
+                f"{len(diodos)} diodos, {len(bjts)} BJT, {len(mos_tramos)} MOS y {len(opamps)} op-amp a tramos, {combos} combinaciones"
                 + (f"; {len(mos_refs)} MOS de nivel 1 por el OP no lineal" if mos_refs else ""),
                 motivo="se prueban todas: así el número de estados consistentes es exacto"
                 + ("; con MOS cada estado se resuelve con Newton (no exacto, tolerancia 1e-15)"
@@ -792,7 +900,7 @@ def solve_piecewise_bjt(circuito: Circuit, modelos: dict, traza: Traza | None = 
     consistentes, refutados, sin_resolver = [], [], []
     for ts in itertools.product(*listas):
         est = dict(zip(refs, ts))
-        equiv, sust = _equivalente(circuito, diodos, bjts, est)
+        equiv, sust = _equivalente(circuito, diodos, bjts, est, mos_tramos, opamps)
         t, i, mos, nsol = {}, {}, {}, 1
         if mos_refs:
             lazo = _lazo_de_fuentes(equiv)
@@ -809,7 +917,7 @@ def solve_piecewise_bjt(circuito: Circuit, modelos: dict, traza: Traza | None = 
                             despues=f"SIN RESOLVER: {exc}",
                             motivo="el OP no lineal no da solución: ni refutado ni confirmado")
                 continue
-            ok, motivo = _comprueba(circuito, diodos, bjts, est, equiv, sust, t, i, tol)
+            ok, motivo = _comprueba(circuito, diodos, bjts, est, equiv, sust, t, i, tol, mos_tramos, opamps)
             texto = ", ".join(f"{r}={e}" for r, e in est.items())
             traza.anade("CHECK_ASSUMPTION", "TRAMOS_BJT", "estado " + texto,
                         despues="CONFIRMADA" if ok else f"REFUTADA: {motivo}",
@@ -825,7 +933,7 @@ def solve_piecewise_bjt(circuito: Circuit, modelos: dict, traza: Traza | None = 
             _kcl(equiv, inf)
             t = {k: Fraction(v) for k, v in inf.solucion.tensiones.items()}
             i = {k: Fraction(v) for k, v in inf.solucion.corrientes.items()}
-            ok, motivo = _comprueba(circuito, diodos, bjts, est, equiv, sust, t, i)
+            ok, motivo = _comprueba(circuito, diodos, bjts, est, equiv, sust, t, i, Fraction(0), mos_tramos, opamps)
         except ModeloInconsistente as exc:
             ok, motivo = False, str(exc)
         except Exception as exc:
