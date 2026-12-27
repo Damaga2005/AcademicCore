@@ -480,7 +480,8 @@ def _newton_sistema(tema: Tema, idxs: tuple[int, ...], incog: tuple[str, ...], v
 
 
 def _resolver_sistema_nxn(tema: Tema, valores: dict[str, float], pasos: tuple, holgura: float, choques: list) -> list[tuple[dict[str, float], tuple]] | None:
-    """Resuelve sistemas acoplados 2×2 hasta 6×6 (algebraicos exactos y trascendentes numéricos verificados fail-closed)."""
+    """Resuelve sistemas acoplados N×N de cualquier tamaño (2×2, 3×3 y componentes conexos N×N arbitrarios)
+    mediante resolución algebraica exacta (n<=3) o Newton-Raphson + TRF acotado (fail-closed)."""
     from itertools import combinations
     import sympy as sp
 
@@ -489,7 +490,8 @@ def _resolver_sistema_nxn(tema: Tema, valores: dict[str, float], pasos: tuple, h
 
     grupos: list[tuple[tuple[int, ...], tuple[str, ...]]] = []
     vistos_grupos: set[tuple[int, ...]] = set()
-    for tam in (2, 3, 4, 5, 6):
+    # 1) Subsistemas compactos 2×2 y 3×3 (destraban primero la parte más pequeña)
+    for tam in (2, 3, 4):
         candidatas = [i for i, f in faltantes.items() if 2 <= len(f) <= tam]
         if len(candidatas) < tam:
             continue
@@ -502,6 +504,33 @@ def _resolver_sistema_nxn(tema: Tema, valores: dict[str, float], pasos: tuple, h
                 anadidos += 1
                 if anadidos >= 40:
                     break
+
+    # 2) Componentes conexos arbitrarios N×N (sin límite superior fijo en N)
+    pendientes = {i for i, f in faltantes.items() if len(f) >= 2}
+    visitados: set[int] = set()
+    for inicio in sorted(pendientes):
+        if inicio in visitados:
+            continue
+        comp_ecs: list[int] = []
+        comp_vars: set[str] = set()
+        cola = [inicio]
+        visitados.add(inicio)
+        while cola:
+            ec_i = cola.pop()
+            comp_ecs.append(ec_i)
+            comp_vars |= faltantes[ec_i]
+            for otro in pendientes:
+                if otro not in visitados and (faltantes[otro] & comp_vars):
+                    visitados.add(otro)
+                    cola.append(otro)
+        comp_ecs.sort()
+        n_vars = len(comp_vars)
+        if n_vars >= 2 and len(comp_ecs) >= n_vars:
+            # Si sobran ecuaciones redundantes, tomamos un subconjunto mínimo de n_vars que cubra todas las incógnitas
+            sel = tuple(comp_ecs[:n_vars])
+            if len(frozenset().union(*(faltantes[i] for i in sel))) == n_vars and sel not in vistos_grupos:
+                vistos_grupos.add(sel)
+                grupos.append((sel, tuple(sorted(comp_vars))))
     if not grupos:
         return None
 

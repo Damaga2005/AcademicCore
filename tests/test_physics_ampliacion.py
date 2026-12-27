@@ -263,8 +263,31 @@ def test_cobertura_total_sketches_catalogo_fisica():
     faltan = [op for op in K.TITLES if op not in S.DRAW]
     assert faltan == []
     assert len(K.TITLES) >= 335
-    for op in ("navier_stokes_canal_2d", "ciclo_carnot", "aberracion_esferica_lente", "calculadora_schrodinger_pou_i_tunel", "regresion_experimental"):
+    for op in (
+        "navier_stokes_canal_2d",
+        "ciclo_carnot",
+        "aberracion_esferica_lente",
+        "calculadora_schrodinger_pou_i_tunel",
+        "regresion_experimental",
+        "potencial_lennard_jones",
+        "histeresis_magnetica_puntos",
+        "radar_pulsat_abast_atenuacio_i_ambiguitat",
+        "fibra_dispersion_modal",
+        "aberracion_cromatica_lente",
+        "colision_relativista_dinamica",
+        "tensor_inercia_rotacion_3d",
+        "particula_caja_3d",
+    ):
         cases = [k for k, _ in P.casos(op)] or [""]
         sk = S.sketch(op, P.datos(op, cases[0]), {})
         assert sk is not None and len(sk.items) >= 3
         assert S.sketch(op, {}, {}) is None
+
+
+def test_sistema_sin_raiz_real_falla_cerrado():
+    """Un sistema físicamente imposible (sin raíz real en el dominio) falla cerrado y no inventa raíces."""
+    from academic_core.errors import ValidationError
+
+    c = _claves("prisma")
+    with pytest.raises(ValidationError):
+        despejar_formulas({"tema": "prisma", c["n"]: 1.5, c["n0"]: 1.0, c["A"]: 60.0, c["de"]: 179.0}, Trace())
