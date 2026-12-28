@@ -353,7 +353,7 @@ def _limites_dominio(v: Letra) -> tuple[float, float]:
 
 
 def _newton_sistema(tema: Tema, idxs: tuple[int, ...], incog: tuple[str, ...], valores: dict[str, float], ecs: list[Any], syms: list[Any], holgura: float) -> list[tuple[float, ...]]:
-    """Newton-Raphson amortiguado multi-start + respaldo acotado least_squares (TRF) para sistemas 2×2..6×6 (fail-closed)."""
+    """Newton-Raphson amortiguado multi-start + respaldo acotado least_squares (TRF) para sistemas N×N (fail-closed)."""
     import sympy as sp
 
     n = len(incog)

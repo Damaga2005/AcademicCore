@@ -504,7 +504,7 @@ Certificado formalmente mediante:
 - parada reproducible.
 
 ## M-10 Matemática discreta
-**Estado: CERTIFICADO EN ALCANCE ACOTADO (verificación local 2026-12-27): `pulido.certifica()` + validación Regla 11 en `tests/test_mathlab_families_cert.py` + 22 reglas formales en `pruebas_verifica.py`; no implica corrección para toda entrada ni CI remota ejecutada.**
+**Estado: CERTIFICADO EN ALCANCE ACOTADO (verificación local 2026-12-28): `pulido.certifica()` + validación Regla 11 en `tests/test_mathlab_families_cert.py` + 25 reglas formales en `pruebas_verifica.py` (`tests/test_math_pruebas_reglas_generales_ext.py`: 30/30); no implica corrección para toda entrada ni CI remota ejecutada.**
 
 - lógica proposicional;
 - predicados;

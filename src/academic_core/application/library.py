@@ -16,7 +16,6 @@ from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
-from academic_core.application import error_notebook as EN
 from academic_core.application import subject_overview as so
 from academic_core.application.correction import _question_from_snapshot
 from academic_core.application.forms import FormError
@@ -24,7 +23,6 @@ from academic_core.application.ingest import check_zip
 from academic_core.application.labs_catalog import BY_ID
 from academic_core.domain import library as L
 from academic_core.domain import statement as S
-from academic_core.domain.circuits.exercises.respuesta import RespuestaIlegible, lee
 from academic_core.domain.correction import correct_answer
 from academic_core.domain.entities import DomainError
 from academic_core.errors import AcademicCoreError
@@ -78,6 +76,7 @@ class Next:
 
 def official_number(text: str) -> dict | None:
     """``{value, unit}`` si la solución oficial es un número con su unidad; si no, no se corrige sola."""
+    from academic_core.domain.circuits.exercises.respuesta import RespuestaIlegible, lee
     try:
         r = lee(text)
     except (RespuestaIlegible, ValueError):
@@ -254,7 +253,8 @@ class LibraryService:
         self.repo.add_attempt(f, minutes, scores, total, seen)
         return total
 
-    def answer(self, subject_id: str, resource_id: str, number: str, text: str) -> EN.Checked:
+    def answer(self, subject_id: str, resource_id: str, number: str, text: str):
+        from academic_core.application import error_notebook as EN
         """Corrige una respuesta con la solución oficial del apartado y la apunta."""
         f = self.file(subject_id, resource_id)
         q = next((q for q in f.questions if q.number == number), None)

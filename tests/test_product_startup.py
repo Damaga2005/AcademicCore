@@ -33,10 +33,12 @@ def test_first_run_dialog_accepts(qtbot, tmp_path):
     assert is_first_run(s) is False
 
 
-def test_splash_shows_version(qtbot):
-    from academic_core import __version__
+def test_splash_minimal_apple_style(qtbot):
     from academic_core.ui.startup import make_splash
+    from PySide6.QtCore import Qt
     from PySide6.QtWidgets import QApplication
     splash = make_splash(QApplication.instance())
-    assert __version__ in splash.message()
+    assert splash.message() == ""
+    assert not splash.pixmap().isNull()
+    assert splash.testAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
     splash.close()

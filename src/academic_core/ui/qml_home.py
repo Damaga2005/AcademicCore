@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import threading
 from datetime import datetime, timezone
 
 from PySide6.QtCore import Property, QObject, Signal, Slot
@@ -27,6 +28,7 @@ def _count(n: int, one: str, many: str) -> str:
 
 class HomeBridge(DataBridge):
     changed = Signal()
+    _latestReady = Signal(object)
 
     def __init__(self, nav, parent: QObject | None = None) -> None:
         super().__init__(nav.core, parent)
@@ -34,6 +36,9 @@ class HomeBridge(DataBridge):
         self._icons = {**{r["key"]: r["icon"] for r in nav.rail}, **ICONS}
         self._data: dict = {}
         self._topics: dict = {}  # cifras del motor; se cuentan una vez, en otro hilo
+        self._latest_work: list[H.Work] = []  # caché stale-while-revalidate de H.latest()
+        self._latest_busy = False
+        self._latestReady.connect(self._store_latest)
         self._month = CalendarBridge(nav.core, self)
         self._month.prepare("month")
         self._month.errorChanged.connect(self.changed)
@@ -48,15 +53,49 @@ class HomeBridge(DataBridge):
             return
         if not self._topics:
             self.run(self._store_topics, engine_index)
+        first = not self._data
+        if first:
+            self._latest_work = H.latest(self.core, self._labs(), self.today())
         try:
             self._data = self._read()
         except Exception as exc:  # frontera con la interfaz
             self._show(exc)
         self._month.refresh()
         self.changed.emit()
+        if not first and not self._latest_busy:
+            self._latest_busy = True
+            labs, today = self._labs(), self.today()
+
+            def _bg() -> None:
+                try:
+                    self._latestReady.emit(H.latest(self.core, labs, today))
+                except RuntimeError:
+                    return
+                except Exception:  # noqa: BLE001
+                    try:
+                        self._latestReady.emit(None)
+                    except RuntimeError:
+                        return
+
+            threading.Thread(target=_bg, daemon=True).start()
 
     def _store_topics(self, index: tuple[dict, dict]) -> None:
         self._topics = index[0]
+        self.changed.emit()
+
+    def _store_latest(self, work) -> None:
+        self._latest_busy = False
+        if work is None:
+            return
+        self._latest_work = work
+        if not self._data:
+            return
+        going = H.resumable(work)
+        self._data = {
+            **self._data,
+            "going": [self._work(w) for w in going],
+            "recent": [self._work(w) for w in [w for w in work if w not in going][:RECENT_SHOWN]],
+        }
         self.changed.emit()
 
     # -- lectura -----------------------------------------------------------------------------
@@ -64,7 +103,7 @@ class HomeBridge(DataBridge):
         core, today = self.core, self.today()
         todo = H.pending(core, today)
         subjects = {s.stable_id: s for s in core.academic.all_subjects()}
-        work = H.latest(core, self._labs(), today)
+        work = self._latest_work
         going = H.resumable(work)
         ahead = []
         for row in H.upcoming(core, todo, today):

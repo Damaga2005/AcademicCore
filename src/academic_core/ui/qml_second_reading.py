@@ -13,6 +13,7 @@ from PySide6.QtCore import Property, Signal, Slot
 from academic_core.application import physics_detect as D
 from academic_core.application import statement_ai as A
 from academic_core.application import statement_ai_equations as Q
+from academic_core.application import statement_ai_labs as L
 from academic_core.application import statement_ai_tools as X
 from academic_core.application.app_settings import AppSettings
 
@@ -203,4 +204,57 @@ class EquationReader(LocalReading):
             self.chosen.emit(self._found[1])
 
 
-__all__ = ["EquationReader", "SecondReading", "ToolReader"]
+class LabReader(LocalReading):
+    """Segunda lectura local con IA para Lógica digital (``digital``) o Señales y Sistemas (``signals``)."""
+    changed = Signal()
+    opened = Signal(str)
+
+    def __init__(self, core, domain: str, parent=None) -> None:
+        super().__init__(core, parent)
+        self._domain = domain
+
+    def _worth(self, text: str) -> bool:
+        return len(text.strip()) >= 4
+
+    def _look(self, text: str, first) -> L.LabReading | None:
+        return L.agreed(self._reader.choose, text, self._domain)
+
+    def _seen(self, first) -> None:
+        self._say("read" if self._found else "unread")
+
+    @Property("QVariantMap", notify=changed)
+    def view(self) -> dict:
+        s, f = self._state, self._found
+        text = {
+            "failed": _FAILED,
+            "reading": "No lo reconocen las reglas de la app. Lo está leyendo la IA de este equipo…",
+            "unread": "La IA tampoco lo lee con seguridad.",
+            "read": f"La IA cree que es «{f.title}» ({f.where}). Se puede equivocar: comprueba los datos." if f else "",
+        }.get(s, "")
+        return {"state": s, "text": text, "waiting": s == "reading", "warn": s == "read", "canonical": f.canonical if f else ""}
+
+    @Slot()
+    def open(self) -> None:
+        if self._found is not None:
+            self.opened.emit(self._found.route)
+
+
+class DigitalReader(LabReader):
+    """Segunda lectura local con IA para Lógica digital."""
+    changed = Signal()
+    opened = Signal(str)
+
+    def __init__(self, core, parent=None) -> None:
+        super().__init__(core, "digital", parent)
+
+
+class SignalsReader(LabReader):
+    """Segunda lectura local con IA para Señales y Sistemas."""
+    changed = Signal()
+    opened = Signal(str)
+
+    def __init__(self, core, parent=None) -> None:
+        super().__init__(core, "signals", parent)
+
+
+__all__ = ["DigitalReader", "EquationReader", "LabReader", "SecondReading", "SignalsReader", "ToolReader"]

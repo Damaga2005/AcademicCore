@@ -106,7 +106,9 @@ class LibraryBridge(DataBridge):
         self._sheets: dict[str, list[dict]] = {}
         self._dyes = state_store.folder_dyes()
         self._later: list[tuple[str, int, L.File]] = []  # miniaturas por hacer: de una en una, sin parar la pantalla
-        self._cover_timer = QTimer(self, interval=0)
+        self._cover_busy = False
+        self._cover_timer = QTimer(self, interval=16)
+        self._cover_timer.setSingleShot(True)
         self._cover_timer.timeout.connect(self._next_cover)
         self._topics: list[dict] = []
         self._shown_subject = ""
@@ -198,13 +200,35 @@ class LibraryBridge(DataBridge):
         n = sum(f.subject_id == subject_id for f in self._files)
         return count(n, "archivo") if n else "Sin archivos"
 
+    @staticmethod
+    def _file_priority(filename: str, position: int = 0) -> tuple[int, int, list]:
+        """Prioridad visual: PDF primero, luego docs, imágenes, texto, código y resto; respeta orden manual dentro del tipo."""
+        low = filename.lower()
+        if low.endswith(".pdf"):
+            rank = 0
+        elif low.endswith((".docx", ".doc", ".pptx", ".ppt", ".xlsx", ".xls", ".odt", ".odp", ".ods", ".rtf")):
+            rank = 1
+        elif low.endswith(IMAGES):
+            rank = 2
+        elif low.endswith((".md", ".txt", ".tex", ".html")):
+            rank = 3
+        elif low.endswith((".py", ".c", ".h", ".cpp", ".vhd", ".vhdl", ".m", ".csv", ".json", ".xml")):
+            rank = 4
+        else:
+            rank = 5
+        parts = [int(p) if p.isdigit() else L.fold(p) for p in re.split(r"(\d+)", filename)]
+        return (rank, position or 999999, parts)
+
     def _fill_folders(self) -> None:
-        """Hasta cuatro archivos por carpeta: los favoritos, luego los apuntes, luego lo demás; lo último, antes. El primero va delante."""
+        """Hasta cuatro archivos por carpeta: favoritos, apuntes, PDFs primero, luego lo demás."""
         self._sheets, self._later = {}, []
         for row in self._rows:
             if row.state != "cursando":
                 continue
-            files = sorted((f for f in reversed(self._files) if f.subject_id == row.id), key=lambda f: (not f.meta.favourite, f.tab != L.NOTES))[:4][::-1]
+            files = sorted(
+                (f for f in reversed(self._files) if f.subject_id == row.id),
+                key=lambda f: (not f.meta.favourite, f.tab != L.NOTES, not f.filename.lower().endswith(".pdf")),
+            )[:4][::-1]
             self._sheets[row.id] = [self.covers.ready(f.resource_id, f.label, f.filename) for f in files]
             self._later += [(row.id, n, f) for n, f in enumerate(files) if f.size <= COVER_LIMIT]
             if files and files[-1].size > COVER_LIMIT:
@@ -214,19 +238,27 @@ class LibraryBridge(DataBridge):
             self._cover_timer.start()
 
     def _next_cover(self) -> None:
-        if not self._later:
-            self._cover_timer.stop()
+        if self._cover_busy or not self._later:
             return
         subject_id, n, f = self._later.pop(0)
         try:
-            made = self.covers.sheet(f.resource_id, self.core.records.get(f.resource_id).current_version, f.label, f.filename, lambda: self.service.content(f.resource_id))
+            made = self.covers.sheet(
+                f.resource_id,
+                self.core.records.get(f.resource_id).current_version,
+                f.label,
+                f.filename,
+                lambda: self.service.content(f.resource_id),
+            )
         except Exception:  # noqa: BLE001 - archivo ausente o dañado: se queda la portada con su nombre
             made = self._sheets[subject_id][n]
-        if made != self._sheets[subject_id][n]:
-            self._sheets[subject_id] = [made if k == n else s for k, s in enumerate(self._sheets[subject_id])]
-            self.sheetsChanged.emit()
-        if n == len(self._sheets[subject_id]) - 1:
-            self._fix_dye(subject_id)
+        if subject_id in self._sheets and n < len(self._sheets[subject_id]):
+            if made != self._sheets[subject_id][n]:
+                self._sheets[subject_id] = [made if k == n else s for k, s in enumerate(self._sheets[subject_id])]
+                self.sheetsChanged.emit()
+            if n == len(self._sheets[subject_id]) - 1:
+                self._fix_dye(subject_id)
+        if self._later:
+            self._cover_timer.start(16)
 
     def _fix_dye(self, subject_id: str) -> None:
         """El color de la hoja de delante la primera vez que hay archivos; luego la carpeta lo mantiene, entre lo que entre."""
@@ -391,7 +423,8 @@ class LibraryBridge(DataBridge):
         else:
             found = [("", 0, "", files)] if files else []
         return [{"title": title, "number": n, "topic": topic, "addable": bool(topic), "count": len(rows),
-                 "cards": [self._card(f) for f in rows]} for title, n, topic, rows in found]
+                 "cards": [self._card(f) for f in sorted(rows, key=lambda f: self._file_priority(f.filename, f.meta.position))]}
+                for title, n, topic, rows in found]
 
     def _card(self, f: L.File, away: bool = False) -> dict:
         m, tags = f.meta, []

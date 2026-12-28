@@ -35,7 +35,13 @@ OUT = ROOT / "src/academic_core/resources/engine_index.json"
 PACKAGE = "academic_core.domain"
 SERVICES = "academic_core.application"
 #: cálculo que está en la capa de servicios y que ninguna pantalla nueva usa. Fuera, los que lanzan otros programas o guardan en la base de datos.
-EXTRA = ("aero_exercises", "circuits_tutor", "circuits_tutor_cobertura", "circuits_tutor_e0", "digital_avanzado", "digital_contadores", "digital_service", "explain_render", "mathlab_bridge", "nota_final", "signals_service", "signals_waveform")
+EXTRA = (
+    "aero_exercises", "circuits_tutor", "circuits_tutor_cobertura", "circuits_tutor_e0",
+    "digital_avanzado", "digital_contadores", "digital_externos", "digital_service",
+    "explain_render", "explain_service", "mathlab_bridge", "nota_final",
+    "signals_service", "signals_waveform",
+    "simulacion_cola", "simulacion_contraste", "simulacion_maestria",
+)
 
 #: lo que no sale en la pantalla, y por qué
 EXCLUDED = {"error": "avisos de error, no hacen nada", "enum": "salen como opciones de quien los pide", "abstract": "moldes sin contenido propio", "file": "leen o escriben un archivo del disco por su ruta",

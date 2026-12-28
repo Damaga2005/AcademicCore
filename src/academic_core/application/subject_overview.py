@@ -283,7 +283,14 @@ def task_activity(t) -> Activity:
 
 def activities(core, subject_id: str) -> list[Activity]:
     """Todo lo que tiene fecha o nota en la asignatura, venga de donde venga; lo pendiente antes."""
-    found = core.queries.activities_by_subject(subject_id)
+    pl = core.planning
+    found = {
+        "tasks": pl.tasks_of(subject_id),
+        "exams": pl.exams_of(subject_id),
+        "assignments": pl.assignments_of(subject_id),
+        "projects": pl.projects_of(subject_id),
+        "labs": pl.labs_of(subject_id),
+    }
     out = [task_activity(t) for t in found["tasks"]]
     for e in found["exams"]:
         out.append(Activity(e.stable_id, "exam", "examen", "Examen", e.title, e.day, "", "", e.status,

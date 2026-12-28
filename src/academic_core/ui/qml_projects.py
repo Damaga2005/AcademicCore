@@ -434,12 +434,44 @@ class ProjectsBridge(DataBridge):
                 "cover": f.id == self._get("details", P.Details("")).cover,
                 "extension": f.name.rpartition(".")[2].upper()[:5] if "." in f.name else "?"}
 
+    @staticmethod
+    def _nat_key(text: str) -> list:
+        import re as _re
+        return [int(p) if p.isdigit() else norm(p) for p in _re.split(r"(\d+)", text)]
+
+    @staticmethod
+    def _kind_rank(kind: str) -> int:
+        order = ("pdf", "doc", "img", "code", "data", "other")
+        return order.index(kind) if kind in order else len(order)
+
     @Property("QVariantList", notify=changed)
     def files(self) -> list[dict]:
         wanted = norm(self._query)
-        return [self._file(f) for f in self._get("files", [])
-                if self._kind in ("", f.kind) and (not self._tag or self._tag in f.tags)
-                and wanted in norm(f"{f.name} {f.caption}")]
+        found = [
+            f for f in self._get("files", [])
+            if self._kind in ("", f.kind)
+            and (not self._tag or self._tag in f.tags)
+            and wanted in norm(f"{f.name} {f.caption}")
+        ]
+        found.sort(key=lambda f: (
+            self._nat_key(f.tags[0]) if f.tags else ["\uffff"],
+            self._kind_rank(f.kind),
+            self._nat_key(f.name),
+        ))
+        return [self._file(f) for f in found]
+
+    @Property("QVariantList", notify=changed)
+    def fileGroups(self) -> list[dict]:
+        """Archivos agrupados por su primera etiqueta en orden natural (Lliurament 1, 2, 3…)."""
+        items = self.files
+        if not any(f["tags"] for f in items):
+            return [{"name": "", "count": len(items), "files": items}] if items else []
+        buckets: dict[str, list[dict]] = {}
+        for item in items:
+            label = item["tags"][0] if item["tags"] else "Sin etiqueta"
+            buckets.setdefault(label, []).append(item)
+        keys = sorted(buckets.keys(), key=lambda k: (k == "Sin etiqueta", self._nat_key(k)))
+        return [{"name": k, "count": len(buckets[k]), "files": buckets[k]} for k in keys]
 
     @Property("QVariantList", notify=changed)
     def pictures(self) -> list[dict]:

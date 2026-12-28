@@ -55,9 +55,12 @@ from academic_core.domain.circuits.mathlab.pruebas_induccion import (
 from academic_core.domain.circuits.mathlab.pruebas_raiz import _raiz_rederivada
 from academic_core.domain.circuits.mathlab.pruebas_reglas_generales import (
     contrarreciproco_rederivada,
+    desigualdad_intervalo_rederivada,
     desigualdad_sos_rederivada,
     divisibilidad_entera_rederivada,
     equivalencia_racional_rederivada,
+    identidad_trigonometrica_rederivada,
+    reduccion_al_absurdo_rederivada,
 )
 
 
@@ -652,6 +655,27 @@ def verifica(certificado: object) -> dict:
             d = _term(despues, que=f"paso {k} (despues)")
             if not isinstance(d, _Booleano) or d.valor is not True:
                 _rechazar(f"paso {k}: el «despues» de contrarreciproco debe ser «verdadero»/True")
+            conclusiones.append(res_bool)
+
+        elif regla == "desigualdad_intervalo":
+            res_bool = desigualdad_intervalo_rederivada(antes, que=f"paso {k} (desigualdad_intervalo)")
+            d = _term(despues, que=f"paso {k} (despues)")
+            if not isinstance(d, _Booleano) or d.valor is not True:
+                _rechazar(f"paso {k}: el «despues» de desigualdad_intervalo debe ser «verdadero»/True")
+            conclusiones.append(res_bool)
+
+        elif regla == "identidad_trigonometrica":
+            res_bool = identidad_trigonometrica_rederivada(antes, que=f"paso {k} (identidad_trigonometrica)")
+            d = _term(despues, que=f"paso {k} (despues)")
+            if not isinstance(d, _Booleano) or d.valor is not True:
+                _rechazar(f"paso {k}: el «despues» de identidad_trigonometrica debe ser «verdadero»/True")
+            conclusiones.append(res_bool)
+
+        elif regla == "reduccion_al_absurdo":
+            res_bool = reduccion_al_absurdo_rederivada(antes, que=f"paso {k} (reduccion_al_absurdo)")
+            d = _term(despues, que=f"paso {k} (despues)")
+            if not isinstance(d, _Booleano) or d.valor is not True:
+                _rechazar(f"paso {k}: el «despues» de reduccion_al_absurdo debe ser «verdadero»/True")
             conclusiones.append(res_bool)
 
         elif regla == "deduccion_proposicional":

@@ -70,38 +70,59 @@ Column {
     }
 
     AcText { visible: board.fileCount > 0 && board.files.length === 0; text: "Ningún archivo con estos filtros."; color: Theme.tertiary }
-    Grid {
-        id: grid
+    Column {
         width: parent.width
-        columns: Math.max(1, Math.floor((width + 14) / 214))
-        spacing: 14
+        spacing: 22
         Repeater {
-            model: board.files
-            AbstractButton {
-                id: tile
+            model: board.fileGroups
+            Column {
+                id: section
                 required property var modelData
-                objectName: "fileTile"
-                width: (grid.width - 14 * (grid.columns - 1)) / grid.columns
-                height: 214
-                padding: 8
-                text: modelData.name
-                Accessible.name: modelData.name + ", " + modelData.kindName + ", " + modelData.size
-                onClicked: { root.opened = modelData.id; preview.start() }
-                Keys.onReturnPressed: clicked()
-                HoverHandler { cursorShape: Qt.PointingHandCursor }
-                background: CardBack { radius: 12; hot: tile.hovered || tile.modelData.cover; focused: tile.visualFocus }
-                contentItem: ColumnLayout {
-                    spacing: 2
-                    Thumb { Layout.fillWidth: true; implicitHeight: 134; file: tile.modelData }
-                    AcText { Layout.fillWidth: true; Layout.topMargin: 6; leftPadding: 4; text: tile.text; font.pixelSize: 13; font.weight: Font.Medium; elide: Text.ElideMiddle }
-                    RowLayout {
-                        Layout.fillWidth: true; Layout.leftMargin: 4
-                        spacing: 6
-                        AcTag { text: tile.modelData.kindName; tone: tile.modelData.tone }
-                        AcText { Layout.fillWidth: true; text: tile.modelData.size + (tile.modelData.cover ? " · portada" : ""); font.pixelSize: 12; color: Theme.tertiary; elide: Text.ElideRight }
+                width: parent.width
+                spacing: 10
+                RowLayout {
+                    visible: section.modelData.name !== ""
+                    width: parent.width
+                    spacing: 8
+                    AcText { text: section.modelData.name; font.pixelSize: 14; font.weight: Font.DemiBold; color: Theme.ink }
+                    AcText { text: section.modelData.count + (section.modelData.count === 1 ? " archivo" : " archivos"); font.pixelSize: 12; color: Theme.tertiary }
+                    Rectangle { Layout.fillWidth: true; height: 1; color: Theme.border_control; opacity: 0.35 }
+                }
+                Grid {
+                    id: grid
+                    width: parent.width
+                    columns: Math.max(1, Math.floor((width + 14) / 214))
+                    spacing: 14
+                    Repeater {
+                        model: section.modelData.files
+                        AbstractButton {
+                            id: tile
+                            required property var modelData
+                            objectName: "fileTile"
+                            width: (grid.width - 14 * (grid.columns - 1)) / grid.columns
+                            height: 214
+                            padding: 8
+                            text: modelData.name
+                            Accessible.name: modelData.name + ", " + modelData.kindName + ", " + modelData.size
+                            onClicked: { root.opened = modelData.id; preview.start() }
+                            Keys.onReturnPressed: clicked()
+                            HoverHandler { cursorShape: Qt.PointingHandCursor }
+                            background: CardBack { radius: 12; hot: tile.hovered || tile.modelData.cover; focused: tile.visualFocus }
+                            contentItem: ColumnLayout {
+                                spacing: 2
+                                Thumb { Layout.fillWidth: true; implicitHeight: 134; file: tile.modelData }
+                                AcText { Layout.fillWidth: true; Layout.topMargin: 6; leftPadding: 4; text: tile.text; font.pixelSize: 13; font.weight: Font.Medium; elide: Text.ElideMiddle }
+                                RowLayout {
+                                    Layout.fillWidth: true; Layout.leftMargin: 4
+                                    spacing: 6
+                                    AcTag { text: tile.modelData.kindName; tone: tile.modelData.tone }
+                                    AcText { Layout.fillWidth: true; text: tile.modelData.size + (tile.modelData.cover ? " · portada" : ""); font.pixelSize: 12; color: Theme.tertiary; elide: Text.ElideRight }
+                                }
+                                AcText { Layout.fillWidth: true; leftPadding: 4; text: tile.modelData.caption; font.pixelSize: 12; color: Theme.secondary; elide: Text.ElideRight }
+                                Item { Layout.fillHeight: true }
+                            }
+                        }
                     }
-                    AcText { Layout.fillWidth: true; leftPadding: 4; text: tile.modelData.caption; font.pixelSize: 12; color: Theme.secondary; elide: Text.ElideRight }
-                    Item { Layout.fillHeight: true }
                 }
             }
         }

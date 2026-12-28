@@ -317,9 +317,275 @@ def contrarreciproco_rederivada(antes: object, *, que: str) -> _Booleano:
     return _Booleano(True, enunciado=("contrarreciproco", p_txt, q_txt))
 
 
+def _eval_poly(p: tuple[Fraction, ...], x: Fraction) -> Fraction:
+    acc = Fraction(0)
+    for c in p:
+        acc = acc * x + c
+    return acc
+
+
+def _sturm_raices_intervalo(p: tuple[Fraction, ...], a: Fraction, b: Fraction) -> int:
+    """Número exacto de raíces reales distintas de un polinomio libre de cuadrados ``p`` en ``(a, b]``."""
+    if _deg(p) <= 0:
+        return 0
+    seq = [p, _deriv_poly(p)]
+    while _deg(seq[-1]) > 0:
+        _, r = _divmod_poly(seq[-2], seq[-1])
+        if _deg(r) < 0:
+            break
+        seq.append(tuple(-c for c in r))
+
+    def _variaciones_en(x: Fraction) -> int:
+        signos = []
+        for q in seq:
+            v = _eval_poly(q, x)
+            if v != 0:
+                signos.append(1 if v > 0 else -1)
+        return sum(1 for u, w in zip(signos, signos[1:]) if u * w < 0)
+
+    return _variaciones_en(a) - _variaciones_en(b)
+
+
+def _parse_frac(val: object, *, que: str, campo: str) -> Fraction:
+    if isinstance(val, bool) or val is None:
+        _rechazar(f"{que}: '{campo}' debe ser un número racional exacto")
+    if isinstance(val, (int, Fraction)):
+        return Fraction(val)
+    if isinstance(val, str) and val.strip():
+        try:
+            return Fraction(val.strip())
+        except Exception as exc:  # noqa: BLE001
+            _rechazar(f"{que}: '{campo}' no es un racional exacto ({exc})")
+    _rechazar(f"{que}: '{campo}' debe ser entero, Fraction o cadena racional (no float)")
+
+
+def desigualdad_intervalo_rederivada(antes: object, *, que: str) -> _Booleano:
+    """Demuestra ∀x ∈ [a, b] (o (a, b) si abierta=True), P(x) ≥ 0 (o > 0 si estricta=True) mediante Sturm exacto en ℚ[x]."""
+    if not isinstance(antes, dict):
+        _rechazar(f"{que}: requiere dict con 'expr', 'a', 'b' y opcionales 'var', 'estricta', 'abierta'")
+    expr_txt = antes.get("expr")
+    var = str(antes.get("var", "x")).strip() or "x"
+    estricta = bool(antes.get("estricta", False))
+    abierta = bool(antes.get("abierta", False))
+    if not isinstance(expr_txt, str) or not expr_txt.strip():
+        _rechazar(f"{que}: 'expr' debe ser texto no vacío")
+    a = _parse_frac(antes.get("a"), que=que, campo="a")
+    b = _parse_frac(antes.get("b"), que=que, campo="b")
+    if not (a < b):
+        _rechazar(f"{que}: se requiere a < b (recibido a={a}, b={b})")
+    poly = _expr_a_poly(mx.parse(expr_txt), var, que=que)
+    deg = _deg(poly)
+    if deg > LIMITE_GRADO:
+        _rechazar(f"{que}: grado {deg} supera el tope {LIMITE_GRADO}")
+    if deg < 0:
+        if estricta:
+            _rechazar(f"{que}: el polinomio idénticamente 0 no cumple > 0")
+        return _Booleano(True, enunciado=("desigualdad_intervalo", expr_txt.strip(), a, b, estricta))
+
+    va, vb = _eval_poly(poly, a), _eval_poly(poly, b)
+    if not abierta:
+        if (estricta and va <= 0) or (not estricta and va < 0):
+            _rechazar(f"{que}: falla en el extremo a={a}: P({a}) = {va}")
+        if (estricta and vb <= 0) or (not estricta and vb < 0):
+            _rechazar(f"{que}: falla en el extremo b={b}: P({b}) = {vb}")
+
+    # Comprobar signo interior y ausencia de raíces que cambien signo en (a, b)
+    factores = _factores_libres_cuadrados(poly)
+    for fac, mult in factores:
+        # Eliminar posibles raíces exactas en los extremos a, b para aplicar Sturm estricto sobre (a, b)
+        cur = fac
+        for ext in (a, b):
+            while _deg(cur) > 0 and _eval_poly(cur, ext) == 0:
+                cur, _ = _divmod_poly(cur, (Fraction(1), -ext))
+        if _deg(cur) > 0 and (estricta or mult % 2 == 1):
+            n_roots = _sturm_raices_intervalo(cur, a, b)
+            if n_roots > 0:
+                _rechazar(f"{que}: Sturm detectó {n_roots} raíz(es) en ({a}, {b}) de multiplicidad {mult}")
+
+    # Con cero cambios de signo en (a, b), basta verificar un punto interior no raíz
+    mid = (a + b) / 2
+    vm = _eval_poly(poly, mid)
+    if vm == 0:
+        mid = (a + 3 * b) / 4
+        vm = _eval_poly(poly, mid)
+    if (estricta and vm <= 0) or (not estricta and vm < 0):
+        _rechazar(f"{que}: P({mid}) = {vm} viola la desigualdad en el interior de ({a}, {b})")
+    return _Booleano(True, enunciado=("desigualdad_intervalo", expr_txt.strip(), a, b, estricta))
+
+
+# -- Racionales en ℚ(t) para sustitución exacta de Weierstrass ----------------
+def _rat_norm(num: tuple[Fraction, ...], den: tuple[Fraction, ...]) -> tuple[tuple[Fraction, ...], tuple[Fraction, ...]]:
+    if _deg(den) < 0:
+        raise ZeroDivisionError("denominador nulo en ℚ(t)")
+    if _deg(num) < 0:
+        return (Fraction(0),), (Fraction(1),)
+    g = _gcd_poly(num, den)
+    if _deg(g) > 0:
+        num, _ = _divmod_poly(num, g)
+        den, _ = _divmod_poly(den, g)
+    lead = den[0]
+    return tuple(c / lead for c in num), tuple(c / lead for c in den)
+
+
+def _rat_add(x, y):
+    return _rat_norm(_add_poly(_mul_poly(x[0], y[1]), _mul_poly(y[0], x[1])), _mul_poly(x[1], y[1]))
+
+
+def _rat_sub(x, y):
+    return _rat_norm(_sub_poly(_mul_poly(x[0], y[1]), _mul_poly(y[0], x[1])), _mul_poly(x[1], y[1]))
+
+
+def _rat_mul(x, y):
+    return _rat_norm(_mul_poly(x[0], y[1]) if False else _mul_poly(x[0], y[0]), _mul_poly(x[1], y[1]))
+
+
+def _rat_div(x, y):
+    if _deg(y[0]) < 0:
+        raise ZeroDivisionError("división por 0 en ℚ(t)")
+    return _rat_norm(_mul_poly(x[0], y[1]), _mul_poly(x[1], y[0]))
+
+
+def _rat_pow(x, k: int):
+    if k == 0:
+        return (Fraction(1),), (Fraction(1),)
+    if k < 0:
+        return _rat_pow((x[1], x[0]), -k)
+    res = ((Fraction(1),), (Fraction(1),))
+    base = x
+    e = k
+    while e > 0:
+        if e & 1:
+            res = _rat_mul(res, base)
+        e >>= 1
+        if e:
+            base = _rat_mul(base, base)
+    return res
+
+
+def _trig_a_rat(expr: mx.Expr, var: str, *, que: str):
+    """Convierte expresión trigonométrica racional en ``var`` a fracción exacta en ℚ(t) vía Weierstrass."""
+    v = mx.exact_value(expr)
+    if v is not None:
+        return (v,), (Fraction(1),)
+    if isinstance(expr, mx.Neg):
+        n, d = _trig_a_rat(expr.arg, var, que=que)
+        return tuple(-c for c in n), d
+    if isinstance(expr, mx.Add):
+        return _rat_add(_trig_a_rat(expr.left, var, que=que), _trig_a_rat(expr.right, var, que=que))
+    if isinstance(expr, mx.Sub):
+        return _rat_sub(_trig_a_rat(expr.left, var, que=que), _trig_a_rat(expr.right, var, que=que))
+    if isinstance(expr, mx.Mul):
+        return _rat_mul(_trig_a_rat(expr.left, var, que=que), _trig_a_rat(expr.right, var, que=que))
+    if isinstance(expr, mx.Div):
+        return _rat_div(_trig_a_rat(expr.left, var, que=que), _trig_a_rat(expr.right, var, que=que))
+    if isinstance(expr, mx.Pow):
+        exp_val = mx.exact_value(expr.exponent)
+        if exp_val is None or exp_val.denominator != 1 or abs(int(exp_val)) > LIMITE_GRADO:
+            _rechazar(f"{que}: exponente no entero o fuera de rango en identidad trigonométrica")
+        return _rat_pow(_trig_a_rat(expr.base, var, que=que), int(exp_val))
+    if isinstance(expr, mx.Call):
+        fn = expr.name.lower()
+        if len(expr.args) != 1:
+            _rechazar(f"{que}: función trigonométrica «{fn}» requiere 1 argumento")
+        arg = expr.args[0]
+        # Argumento k*x con k ∈ {-2, -1, 1, 2}
+        k_mult = None
+        if isinstance(arg, mx.Sym) and arg.name == var:
+            k_mult = 1
+        elif isinstance(arg, mx.Neg) and isinstance(arg.arg, mx.Sym) and arg.arg.name == var:
+            k_mult = -1
+        elif isinstance(arg, mx.Mul):
+            lv, rv = mx.exact_value(arg.left), mx.exact_value(arg.right)
+            if lv is not None and lv.denominator == 1 and isinstance(arg.right, mx.Sym) and arg.right.name == var:
+                k_mult = int(lv)
+            elif rv is not None and rv.denominator == 1 and isinstance(arg.left, mx.Sym) and arg.left.name == var:
+                k_mult = int(rv)
+        if k_mult not in (-2, -1, 1, 2):
+            _rechazar(f"{que}: argumento trigonométrico fuera de {{±{var}, ±2*{var}}}")
+        # Base Weierstrass para x: sin=2t/(1+t^2), cos=(1-t^2)/(1+t^2)
+        sin_x = ((Fraction(2), Fraction(0)), (Fraction(1), Fraction(0), Fraction(1)))
+        cos_x = ((Fraction(-1), Fraction(0), Fraction(1)), (Fraction(1), Fraction(0), Fraction(1)))
+        if abs(k_mult) == 1:
+            s = sin_x if k_mult == 1 else (tuple(-c for c in sin_x[0]), sin_x[1])
+            c = cos_x
+        else:
+            # sin(2x) = 2 sin(x) cos(x), cos(2x) = cos^2(x) - sin^2(x)
+            s = _rat_mul(((Fraction(2),), (Fraction(1),)), _rat_mul(sin_x, cos_x))
+            if k_mult == -2:
+                s = (tuple(-u for u in s[0]), s[1])
+            c = _rat_sub(_rat_mul(cos_x, cos_x), _rat_mul(sin_x, sin_x))
+        if fn in ("sin", "sen"):
+            return s
+        if fn == "cos":
+            return c
+        if fn in ("tan", "tg"):
+            return _rat_div(s, c)
+        if fn == "sec":
+            return _rat_div(((Fraction(1),), (Fraction(1),)), c)
+        if fn in ("csc", "cosec"):
+            return _rat_div(((Fraction(1),), (Fraction(1),)), s)
+        if fn in ("cot", "ctg"):
+            return _rat_div(c, s)
+        _rechazar(f"{que}: función no soportada «{fn}» en identidad_trigonometrica")
+    _rechazar(f"{que}: expresión no reducible a identidad trigonométrica racional en «{var}»")
+
+
+def identidad_trigonometrica_rederivada(antes: object, *, que: str) -> _Booleano:
+    """Demuestra lhs(x) = rhs(x) en funciones trigonométricas racionales vía sustitución exacta de Weierstrass en ℚ(t)."""
+    if not isinstance(antes, dict) or "lhs" not in antes or "rhs" not in antes:
+        _rechazar(f"{que}: requiere dict con 'lhs', 'rhs' y opcional 'var'")
+    var = str(antes.get("var", "x")).strip() or "x"
+    lhs_txt, rhs_txt = str(antes["lhs"]).strip(), str(antes["rhs"]).strip()
+    if not lhs_txt or not rhs_txt:
+        _rechazar(f"{que}: 'lhs' y 'rhs' deben ser no vacíos")
+    try:
+        l_num, l_den = _trig_a_rat(mx.parse(lhs_txt), var, que=que)
+        r_num, r_den = _trig_a_rat(mx.parse(rhs_txt), var, que=que)
+    except ZeroDivisionError as exc:
+        _rechazar(f"{que}: {exc}")
+    diff = _sub_poly(_mul_poly(l_num, r_den), _mul_poly(r_num, l_den))
+    if _deg(diff) >= 0:
+        _rechazar(f"{que}: {lhs_txt} ≠ {rhs_txt} tras sustitución exacta de Weierstrass")
+    return _Booleano(True, enunciado=("identidad_trigonometrica", var, lhs_txt, rhs_txt))
+
+
+def reduccion_al_absurdo_rederivada(antes: object, *, que: str) -> _Booleano:
+    """Demuestra P ⇒ Q (o premisas ⇒ conclusion) verificando que (P ∧ ¬Q) es insatisfacible en todas las asignaciones."""
+    from academic_core.domain.circuits.mathlab import logica_proposicional as LP
+
+    if not isinstance(antes, dict):
+        _rechazar(f"{que}: requiere dict con ('premisas'/'antecedente' y 'conclusion'/'consecuente')")
+    if "premisas" in antes and "conclusion" in antes:
+        prems = [str(p).strip() for p in antes["premisas"] if str(p).strip()]
+        concl = str(antes["conclusion"]).strip()
+    elif "antecedente" in antes and "consecuente" in antes:
+        prems = [str(antes["antecedente"]).strip()]
+        concl = str(antes["consecuente"]).strip()
+    else:
+        _rechazar(f"{que}: faltan campos ('premisas'+'conclusion' o 'antecedente'+'consecuente')")
+    if not prems or not concl:
+        _rechazar(f"{que}: premisas y conclusión deben ser no vacías")
+    try:
+        prem_asts = [LP._parse_logica(p) for p in prems]
+        concl_ast = LP._parse_logica(concl)
+    except Exception as exc:  # noqa: BLE001
+        _rechazar(f"{que}: fórmula proposicional inválida ({exc})")
+    vars_all = sorted(set().union(*(LP._vars_logica(a) for a in prem_asts), LP._vars_logica(concl_ast)))
+    if len(vars_all) > LIMITE_VARS_PROP:
+        _rechazar(f"{que}: más de {LIMITE_VARS_PROP} variables proposicionales")
+    for vals in itertools.product((False, True), repeat=len(vars_all)):
+        env = dict(zip(vars_all, vals))
+        if all(bool(LP._eval_logica(a, env)) for a in prem_asts) and not bool(LP._eval_logica(concl_ast, env)):
+            _rechazar(f"{que}: (premisas ∧ ¬conclusión) es satisfacible con {env}; no hay contradicción")
+    return _Booleano(True, enunciado=("reduccion_al_absurdo", tuple(prems), concl))
+
+
 __all__ = [
     "contrarreciproco_rederivada",
+    "desigualdad_intervalo_rederivada",
     "desigualdad_sos_rederivada",
     "divisibilidad_entera_rederivada",
     "equivalencia_racional_rederivada",
+    "identidad_trigonometrica_rederivada",
+    "reduccion_al_absurdo_rederivada",
 ]

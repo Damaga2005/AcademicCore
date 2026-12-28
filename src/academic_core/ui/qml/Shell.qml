@@ -26,6 +26,7 @@ Rectangle {
         id: item
         required property var modelData
         width: rail.width - 6
+        leftPadding: 3; rightPadding: 3
         topPadding: 8; bottomPadding: 7
         text: modelData.label
         Accessible.name: modelData.label
@@ -38,9 +39,10 @@ Rectangle {
             AcText {
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
+                elide: Text.ElideRight
                 text: item.text
                 color: item.tint
-                font.pixelSize: item.text.length > 11 ? 10 : 11
+                font.pixelSize: item.text.length > 10 ? 10 : 11
                 font.weight: item.modelData.active ? Font.DemiBold : Font.Normal
             }
         }
@@ -54,7 +56,7 @@ Rectangle {
 
     Rectangle {
         id: rail
-        width: shell.width < 520 ? 60 : 72
+        width: shell.width < 520 ? 74 : 88
         height: parent.height
         z: 30
         color: Theme.card
