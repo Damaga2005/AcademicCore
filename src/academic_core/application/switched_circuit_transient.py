@@ -31,18 +31,21 @@ def _parse_val(raw: str) -> float | None:
 
 
 def _parse_netlist_elements(block: str) -> list[tuple[str, str, str, float]]:
-    """Extrae elementos (ref, n1, n2, valor_SI) de R, C, L, V, I."""
+    """Extrae elementos (ref, n1, n2, valor_SI) de R, C, L, V, I y diodo D (V_gamma)."""
     elems: list[tuple[str, str, str, float]] = []
     for raw in block.replace(";", "\n").splitlines():
         toks = raw.strip().split()
         if len(toks) < 4:
             continue
         ref = toks[0].upper()
-        if ref[0] not in ("R", "C", "L", "V", "I"):
+        if ref[0] not in ("R", "C", "L", "V", "I", "D"):
             continue
         val = _parse_val(toks[3])
         if val is None:
-            continue
+            if ref[0] == "D":
+                val = 0.7
+            else:
+                continue
         elems.append((ref, toks[1], toks[2], val))
     return elems
 
@@ -119,10 +122,54 @@ def _build_mna(elems: list[tuple[str, str, str, float]]):
 
 
 def _integrate_trapezoidal(
-    G: np.ndarray, C_mat: np.ndarray, b: np.ndarray, x0: np.ndarray, t_dur: float, n_steps: int = 400,
+    G: np.ndarray,
+    C_mat: np.ndarray,
+    b: np.ndarray,
+    x0: np.ndarray,
+    t_dur: float,
+    n_steps: int = 400,
+    diodes: list[tuple[int | None, int | None, float]] | None = None,
 ) -> np.ndarray | None:
     if t_dur <= 0:
         return x0.copy()
+    if diodes:
+        # Integración Backward-Euler con iteración de punto fijo / Newton por diodo lineal a tramos (r_on=1e-2 Ω, r_off=1e7 Ω)
+        h = t_dur / n_steps
+        x = x0.copy()
+        for _ in range(n_steps):
+            state_on = [False] * len(diodes)
+            for _it in range(8):
+                G_eff = G.copy()
+                b_eff = b.copy()
+                for idx_d, (i_a, i_k, v_g) in enumerate(diodes):
+                    g_d = 100.0 if state_on[idx_d] else 1e-7
+                    if i_a is not None:
+                        G_eff[i_a, i_a] += g_d
+                    if i_k is not None:
+                        G_eff[i_k, i_k] += g_d
+                    if i_a is not None and i_k is not None:
+                        G_eff[i_a, i_k] -= g_d
+                        G_eff[i_k, i_a] -= g_d
+                    if state_on[idx_d]:
+                        # Fuente equivalente I = g_d * V_gamma en paralelo con g_d
+                        if i_a is not None:
+                            b_eff[i_a] += g_d * v_g
+                        if i_k is not None:
+                            b_eff[i_k] -= g_d * v_g
+                try:
+                    x_new = np.linalg.solve(C_mat + h * G_eff, C_mat @ x + h * b_eff)
+                except np.linalg.LinAlgError:
+                    return None
+                new_on = [
+                    ((x_new[i_a] if i_a is not None else 0.0) - (x_new[i_k] if i_k is not None else 0.0)) >= v_g
+                    for i_a, i_k, v_g in diodes
+                ]
+                x = x_new
+                if new_on == state_on:
+                    break
+                state_on = new_on
+        return x
+
     h = t_dur / n_steps
     # Primer paso corto Backward-Euler para proyectar estado consistente tras conmutación
     h_init = h * 0.25
@@ -197,7 +244,11 @@ def solve_switched_netlist_transient(
             for ref, idx in ind_idx.items():
                 x0[idx] = prev_ind_i.get(ref, 0.0)
             dt = min(t_target, t1) - t0
-            x_end = _integrate_trapezoidal(G, C_mat, b, x0, dt)
+            diodes = [
+                (n_idx.get(n1), n_idx.get(n2), val)
+                for ref, n1, n2, val in elems if ref.startswith("D")
+            ]
+            x_end = _integrate_trapezoidal(G, C_mat, b, x0, dt, diodes=diodes or None)
             if x_end is None or not np.all(np.isfinite(x_end)):
                 return None
             cur_v = {nd: float(x_end[idx]) for nd, idx in n_idx.items()}

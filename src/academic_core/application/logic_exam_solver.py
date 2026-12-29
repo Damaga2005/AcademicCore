@@ -384,6 +384,41 @@ def _build_sequence_detector_fsm(pattern: str, overlapping: bool = True) -> tupl
     return states, trans
 
 
+def _minimize_fsm_states(
+    states: list[str], transitions: dict[tuple[str, str], tuple[str, str | None]],
+) -> int:
+    """Minimización exacta por partición de equivalencia de Moore (estados alcanzables y equivalentes)."""
+    reachable: list[str] = []
+    queue = [states[0]]
+    seen = {states[0]}
+    while queue:
+        cur = queue.pop(0)
+        reachable.append(cur)
+        for inp in ("0", "1"):
+            nxt = transitions.get((cur, inp))
+            if nxt and nxt[0] not in seen:
+                seen.add(nxt[0])
+                queue.append(nxt[0])
+    part: dict[str, int] = {}
+    sig_map: dict[tuple, int] = {}
+    for st in reachable:
+        sig = tuple(transitions.get((st, b), ("", None))[1] for b in ("0", "1"))
+        if sig not in sig_map:
+            sig_map[sig] = len(sig_map)
+        part[st] = sig_map[sig]
+    while True:
+        new_part: dict[str, int] = {}
+        new_map: dict[tuple, int] = {}
+        for st in reachable:
+            sig = (part[st],) + tuple(part.get(transitions.get((st, b), ("", None))[0], -1) for b in ("0", "1"))
+            if sig not in new_map:
+                new_map[sig] = len(new_map)
+            new_part[st] = new_map[sig]
+        if len(new_map) == len(sig_map):
+            return len(new_map)
+        part, sig_map = new_part, new_map
+
+
 def _solve_fsm_prose_part(asks: str, full_text: str, label: str, inherited: tuple[str, ...]) -> ExamPartResult | None:
     """Analiza y simula una máquina de estados finitos (FSM Mealy/Moore) desde transiciones o descripción verbal."""
     low = asks.lower()
@@ -496,6 +531,16 @@ def _solve_fsm_prose_part(asks: str, full_text: str, label: str, inherited: tupl
         qs.append(ExamQuantity("fsm_trace", "Secuencia de estados", trace_str, source=src))
         if out_str:
             qs.append(ExamQuantity("fsm_out", "Secuencia de salida", out_str, source=src))
+
+    if re.search(r"minimiz|equivalen|reduc", low):
+        n_min = _minimize_fsm_states(states_order, transitions)
+        steps.append(ExamStep(
+            title="Minimización exacta de estados (partición de equivalencia)",
+            formula="Refinamiento de clases de equivalencia sobre estados alcanzables",
+            result=f"{n_states} estados → {n_min} estados mínimos",
+            source=src,
+        ))
+        qs.append(ExamQuantity("fsm_min_states", "Estados mínimos", float(n_min), source=src))
 
     summary = "; ".join(f"{q.label} = {q.formatted()}" for q in qs[-2:] if qs)
     return ExamPartResult(

@@ -257,14 +257,15 @@ def solve_advanced_math_part(
                 except Exception:  # noqa: BLE001
                     pass
 
-            # 5c) Curvas estándar sin parametrización explícita: segmento de P1 a P2, o circunferencia de radio R en z=0
+            # 5c) Curvas estándar sin parametrización explícita: segmento de P1 a P2, circunferencia de radio R, elipse de semiejes a y b
             seg_m = re.search(
                 r"segmento\s+(?:recto\s+)?(?:de|desde)\s*\(\s*([^,()]+)\s*,\s*([^,()]+)\s*,\s*([^,()]+)\s*\)\s*(?:a|hasta)\s*\(\s*([^,()]+)\s*,\s*([^,()]+)\s*,\s*([^,()]+)\s*\)",
                 full_text,
                 re.I,
             )
             circ_m = re.search(r"circunferencia\s+de\s+radio\s+(?:R\s*=\s*)?(\d+(?:[.,]\d+)?)", full_text, re.I)
-            if seg_m or circ_m:
+            ell_m = re.search(r"elipse\s+de\s+semiejes\s+(?:a\s*=\s*)?(\d+(?:[.,]\d+)?)\s+y\s+(?:b\s*=\s*)?(\d+(?:[.,]\d+)?)", full_text, re.I)
+            if seg_m or circ_m or ell_m:
                 try:
                     fx, fy, fz = _sym(ctx["vf_x"]), _sym(ctx["vf_y"]), _sym(ctx["vf_z"])
                     if seg_m:
@@ -273,6 +274,11 @@ def solve_advanced_math_part(
                         rx, ry, rz = [p1[i] + t * (p2[i] - p1[i]) for i in range(3)]
                         t0, t1 = sp.Integer(0), sp.Integer(1)
                         desc = f"r(t) = ({rx}, {ry}, {rz}), t ∈ [0, 1]"
+                    elif ell_m:
+                        sa, sb = sp.sympify(ell_m[1].replace(",", ".")), sp.sympify(ell_m[2].replace(",", "."))
+                        rx, ry, rz = sa * sp.cos(t), sb * sp.sin(t), sp.Integer(0)
+                        t0, t1 = sp.Integer(0), 2 * sp.pi
+                        desc = f"r(t) = ({rx}, {ry}, 0), t ∈ [0, 2π]"
                     else:
                         rad = sp.sympify(circ_m[1].replace(",", "."))
                         rx, ry, rz = rad * sp.cos(t), rad * sp.sin(t), sp.Integer(0)

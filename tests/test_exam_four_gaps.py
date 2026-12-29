@@ -259,3 +259,40 @@ def test_circuits_general_multinode_switched_mna_transient():
     v2_exact = v1_exact * math.exp(-2.0)
     assert _val(s_mna.by_label("a"), "v_n2_0.001") == pytest.approx(v1_exact, rel=2e-3)
     assert _val(s_mna.by_label("b"), "v_n2_0.002") == pytest.approx(v2_exact, rel=2e-3)
+
+
+def test_ellipse_fsm_minimization_and_nonlinear_diode_mna():
+    # 1) Circulación sobre elipse de semiejes a=3, b=2 con F=(-y, x, 0) -> 2 * Área = 2 * π*a*b = 12π
+    s_ell = solve_exam(
+        "Dado F(x, y, z) = (-y, x, 0), calcula la circulación (integral de línea) sobre la elipse de semiejes 3 y 2.",
+        "maths",
+    )
+    assert s_ell.all_solved
+    assert _val(s_ell.parts[0], "line_int") == pytest.approx(12.0 * math.pi, rel=1e-5)
+
+    # 2) Minimización exacta de FSM con 2 estados equivalentes (S1 y S2 idénticos con salida (1,0), distintos de S0 (0,1) -> 2 estados)
+    s_min = solve_exam(
+        "Una FSM tiene transiciones: S0 --0/0--> S1, S0 --1/1--> S2, S1 --0/1--> S0, S1 --1/0--> S0, S2 --0/1--> S0, S2 --1/0--> S0. "
+        "Minimiza el número de estados equivalentes de la FSM.",
+        "digital",
+    )
+    assert s_min.all_solved
+    assert _val(s_min.parts[0], "fsm_min_states") == pytest.approx(2.0)
+
+    # 3) MNA no lineal con diodo (V_gamma = 0.7 V): carga directa en Tramo 1 (V1=10V -> v_n2 -> 9.3V) y bloqueo en Tramo 2 (V1=0V -> diodo corta, C1 mantiene carga ~9.3V!)
+    s_dio = solve_exam(
+        "Circuito rectificador conmutado con diodo. "
+        "NETLIST1: V1 n1 0 10V; D1 n1 n2 0.7V; R1 n2 0 10k; C1 n2 0 1uF "
+        "Conmuta en t = 1 ms a "
+        "NETLIST2: V1 n1 0 0V; D1 n1 n2 0.7V; R1 n2 0 10k; C1 n2 0 1uF "
+        "a) Calcula v(n2, 1 ms). "
+        "b) Calcula v(n2, 2 ms).",
+        "circuits",
+    )
+    assert s_dio.all_solved, [(p.label, p.solved, p.error) for p in s_dio.parts]
+    # Tramo 1: diodo conduce -> C1 se carga rápidamente a ~9.3 V
+    v1_d = _val(s_dio.by_label("a"), "v_n2_0.001")
+    assert 9.0 <= v1_d <= 9.35
+    # Tramo 2: V1=0V -> diodo bloqueado, C1 solo se descarga por R1=10k (τ = 10 ms -> en 1 ms cae a v1*e^-0.1 ≈ 8.4 V)
+    v2_d = _val(s_dio.by_label("b"), "v_n2_0.002")
+    assert v2_d == pytest.approx(v1_d * math.exp(-0.1), rel=2e-2)
