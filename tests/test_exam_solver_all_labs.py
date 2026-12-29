@@ -360,6 +360,77 @@ def test_etsetb_eafo_mosfet_dft_and_ai_rescue():
     assert any("IA local" in st.source for st in sol_ai.parts[0].steps)
 
 
+def test_catalan_support_all_six_labs_and_exam_extractor():
+    from academic_core.application.exam_extract import extract_problems
+
+    # 1. Física / EAFO en catalán
+    sol_f = solve_exam(
+        "Una ona plana uniforme a 85 MHz es propaga en aigua amb índex de refracció n = 1.73 i densitat de potència 83 mW/m². "
+        "a) Calculeu la velocitat de fase, la longitud d'ona, la impedància intrínseca i el camp elèctric. "
+        "b) Si incideix cap a aire amb n2 = 1.0, trobeu l'angle crític i l'angle de Brewster.",
+        "physics",
+    )
+    assert sol_f.all_solved is True
+
+    # 2. Circuitos en catalán
+    sol_c = solve_exam(
+        "Una línia de transmissió té Z0 = 50 Ω i càrrega ZL = 100 Ω. "
+        "a) Calculeu el coeficient de reflexió. "
+        "b) Trobeu la ROE i les pèrdues de retorn en dB.",
+        "circuits",
+    )
+    assert sol_c.all_solved is True
+
+    # 3. Matemáticas en catalán
+    sol_m = solve_exam(
+        "Donada la funció f(x) = x^3 - 3*x^2 + 2. "
+        "a) Trobeu la recta tangent en x = 2. "
+        "b) Calculeu els extrems relatius i la integral definida entre 0 i 2.",
+        "maths",
+    )
+    assert sol_m.all_solved is True
+
+    # 4. Lógica digital en catalán
+    sol_d = solve_exam(
+        "Sigui F = Σm(1, 2, 3) de 4 variables. "
+        "a) Obtingueu la forma mínima en suma de productes (SOP). "
+        "b) Analitzeu els riscos estàtics.",
+        "digital",
+    )
+    assert sol_d.all_solved is True
+
+    # 5. Señales en catalán
+    sol_s = solve_exam(
+        "Donat el sistema discret y[n] = y[n-1] - 0.25*y[n-2] + x[n]. "
+        "a) Estudieu la causalitat i l'estabilitat BIBO. "
+        "b) Obtingueu la resposta impulsional h[n].",
+        "signals",
+    )
+    assert sol_s.all_solved is True
+
+    # 6. Aeroespacial en catalán
+    sol_a = solve_exam(
+        "Un satèl·lit en òrbita circular al voltant de la Terra a 400 km d'altitud. "
+        "a) Calculeu la velocitat orbital i el període. "
+        "b) Calculeu la transferència de Hohmann fins a 35786 km.",
+        "aerospace",
+    )
+    assert sol_a.all_solved is True
+
+    # 7. Extractor limpio de problemas saltando cabecera UPC/ETSETB/ATENEA y sección de solución
+    raw_pages = [
+        "UNIVERSITAT POLITÈCNICA DE CATALUNYA\nETSETB\nPublicació de les notes a ATENEA.\nAl·legacions fins 10/7/24.\n"
+        "Problema 1. (2 punts) Al circuit de la figura R1=2 kΩ.\n"
+        "Problema 2. (3 punts) Una línia de transmissió té Z0 = 50 Ω i ZL = 100 Ω.\n"
+        "Solució\nResposta del professor aquí."
+    ]
+    probs = extract_problems(raw_pages)
+    assert len(probs) == 2
+    assert probs[0].has_figure_ref is True
+    assert probs[1].has_figure_ref is False
+    assert "ATENEA" not in probs[0].text and "Resposta del professor" not in probs[1].text
+
+
 def test_fail_closed_when_unsolvable():
     sol = solve_exam("Calcula el color del caballo blanco de Santiago.", "circuits")
     assert sol.all_solved is False

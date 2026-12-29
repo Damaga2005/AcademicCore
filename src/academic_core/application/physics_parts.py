@@ -272,8 +272,8 @@ def _solve_single_physics(text: str, accumulated: list[str], override: bool) -> 
     reading = guesses[0] if guesses else None
     solved = _try_solve(reading)
 
-    # Si no se resolvió directamente (o faltan datos), intentar deducir una magnitud previa con un tema puente
-    if solved is None and (reading is None or reading.missing):
+    # Si se detectó un tema de Física al que le falta algún dato, intentar deducir la magnitud previa con un tema puente
+    if solved is None and reading is not None and reading.missing and (D.amounts(text) or accumulated):
         base_context = enrich_text(text, accumulated) if (accumulated and not override) else text
         for _tag, probe in _BRIDGE_PROMPTS:
             pre_guesses = D.detect(f"{base_context} {probe}")

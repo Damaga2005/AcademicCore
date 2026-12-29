@@ -14,10 +14,122 @@ from dataclasses import dataclass, field
 from academic_core.application.statement_parts import Part, parts
 
 _OVERRIDE_RE = re.compile(
-    r"(?i)\b(?:si\s+ahora|sup[oó]n(?:ga(?:se)?)?\s+(?:ahora\s+)?que|"
-    r"en\s+caso\s+de\s+que|si\s+en\s+lugar\s+de|si\s+se\s+cambia|"
-    r"ahora\s+con|con\s+un\s+nuevo|para\s+un\s+nuevo)\b"
+    r"(?i)\b(?:si\s+ahora|si\s+ara|sup[oó]n(?:ga(?:se)?)?\s+(?:ahora\s+)?que|supos(?:a|eu|i)\s+(?:ara\s+)?que|"
+    r"en\s+caso\s+de\s+que|en\s+cas\s+que|si\s+en\s+lugar\s+de|si\s+en\s+lloc\s+de|si\s+se\s+cambia|"
+    r"ahora\s+con|ara\s+amb|con\s+un\s+nuevo|amb\s+un\s+nou|para\s+un\s+nuevo)\b"
 )
+
+# Normalización transparente catalán -> castellano técnico para los 6 motores de examen
+# (preserva fórmulas, símbolos, números y unidades intactos)
+_CATALAN_RULES: tuple[tuple[re.Pattern[str], str], ...] = tuple(
+    (re.compile(pat, re.I), repl)
+    for pat, repl in (
+        # Frases técnicas compuestas primero
+        (r"\blongitud\s+d['’]ona\b", "longitud de onda"),
+        (r"\b[ií]ndex\s+de\s+refracci[oó]\b", "índice de refracción"),
+        (r"\bvelocitat\s+de\s+fase\b", "velocidad de fase"),
+        (r"\bimped[aà]ncia\s+intr[ií]nseca\b", "impedancia intrínseca"),
+        (r"\bangle\s+cr[ií]tic\b", "ángulo crítico"),
+        (r"\bangle\s+de\s+brewster\b", "ángulo de Brewster"),
+        (r"\breflexi[oó]\s+total\b", "reflexión total"),
+        (r"\bdensitat\s+de\s+pot[eè]ncia\b", "densidad de potencia"),
+        (r"\bcamp\s+el[eè]ctric\b", "campo eléctrico"),
+        (r"\bcamp\s+magn[eè]tic\b", "campo magnético"),
+        (r"\benergia\s+cin[eè]tica\b", "energía cinética"),
+        (r"\benergia\s+potencial\b", "energía potencial"),
+        (r"\benergia\s+el[eè]ctrica\b", "energía eléctrica"),
+        (r"\bes\s+deixa\s+caure\b", "se deja caer"),
+        (r"\bcaiguda\s+lliure\b", "caída libre"),
+        (r"\bfreq[üu][eè]ncia\s+de\s+tall\b", "frecuencia de corte"),
+        (r"\bfreq[üu][eè]ncia\s+de\s+mostr(?:atge|eig)\b", "frecuencia de muestreo"),
+        (r"\bfreq[üu][eè]ncia\s+m[aà]xima\b", "frecuencia máxima"),
+        (r"\bfreq[üu][eè]ncia\s+m[ií]nima\b", "frecuencia mínima"),
+        (r"\bfreq[üu][eè]ncia\s+normalitzada\b", "frecuencia normalizada"),
+        (r"\bfreq[üu][eè]ncia\s+anal[oò]gica\b", "frecuencia analógica"),
+        (r"\bresoluci[oó]\s+en\s+freq[üu][eè]ncia\b", "resolución en frecuencia"),
+        (r"\bm[aà]xima\s+pot[eè]ncia\b", "máxima potencia"),
+        (r"\bcoeficient\s+de\s+reflexi[oó]\b", "coeficiente de reflexión"),
+        (r"\bp[eè]rdues\s+de\s+retorn\b", "pérdidas de retorno"),
+        (r"\bp[eè]rdues\s+en\s+espai\s+lliure\b", "pérdidas en espacio libre"),
+        (r"\bpot[eè]ncia\s+reflectida\b", "potencia reflejada"),
+        (r"\bpot[eè]ncia\s+transmesa\b", "potencia transmitida"),
+        (r"\bpot[eè]ncia\s+incident\b", "potencia incidente"),
+        (r"\bpot[eè]ncia\s+rebuda\b", "potencia recibida"),
+        (r"\bfiltre\s+pas\s*-?\s*baix\b", "filtro paso bajo"),
+        (r"\bfiltre\s+pas\s*-?\s*alt\b", "filtro paso alto"),
+        (r"\bcorrent\s+de\s+drenador\b", "corriente de drenador"),
+        (r"\bconstant\s+de\s+temps\b", "constante de tiempo"),
+        (r"\bl[ií]nia\s+de\s+transmissi[oó]\b", "línea de transmisión"),
+        (r"\bcaiguda\s+de\s+tensi[oó]\b", "caída de tensión"),
+        (r"\brecta\s+tangent\b", "recta tangente"),
+        (r"\bpunt\s+d['’]inflexi[oó]\b", "punto de inflexión"),
+        (r"\bextrems\s+relatius\b", "extremos relativos"),
+        (r"\bpunts\s+cr[ií]tics\b", "puntos críticos"),
+        (r"\bmatriu\s+inversa\b", "matriz inversa"),
+        (r"\btaula\s+de\s+veritat\b", "tabla de verdad"),
+        (r"\bsuma\s+de\s+productes\b", "suma de productos"),
+        (r"\bproducte\s+de\s+sumes\b", "producto de sumas"),
+        (r"\briscos\s+est[aà]tics\b", "riesgos estáticos"),
+        (r"\bretard\s+combinacional\b", "retardo combinacional"),
+        (r"\bnivells\s+l[oò]gics\b", "niveles lógicos"),
+        (r"\bsistema\s+discret\b", "sistema discreto"),
+        (r"\bresposta\s+impulsional\b", "respuesta impulsional"),
+        (r"\bamplada\s+de\s+banda\b", "ancho de banda"),
+        (r"\btaxa\s+de\s+bits\b", "tasa de bits"),
+        (r"\bdist[aà]ncia\s+obliqua\b", "distancia oblicua"),
+        (r"\bdonada\s+la\s+funci[oó]\b", "dada la función"),
+        (r"\bquina\s+[eé]s\b|\bquin\s+[eé]s\b|\bquines\s+s[oó]n\b|\bquins\s+s[oó]n\b", "cuál es"),
+        (r"\bquant\s+val(?:en)?\b", "cuál es el valor de"),
+        # Verbos y términos sueltos frecuentes
+        (r"\bcalculeu\b|\bcalculi\b", "calcula"),
+        (r"\btrobeu\b|\btrobi\b|\btroba\b", "halla"),
+        (r"\bobtingueu\b|\bobtingui\b|\bobt[eé]n\b", "obtén"),
+        (r"\bdetermineu\b|\bdetermini\b", "determina"),
+        (r"\bestudieu\b|\bestudi[ïi]\b", "estudia"),
+        (r"\banalitzeu\b|\banalitzi\b", "analiza"),
+        (r"\bcomproveu\b|\bcomprovi\b", "comprueba"),
+        (r"\bresoleu\b|\bresolgui\b", "resuelve"),
+        (r"\bsigui\b", "sea"),
+        (r"\bpot[eè]ncia\b", "potencia"),
+        (r"\brendiment\b", "rendimiento"),
+        (r"\bal[çc]ada\b", "altura"),
+        (r"\bvelocitat\b", "velocidad"),
+        (r"\bcorrent\b", "corriente"),
+        (r"\btensi[oó]\b", "tensión"),
+        (r"\bresist[eè]ncia\b", "resistencia"),
+        (r"\bguany\b", "ganancia"),
+        (r"\bc[aà]rrega\b", "carga"),
+        (r"\btransconduct[aà]ncia\b", "transconductancia"),
+        (r"\bcoure\b", "cobre"),
+        (r"\bsecci[oó]\b", "sección"),
+        (r"\bdeterminant\b", "determinante"),
+        (r"\bmatriu\b", "matriz"),
+        (r"\bper[ií]ode\b", "período"),
+        (r"\brellotge\b", "reloj"),
+        (r"\bportes\b", "puertas"),
+        (r"\bcausalitat\b", "causalidad"),
+        (r"\bestabilitat\b", "estabilidad"),
+        (r"\bsenyal\b", "señal"),
+        (r"\bquantifica\b", "cuantifica"),
+        (r"\bpic\b", "pico"),
+        (r"\bsat[eè]l·lit\b", "satélite"),
+        (r"\b[oò]rbita\b", "órbita"),
+        (r"\btransfer[eè]ncia\b", "transferencia"),
+        (r"\belevaci[oó]\b", "elevación"),
+        (r"\bminuts\b", "minutos"),
+        (r"\bsegons\b", "segundos"),
+        (r"\bamb\b", "con"),
+        (r"\bentre\s+([-+]?\d+(?:[.,]\d+)?)\s+i\s+([-+]?\d+(?:[.,]\d+)?)", r"entre \1 y \2"),
+    )
+)
+
+
+def normalize_catalan(text: str) -> str:
+    """Normaliza vocabulario técnico de exámenes en catalán (ETSETB/UPC) al castellano de los motores."""
+    out = text
+    for pat, repl in _CATALAN_RULES:
+        out = pat.sub(repl, out)
+    return out
 
 
 @dataclass(frozen=True)
@@ -179,28 +291,29 @@ def solve_exam(text: str, domain: str = "auto", ai_reader=None) -> ExamSolution:
     se proporciona, se usa solo como respaldo fail-closed para apartados que las reglas no entiendan.
     """
     dom = domain.strip().lower()
+    work = normalize_catalan(text)
     sol: ExamSolution | None = None
     if dom in ("physics", "fisica", "física"):
         from academic_core.application.physics_parts import solve_exam_physics
-        sol = solve_exam_physics(text)
+        sol = solve_exam_physics(work)
     elif dom in ("maths", "math", "matematicas", "matemáticas"):
         from academic_core.application.math_exam_solver import solve_exam_math
-        sol = solve_exam_math(text)
+        sol = solve_exam_math(work)
     elif dom in ("circuits", "circuitos"):
         from academic_core.application.circuit_exam_solver import solve_exam_circuits
-        sol = solve_exam_circuits(text)
+        sol = solve_exam_circuits(work)
     elif dom in ("digital", "logic", "logica", "lógica"):
         from academic_core.application.logic_exam_solver import solve_exam_digital
-        sol = solve_exam_digital(text)
+        sol = solve_exam_digital(work)
     elif dom in ("signals", "senales", "señales"):
         from academic_core.application.signals_exam_solver import solve_exam_signals
-        sol = solve_exam_signals(text)
+        sol = solve_exam_signals(work)
     elif dom in ("aerospace", "aero", "aeroespacial", "orbital"):
         from academic_core.application.aero_exam_solver import solve_exam_aero
-        sol = solve_exam_aero(text)
+        sol = solve_exam_aero(work)
     elif dom == "auto":
         # Detección conservadora por palabras clave específicas de dominio, probando el más específico primero
-        low = text.lower()
+        low = work.lower()
         order: list[str] = []
         if re.search(r"\b(hohmann|perigeo|apogeo|[oó]rbita|sat[eé]lite|fspl|eb/n0|c/n0|inclinaci[oó]n|semieje)\b", low):
             order.append("aerospace")
@@ -217,7 +330,7 @@ def solve_exam(text: str, domain: str = "auto", ai_reader=None) -> ExamSolution:
                 order.append(fallback)
         best: ExamSolution | None = None
         for cand in order:
-            cand_sol = solve_exam(text, cand, ai_reader=None)
+            cand_sol = solve_exam(work, cand, ai_reader=None)
             if cand_sol.all_solved:
                 return cand_sol
             if best is None or cand_sol.solved_count > best.solved_count:
@@ -227,9 +340,9 @@ def solve_exam(text: str, domain: str = "auto", ai_reader=None) -> ExamSolution:
         return ExamSolution(dom, (ExamPartResult("", text, False, dom, error=f"Dominio desconocido: {domain!r}"),))
 
     if ai_reader is not None and not sol.all_solved and sol.domain in ("physics", "circuits", "digital", "signals"):
-        _stem, raw_parts = split_exam_parts(text)
+        _stem, raw_parts = split_exam_parts(work)
         rescued = tuple(
-            _ai_rescue_part(p, raw_parts[i].text if i < len(raw_parts) else text, sol.domain, ai_reader)
+            _ai_rescue_part(p, raw_parts[i].text if i < len(raw_parts) else work, sol.domain, ai_reader)
             for i, p in enumerate(sol.parts)
         )
         return ExamSolution(sol.domain, rescued)
@@ -242,6 +355,7 @@ __all__ = [
     "ExamSolution",
     "ExamStep",
     "has_local_override",
+    "normalize_catalan",
     "solve_exam",
     "split_exam_parts",
 ]

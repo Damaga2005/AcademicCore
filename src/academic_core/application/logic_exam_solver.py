@@ -268,20 +268,27 @@ def solve_exam_digital(text: str) -> ExamSolution:
                 entries = list(SL.digital(cand))
                 if not entries:
                     continue
-                target = entries[0].target
+                target = entries[0].go
                 if target.startswith("tell:digital|"):
                     tool, raw_vals = json.loads(target.removeprefix("tell:digital|"))
                     out = LC.run(tool, json.loads(raw_vals))
                     if not out.error:
                         src = f"apartado {p.label})" if p.label else "motor"
-                        qs = tuple(ExamQuantity(f"r_{i}", r["label"], r["value"], source=src) for i, r in enumerate(out.rows[:6]))
-                        steps = tuple(ExamStep(title=tool, result=f"{q.label} = {q.formatted()}", source=src) for q in qs)
-                        res = ExamPartResult(
-                            label=p.label, asks=p.asks, solved=True, domain="digital",
-                            summary="; ".join(f"{q.label} = {q.formatted()}" for q in qs[:3]),
-                            values=qs, steps=steps, inherited=inh,
+                        vals = getattr(out, "values", ()) or ()
+                        qs = tuple(
+                            ExamQuantity(f"r_{i}", str(r.get("name") or r.get("label") or tool), str(r.get("value") or ""), source=src)
+                            for i, r in enumerate(vals[:6]) if isinstance(r, dict)
                         )
-                        break
+                        if not qs and getattr(out, "headline", ""):
+                            qs = (ExamQuantity("headline", tool, str(out.headline), source=src),)
+                        if qs:
+                            steps = tuple(ExamStep(title=tool, result=f"{q.label} = {q.formatted()}", source=src) for q in qs)
+                            res = ExamPartResult(
+                                label=p.label, asks=p.asks, solved=True, domain="digital",
+                                summary="; ".join(f"{q.label} = {q.formatted()}" for q in qs[:3]),
+                                values=qs, steps=steps, inherited=inh,
+                            )
+                            break
         if res is None:
             res = ExamPartResult(
                 label=p.label, asks=p.asks, solved=False, domain="digital",
