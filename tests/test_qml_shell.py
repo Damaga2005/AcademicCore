@@ -158,7 +158,7 @@ def test_labs_sidebar_groups_signals_circuits_electronics(qapp):
     nav = qml_nav.Nav()
     nav.go("labs")
     assert [s["label"] for s in nav.sections] == [
-        "Todos", "Matemáticas", "Física", "Lógica digital", "Aeroespacial",
+        "Todos", "Resolver examen completo", "Matemáticas", "Física", "Lógica digital", "Aeroespacial",
         "Señales y sistemas", "Circuitos", "Electrónica",
     ]
     assert nav.labTabs == []
