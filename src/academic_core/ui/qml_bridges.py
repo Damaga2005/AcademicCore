@@ -18,6 +18,7 @@ ROUTE_BRIDGES: dict[str, tuple[str, ...]] = {
     "home": ("home",),
     "calendar": ("agenda",),
     "labs": ("labs",),
+    "labs/exam": ("examsolver",),
     "learn/subjects": ("plan",),
     "learn/library": ("shelf",),
     "library/saved": ("shelf",),
@@ -82,7 +83,7 @@ ALL_BRIDGES: tuple[str, ...] = (
     "logicmemtime", "logicmemory", "logicphases", "logictimes", "logicasync",
     "logicripple", "logicphoto", "cmos", "logickit",
     "physdata", "physplay", "physfix", "engine", "samples",
-    "drill", "trials", "dayplan", "mastery", "settings", "finder", "notes", "films",
+    "drill", "trials", "dayplan", "mastery", "settings", "finder", "notes", "films", "examsolver",
 )
 
 
@@ -431,4 +432,7 @@ class BridgePool:
             from .qml_films import SOURCES as FILMS
             from .qml_films import FilmsBridge
             return FilmsBridge(nav, _LazySources(self, FILMS), w)
+        if name == "examsolver":
+            from .qml_exam_solver import ExamSolverBridge
+            return ExamSolverBridge(w)
         raise KeyError(f"Puente QML desconocido: {name}")

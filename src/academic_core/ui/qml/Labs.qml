@@ -226,5 +226,30 @@ PageFlick {
         Repeater { model: Math.max(0, root.columns - labs.tools.length); Item { Layout.fillWidth: true; Layout.preferredWidth: 1 } }
     }
 
+    Item { visible: !root.searching; width: 1; height: 18 }
+    AbstractButton {
+        id: examBanner
+        objectName: "openExamSolver"
+        visible: !root.searching
+        width: parent.width
+        leftPadding: 18; rightPadding: 18; topPadding: 14; bottomPadding: 14
+        onClicked: nav.go("labs/exam")
+        Keys.onReturnPressed: clicked()
+        HoverHandler { cursorShape: Qt.PointingHandCursor }
+        Accessible.name: "Resolver examen completo con apartados encadenados"
+        background: CardBack { hot: examBanner.hovered; focused: examBanner.visualFocus }
+        contentItem: RowLayout {
+            spacing: 14
+            IconTile { path: "M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2M9 12h6M9 16h4" }
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 2
+                AcText { Layout.fillWidth: true; text: "Resolver examen completo (a, b, c…)"; font.pixelSize: 15; font.weight: Font.DemiBold; elide: Text.ElideRight }
+                AcText { Layout.fillWidth: true; text: "Pega un enunciado entero: deduce cálculos previos, encadena apartados y muestra el paso a paso en los 6 laboratorios."; font.pixelSize: 12; color: Theme.secondary; wrapMode: Text.WordWrap }
+            }
+            AcText { text: "Abrir ›"; font.pixelSize: 13; font.weight: Font.Medium; color: Theme.accent }
+        }
+    }
+
     AssignTools { id: assign; onChosenTools: (id, tools) => labs.assign(id, tools) }
 }

@@ -183,6 +183,32 @@ def test_aerospace_chained_orbit_hohmann_and_link():
     assert vc["FSPL_dB"] == pytest.approx(expected_fspl, rel=1e-3)
 
 
+def test_maths_matrix_chain_and_circuits_filter_chain():
+    # Matemáticas: A -> det(A) (previo) -> A^-1 (previo) -> x = A^-1·b
+    text_mat = (
+        "Sea la matriz A = [[2, 1], [1, 3]] y el vector b = [5, 10]. "
+        "a) Calcula el determinante de A. "
+        "b) Calcula la matriz inversa A^-1 y resuelve el sistema A·x = b."
+    )
+    sol_m = solve_exam(text_mat, "maths")
+    assert sol_m.all_solved is True
+    assert sol_m.parts[0].values[0].value == pytest.approx(5.0)
+    assert any(st.source == "cálculo previo" for st in sol_m.parts[1].steps)
+    # 2x+y=5, x+3y=10 -> x=1, y=3
+    assert "1" in sol_m.parts[1].summary and "3" in sol_m.parts[1].summary
+
+    # Circuitos: filtro RC paso bajo con R, C y f -> fc + ganancia dB + fase
+    text_rc = (
+        "Un filtro paso bajo RC tiene R = 1 kΩ y C = 100 nF. "
+        "a) Calcula la frecuencia de corte. "
+        "b) Calcula la ganancia en dB y fase a f = 10 kHz."
+    )
+    sol_c = solve_exam(text_rc, "circuits")
+    assert sol_c.all_solved is True
+    assert len(sol_c.parts) == 2
+    assert sol_c.parts[1].inherited
+
+
 def test_fail_closed_when_unsolvable():
     sol = solve_exam("Calcula el color del caballo blanco de Santiago.", "circuits")
     assert sol.all_solved is False

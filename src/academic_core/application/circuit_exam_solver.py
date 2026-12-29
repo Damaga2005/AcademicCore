@@ -24,8 +24,8 @@ from academic_core.application.exam_solver import (
 )
 
 _NAMED_VAL = re.compile(
-    r"\b(V_?(?:in|dd|th|cc|s|fs|g|ref)|R_?(?:1|2|th|L|D|S|g)|Z_?(?:0|L)|C|L|f|I_?(?:D|L)?|K|V_?(?:th|t|T))\s*=\s*"
-    r"([-+]?\d+(?:[.,]\d+)?\s*(?:[pnuµμmkMG]?[ΩωVFHA]|mA/V[²2]|mm[²2]|dB|Hz|m)?)",
+    r"\b(V_?(?:in|dd|th|cc|s|fs|g|ref)|R_?(?:1|2|th|L|D|S|g)?|Z_?(?:0|L)|C|L|f|I_?(?:D|L)?|K|V_?(?:th|t|T))\s*=\s*"
+    r"([-+]?\d+(?:[.,]\d+)?\s*(?:[pnuµμmkMG]?Hz|[pnuµμmkMG]?[ΩωVFHA]|mA/V[²2]|mm[²2]|dB|m)?)",
     re.I,
 )
 
@@ -208,6 +208,39 @@ def _solve_rf_chain(asks: str, params: dict[str, str], label: str, inherited: tu
     )
 
 
+def _solve_filter_chain(asks: str, params: dict[str, str], label: str, inherited: tuple[str, ...]) -> ExamPartResult | None:
+    """Cadena filtro RC/RL: (R, C/L) -> f_c (corte) y, si hay frecuencia f, ganancia en dB y fase."""
+    low = asks.lower()
+    if not re.search(r"filtro|frecuencia de corte|f_?c|atenuaci[oó]n|ganancia|fase|bode", low):
+        return None
+    r_val = params.get("r") or params.get("r1")
+    c_val = params.get("c")
+    l_val = params.get("l")
+    if not r_val or not (bool(c_val) ^ bool(l_val)):
+        return None
+    tipo = ("pa-" if re.search(r"paso\s*-?\s*alto", low) else "pb-") + ("rc" if c_val else "rl")
+    vals: dict[str, str] = {"tipo": tipo, "r": r_val}
+    if c_val:
+        vals["c"] = c_val
+    else:
+        vals["l"] = l_val
+    if "f" in params:
+        vals["f"] = params["f"]
+    out = _run_tool("filtro-rc", vals)
+    if out is None:
+        return None
+    src = f"apartado {label})" if label else "motor"
+    qs = tuple(_quantities_from_tool(out, source=src))
+    for q in qs:
+        params[q.key.lower()] = str(q.value)
+    steps = tuple(_steps_from_tool("filtro-rc", out, source=src))
+    summary = "; ".join(f"{q.label} = {q.formatted()}" for q in qs[:4])
+    return ExamPartResult(
+        label=label, asks=asks, solved=True, domain="circuits",
+        summary=summary, values=qs, steps=steps, inherited=inherited,
+    )
+
+
 def _solve_circuit_part(asks: str, full_text: str, params: dict[str, str], accumulated_notes: list[str], label: str) -> ExamPartResult:
     override = has_local_override(asks)
     local = _extract_named(asks)
@@ -216,7 +249,7 @@ def _solve_circuit_part(asks: str, full_text: str, params: dict[str, str], accum
     inherited = tuple(accumulated_notes) if (accumulated_notes and not override) else ()
 
     # 1) Cadenas multi-paso específicas de examen
-    for solver in (_solve_thevenin_chain, _solve_rf_chain):
+    for solver in (_solve_thevenin_chain, _solve_rf_chain, _solve_filter_chain):
         res = solver(asks, work_params, label, inherited)
         if res is not None:
             if not override:

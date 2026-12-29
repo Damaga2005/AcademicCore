@@ -1,0 +1,328 @@
+// SPDX-License-Identifier: MIT
+// Resolutor unificado tipo examen: cálculos previos encadenados y apartados a) -> b) -> c) en los 6 laboratorios.
+import QtQuick
+import QtQuick.Controls.Basic
+import QtQuick.Layouts
+
+PageFlick {
+    id: root
+    objectName: "examSolverPage"
+    spacing: 18
+    readonly property real room: width - 14
+    readonly property var v: examsolver.view
+
+    Column {
+        width: root.room
+        spacing: 6
+        AcText {
+            width: parent.width
+            wrapMode: Text.WordWrap
+            text: "Resolver examen completo"
+            font.pixelSize: 26
+            font.weight: Font.DemiBold
+            Accessible.role: Accessible.Heading
+            Accessible.name: text
+        }
+        AcText {
+            width: parent.width
+            wrapMode: Text.WordWrap
+            font.pixelSize: 13
+            color: Theme.secondary
+            text: "Pega un enunciado entero con uno o varios apartados a), b), c)… El motor deduce los cálculos previos necesarios, propaga los resultados entre apartados y te muestra el paso a paso completo."
+        }
+    }
+
+    PickStrip {
+        width: root.room
+        bar.objectName: "examDomainStrip"
+        bar.small: root.room < 720
+        rows: root.v.domains
+        now: root.v.domain
+        onChosen: id => examsolver.setDomain(id)
+    }
+
+    // Ejemplos rápidos (uno por laboratorio)
+    Flow {
+        width: root.room
+        spacing: 8
+        Repeater {
+            model: root.v.examples
+            AcButton {
+                required property var modelData
+                required property int index
+                objectName: "examExample_" + index
+                small: true
+                kind: "ghost"
+                text: modelData.title
+                onClicked: examsolver.useExample(index)
+            }
+        }
+    }
+
+    // Caja del enunciado
+    Rectangle {
+        width: root.room
+        height: Math.max(124, inputArea.contentHeight + 28)
+        radius: 12
+        color: Theme.card
+        border.width: 1
+        border.color: inputArea.activeFocus ? Theme.accent : Theme.hairline
+        TextArea {
+            id: inputArea
+            objectName: "examStatementInput"
+            anchors.fill: parent
+            anchors.margins: 12
+            wrapMode: TextEdit.Wrap
+            text: root.v.text
+            placeholderText: "Pega aquí el enunciado completo con sus apartados a), b), c)…"
+            placeholderTextColor: Theme.tertiary
+            color: Theme.ink
+            selectionColor: Theme.accent_soft
+            selectedTextColor: Theme.ink
+            font.family: Theme.font
+            font.pixelSize: 14
+            Accessible.name: "Enunciado completo del examen"
+            onTextChanged: if (text !== root.v.text) examsolver.setText(text)
+        }
+    }
+
+    RowLayout {
+        width: root.room
+        spacing: 10
+        AcButton {
+            objectName: "examSolveButton"
+            kind: "primary"
+            enabled: !root.v.busy
+            text: root.v.busy ? "Resolviendo…" : "Resolver examen"
+            onClicked: examsolver.solve(inputArea.text, root.v.domain)
+        }
+        AcButton {
+            objectName: "examClearButton"
+            kind: "ghost"
+            enabled: !root.v.busy && (root.v.text !== "" || root.v.hasResult)
+            text: "Limpiar"
+            onClicked: examsolver.clear()
+        }
+        Item { Layout.fillWidth: true }
+        Rectangle {
+            objectName: "examSummaryPill"
+            visible: root.v.hasResult && !root.v.busy
+            radius: 999
+            color: root.v.allSolved ? Theme.success_bg : Theme.warning_bg
+            implicitWidth: pillText.implicitWidth + 20
+            implicitHeight: 28
+            AcText {
+                id: pillText
+                anchors.centerIn: parent
+                font.pixelSize: 12
+                font.weight: Font.Medium
+                color: root.v.allSolved ? Theme.success_ink : Theme.warning_ink
+                text: root.v.solvedCount + " / " + root.v.totalCount + " apartados · " + root.v.detectedDomain
+            }
+        }
+    }
+
+    Rectangle {
+        visible: root.v.error !== ""
+        width: root.room
+        height: errTxt.implicitHeight + 20
+        radius: 10
+        color: Theme.error_bg
+        AcText {
+            id: errTxt
+            x: 14; y: 10
+            width: parent.width - 28
+            wrapMode: Text.WordWrap
+            font.pixelSize: 13
+            color: Theme.error_ink
+            text: root.v.error
+        }
+    }
+
+    // Resultados por apartado (con cálculos previos y traza paso a paso)
+    Repeater {
+        model: root.v.parts
+        Rectangle {
+            id: partCard
+            required property var modelData
+            required property int index
+            objectName: "examPartCard_" + index
+            width: root.room
+            height: partCol.implicitHeight + 32
+            radius: 12
+            color: Theme.card
+            border.width: 1
+            border.color: Theme.hairline
+
+            Column {
+                id: partCol
+                x: 16; y: 16
+                width: parent.width - 32
+                spacing: 12
+
+                RowLayout {
+                    width: parent.width
+                    spacing: 10
+                    AcText {
+                        text: partCard.modelData.heading
+                        font.pixelSize: 16
+                        font.weight: Font.DemiBold
+                        Accessible.role: Accessible.Heading
+                        Accessible.name: text
+                    }
+                    Rectangle {
+                        radius: 999
+                        color: partCard.modelData.solved ? Theme.success_bg : Theme.error_bg
+                        implicitWidth: stLabel.implicitWidth + 16
+                        implicitHeight: 22
+                        AcText {
+                            id: stLabel
+                            anchors.centerIn: parent
+                            font.pixelSize: 11
+                            font.weight: Font.Medium
+                            color: partCard.modelData.solved ? Theme.success_ink : Theme.error_ink
+                            text: partCard.modelData.solved ? "Resuelto" : "Sin resolver"
+                        }
+                    }
+                    Item { Layout.fillWidth: true }
+                }
+
+                AcText {
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    font.pixelSize: 13
+                    color: Theme.secondary
+                    text: partCard.modelData.asks
+                }
+
+                // Datos heredados de apartados anteriores
+                Rectangle {
+                    visible: partCard.modelData.inherited.length > 0
+                    width: parent.width
+                    height: inhTxt.implicitHeight + 14
+                    radius: 8
+                    color: Theme.accent_soft
+                    AcText {
+                        id: inhTxt
+                        x: 10; y: 7
+                        width: parent.width - 20
+                        wrapMode: Text.WordWrap
+                        font.pixelSize: 12
+                        color: Theme.accent
+                        text: "Heredado de apartados previos: " + partCard.modelData.inherited.join(" · ")
+                    }
+                }
+
+                // Resumen verificado
+                AcText {
+                    visible: partCard.modelData.solved && partCard.modelData.summary !== ""
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    font.pixelSize: 14
+                    font.weight: Font.DemiBold
+                    color: Theme.ink
+                    text: partCard.modelData.summary
+                }
+
+                // Error fail-closed si el apartado no se pudo resolver
+                Rectangle {
+                    visible: !partCard.modelData.solved && partCard.modelData.error !== ""
+                    width: parent.width
+                    height: pErr.implicitHeight + 16
+                    radius: 8
+                    color: Theme.error_bg
+                    AcText {
+                        id: pErr
+                        x: 10; y: 8
+                        width: parent.width - 20
+                        wrapMode: Text.WordWrap
+                        font.pixelSize: 12
+                        color: Theme.error_ink
+                        text: partCard.modelData.error
+                    }
+                }
+
+                // Paso a paso (destacando cálculos previos)
+                Column {
+                    visible: partCard.modelData.steps.length > 0
+                    width: parent.width
+                    spacing: 8
+                    AcText {
+                        text: "Paso a paso"
+                        font.pixelSize: 12
+                        font.weight: Font.DemiBold
+                        color: Theme.secondary
+                    }
+                    Repeater {
+                        model: partCard.modelData.steps
+                        Rectangle {
+                            required property var modelData
+                            required property int index
+                            width: partCol.width
+                            height: stepCol.implicitHeight + 16
+                            radius: 8
+                            color: Theme.inset
+                            Column {
+                                id: stepCol
+                                x: 12; y: 8
+                                width: parent.width - 24
+                                spacing: 3
+                                RowLayout {
+                                    width: parent.width
+                                    spacing: 8
+                                    AcText {
+                                        Layout.fillWidth: true
+                                        wrapMode: Text.WordWrap
+                                        font.pixelSize: 12
+                                        font.weight: Font.DemiBold
+                                        text: (index + 1) + ". " + modelData.title
+                                    }
+                                    Rectangle {
+                                        visible: modelData.isPre
+                                        radius: 6
+                                        color: Theme.accent_soft
+                                        implicitWidth: preLbl.implicitWidth + 12
+                                        implicitHeight: 20
+                                        AcText {
+                                            id: preLbl
+                                            anchors.centerIn: parent
+                                            font.pixelSize: 10
+                                            font.weight: Font.Medium
+                                            color: Theme.accent
+                                            text: "Cálculo previo"
+                                        }
+                                    }
+                                }
+                                AcText {
+                                    visible: modelData.formula !== ""
+                                    width: parent.width
+                                    wrapMode: Text.WordWrap
+                                    font.pixelSize: 12
+                                    color: Theme.secondary
+                                    text: modelData.formula
+                                }
+                                AcText {
+                                    visible: modelData.substitution !== ""
+                                    width: parent.width
+                                    wrapMode: Text.WordWrap
+                                    font.pixelSize: 12
+                                    color: Theme.tertiary
+                                    text: modelData.substitution
+                                }
+                                AcText {
+                                    visible: modelData.result !== ""
+                                    width: parent.width
+                                    wrapMode: Text.WordWrap
+                                    font.pixelSize: 13
+                                    font.weight: Font.Medium
+                                    color: Theme.ink
+                                    text: "→ " + modelData.result
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

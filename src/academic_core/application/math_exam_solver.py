@@ -235,9 +235,79 @@ def _solve_extrema(expr: str, var: str, label: str, inherited: tuple[str, ...]) 
     )
 
 
+def _solve_matrix_chain(asks: str, ctx: dict[str, str], label: str, inherited: tuple[str, ...]) -> ExamPartResult | None:
+    """Cadena matricial: A (y opcionalmente b) -> det(A) -> A^-1 -> x = A^-1·b."""
+    low = asks.lower()
+    if not re.search(r"determinante|det\b|inversa|a\^-1|a⁻¹|sistema|a·x|ax\s*=\s*b", low):
+        return None
+    mat_str = ctx.get("mat_A")
+    if not mat_str:
+        return None
+    import ast
+    import sympy as sp
+
+    try:
+        mat = sp.Matrix(ast.literal_eval(mat_str))
+    except Exception:  # noqa: BLE001
+        return None
+    if mat.rows != mat.cols:
+        return None
+
+    src = f"apartado {label})" if label else "motor"
+    steps: list[ExamStep] = []
+    qs: list[ExamQuantity] = []
+
+    det_val = sp.simplify(mat.det())
+    det_step_src = "cálculo previo" if re.search(r"inversa|sistema|a·x|ax", low) else src
+    steps.append(ExamStep(title="Determinante det(A)", formula="det(A)", result=f"det(A) = {det_val}", source=det_step_src))
+    try:
+        det_num = float(det_val.evalf())
+    except (TypeError, ValueError):
+        det_num = None
+    qs.append(ExamQuantity("det", "det(A)", det_num if det_num is not None else str(det_val), source=det_step_src))
+
+    if re.search(r"inversa|a\^-1|a⁻¹|sistema|a·x|ax\s*=\s*b", low):
+        if det_val == 0:
+            return ExamPartResult(
+                label=label, asks=asks, solved=False, domain="maths",
+                steps=tuple(steps), inherited=inherited,
+                error="det(A) = 0: la matriz es singular y no tiene inversa.",
+            )
+        inv = mat.inv()
+        inv_txt = str(inv.tolist())
+        inv_src = "cálculo previo" if re.search(r"sistema|a·x|ax\s*=\s*b", low) else src
+        steps.append(ExamStep(title="Matriz inversa A⁻¹", formula="A⁻¹ = adj(A)/det(A)", result=inv_txt, source=inv_src))
+        qs.append(ExamQuantity("inv", "A⁻¹", inv_txt, source=inv_src))
+
+        if re.search(r"sistema|a·x|ax\s*=\s*b", low) and "vec_b" in ctx:
+            try:
+                b_vec = sp.Matrix(ast.literal_eval(ctx["vec_b"]))
+                x_vec = inv * b_vec
+                x_txt = str([str(sp.simplify(v)) for v in x_vec])
+                steps.append(ExamStep(title="Solución del sistema A·x = b", formula="x = A⁻¹·b", result=f"x = {x_txt}", source=src))
+                qs.append(ExamQuantity("x", "x", x_txt, source=src))
+            except Exception:  # noqa: BLE001
+                return None
+
+    summary = "; ".join(f"{q.label} = {q.formatted()}" for q in qs)
+    return ExamPartResult(
+        label=label, asks=asks, solved=True, domain="maths",
+        summary=summary, values=tuple(qs), steps=tuple(steps), inherited=inherited,
+    )
+
+
 def _solve_math_part(asks: str, full_text: str, ctx: dict[str, str], label: str) -> ExamPartResult:
     low = asks.lower()
     inherited: list[str] = []
+
+    if mm := _MAT_RE.search(asks):
+        ctx[f"mat_{mm[1]}"] = mm[2].strip()
+    if vm := _VEC_RE.search(asks):
+        ctx[f"vec_{vm[1]}"] = vm[2].strip()
+    if "mat_A" in ctx and not _MAT_RE.search(asks):
+        inherited.append(f"A = {ctx['mat_A']}")
+    if (mres := _solve_matrix_chain(asks, ctx, label, tuple(inherited))) is not None:
+        return mres
 
     # 1) Actualizar/extraer función local si el apartado la define
     fm = _FUNC_RE.search(asks)

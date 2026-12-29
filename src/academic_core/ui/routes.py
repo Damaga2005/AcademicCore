@@ -183,6 +183,7 @@ class History:
 NEW_ROUTES: tuple[Route, ...] = (
     Route("calendar", "calendar", "Calendario", "calendar", section=False),
     Route("labs", "labs", "Todos", "labs"),
+    Route("labs/exam", "labs", "Resolver examen completo", "labs"),
     Route("projects", "projects", "Proyectos", "projects", section=False),
     Route("projects/summary", "projects", "Resumen", "project_summary", section=False),
     Route("projects/tasks", "projects", "Tareas", "project_tasks", section=False),
@@ -262,7 +263,7 @@ RAIL: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     ("library", "Biblioteca", ("learn/library", "library/saved", "library/subject", "library/year", "learn/documents")),
     ("practice", "Practicar", ("practice/exercises", "practice/exercise", "practice/sessions",
                                "practice/plan", "errors", "learn/mastery")),
-    ("labs", "Laboratorios", ("labs", "learn/math", "learn/physics", "engineering/digital-logic",
+    ("labs", "Laboratorios", ("labs", "labs/exam", "learn/math", "learn/physics", "engineering/digital-logic",
                               "engineering/aerospace", "engineering/signals", "engineering/fourier", "engineering/convolution", "engineering/multiplex", "engineering/dft", "engineering/listen", "engineering/filter-design", "engineering/comms", "engineering/samples", "engineering/signals-drill",
                               "engineering/circuits", "engineering/transform",
                               "engineering/analysis", "engineering/lab",
