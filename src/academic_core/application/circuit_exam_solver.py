@@ -147,6 +147,41 @@ def _extract_circuit_known(text: str, existing: dict[str, float]) -> dict[str, f
         out["V_in"] = float(m[1])
     if m := re.search(r"\bV_?out\s*=\s*(\d+(?:\.\d+)?)\s*V?", s, re.I):
         out["V_out"] = float(m[1])
+    # Divisor de corriente, transformador, OpAmp, diodo, BJT, AC/trifásica, ruido térmico, S11, 555, Zener
+    if m := re.search(r"\bI_?tot\s*=\s*(\d+(?:\.\d+)?)\s*([pnuµμmkMG]?)A\b", s, re.I):
+        out["I_tot"] = float(m[1]) * _UNIT_MULT.get(m[2], 1.0)
+    if m := re.search(r"\bN_?1\s*=\s*(\d+(?:\.\d+)?)", s):
+        out["N1"] = float(m[1])
+    if m := re.search(r"\bN_?2\s*=\s*(\d+(?:\.\d+)?)", s):
+        out["N2"] = float(m[1])
+    if m := re.search(r"\bV_?1\s*=\s*(\d+(?:\.\d+)?)\s*V?", s):
+        out["V1"] = float(m[1])
+    if m := re.search(r"\bR_?f\s*=\s*(\d+(?:\.\d+)?)\s*([pnuµμmkMG]?)[Ωω]", s, re.I):
+        out["Rf"] = float(m[1]) * _UNIT_MULT.get(m[2], 1.0)
+    if m := re.search(r"\bR_?in\s*=\s*(\d+(?:\.\d+)?)\s*([pnuµμmkMG]?)[Ωω]", s, re.I):
+        out["Rin"] = float(m[1]) * _UNIT_MULT.get(m[2], 1.0)
+    if m := re.search(r"(?:β|beta)\s*=\s*(\d+(?:\.\d+)?)", s, re.I):
+        out["beta_bjt"] = float(m[1])
+    if m := re.search(r"\bI_?B\s*=\s*(\d+(?:\.\d+)?)\s*([pnuµμmkMG]?)A\b", s):
+        out["I_B"] = float(m[1]) * _UNIT_MULT.get(m[2], 1.0)
+    if m := re.search(r"\bV_?(?:gamma|γ)\s*=\s*(\d+(?:\.\d+)?)\s*V?", s, re.I):
+        out["V_gamma"] = float(m[1])
+    if m := re.search(r"\bV_?rms\s*=\s*(\d+(?:\.\d+)?)\s*V?", s, re.I):
+        out["V_rms"] = float(m[1])
+    if m := re.search(r"\bI_?rms\s*=\s*(\d+(?:\.\d+)?)\s*([mµu]?)A\b", s, re.I):
+        out["I_rms"] = float(m[1]) * _UNIT_MULT.get(m[2], 1.0)
+    if m := re.search(r"(?:cos\s*\(?φ\)?|fp|factor\s+de\s+potencia)\s*(?:de|=)?\s*(\d+(?:\.\d+)?)", s, re.I):
+        out["pf"] = float(m[1])
+    if m := re.search(r"\|?S_?11\|?\s*=\s*(\d+(?:\.\d+)?)", s, re.I):
+        out["S11_mag"] = float(m[1])
+    if m := re.search(r"\bV_?Z\s*=\s*(\d+(?:\.\d+)?)\s*V?", s):
+        out["V_Z"] = float(m[1])
+    if m := re.search(r"\bI_?Z\s*=\s*(\d+(?:\.\d+)?)\s*([mµu]?)A\b", s):
+        out["I_Z"] = float(m[1]) * _UNIT_MULT.get(m[2], 1.0)
+    if m := re.search(r"\bI_?L\s*=\s*(\d+(?:\.\d+)?)\s*([mµu]?)A\b", s):
+        out["I_L"] = float(m[1]) * _UNIT_MULT.get(m[2], 1.0)
+    if m := re.search(r"\bf\s*=\s*(\d+(?:\.\d+)?)\s*([kMG]?)Hz\b", s, re.I):
+        out["f"] = float(m[1]) * _UNIT_MULT.get(m[2], 1.0)
     return out
 
 
@@ -156,14 +191,14 @@ def _detect_circuit_targets(asks: str) -> list[str]:
     checks = (
         ("Vth", r"v_?th|tensi[oó]n\s+de\s+th[eé]venin|equivalente\s+de\s+th[eé]venin"),
         ("Rth", r"r_?th|resistencia\s+de\s+th[eé]venin|equivalente\s+de\s+th[eé]venin"),
-        ("I_L", r"i_?l\b|corriente\s+en\s+(?:la\s+)?carga"),
+        ("I_L", r"\bi_l\b|corriente\s+en\s+(?:la\s+)?carga"),
         ("V_L", r"v_?l\b|tensi[oó]n\s+en\s+(?:la\s+)?carga"),
         ("P_L", r"p_?l\b|potencia\s+en\s+(?:la\s+)?carga"),
         ("P_max", r"m[aá]xima\s+potencia"),
         ("V", r"\btensi[oó]n\b|\bvoltaje\b"),
         ("I", r"\bcorriente\b(?!\s+(?:de\s+drenador|en\s+(?:la\s+)?carga))|\bintensidad\b"),
         ("R", r"\bresistencia\b"),
-        ("P", r"\bpotencia\b(?!\s+(?:incidente|reflejada|transmitida|en\s+la\s+carga|m[aá]xima))"),
+        ("P", r"(?<!factor\sde\s)\bpotencia\b(?!\s+(?:incidente|reflejada|transmitida|en\s+la\s+carga|m[aá]xima|aparente|activa|reactiva))"),
         ("E_Wh", r"\bwh\b|vatios[- ]?hora"),
         ("E_J", r"\benerg[ií]a\b(?!\s+en\s+wh)"),
         ("Gamma_L", r"reflexi[oó]n|gamma"),
@@ -184,6 +219,23 @@ def _detect_circuit_targets(asks: str) -> list[str]:
         ("D_buck", r"ciclo\s+de\s+trabajo.*buck|\bbuck\b"),
         ("D_boost", r"ciclo\s+de\s+trabajo.*boost|\bboost\b"),
         ("Z_q", r"cuarto\s+de\s+onda|λ/4|z_?λ/4|adaptador"),
+        ("I_R1", r"divisor\s+de\s+corriente|corriente\s+en\s+r_?1|\bi_?1\b"),
+        ("V2", r"tensi[oó]n\s+secundaria|\bv_?2\b"),
+        ("Z_ref", r"impedancia\s+reflejada|z_?ref"),
+        ("P_dBm", r"\bdbm\b"),
+        ("Av_inv", r"inversor(?!.*no)"),
+        ("Av_noninv", r"no\s+inversor"),
+        ("I_D", r"corriente\s+del\s+diodo|diodo.*\bi_?d\b"),
+        ("I_C", r"corriente\s+de\s+colector|\bi_?c\b"),
+        ("gm_bjt", r"transconductancia\s+(?:del\s+)?bjt"),
+        ("X_L", r"reactancia\s+inductiva|\bx_?l\b"),
+        ("X_C", r"reactancia\s+capacitiva|\bx_?c\b"),
+        ("S_VA", r"potencia\s+aparente"),
+        ("P_ac", r"potencia\s+activa"),
+        ("Q_var", r"potencia\s+reactiva"),
+        ("S21_mag", r"\|?s_?21\|?"),
+        ("IL_dB", r"p[eé]rdidas?\s+de\s+inserci[oó]n|\bil\b"),
+        ("R_s_zener", r"resistencia\s+limitadora|zener"),
     )
     for key, pat in checks:
         if re.search(pat, low):

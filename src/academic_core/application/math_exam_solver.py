@@ -14,6 +14,7 @@ from academic_core.application import math_detect as MD
 from academic_core.application import math_solver as MS
 from academic_core.application.deductive_chain import Law, deduce
 from academic_core.application.exam_laws_extended import PPE_LAWS_EXTENDED
+from academic_core.application.exam_laws_wave2 import MIXED_LAWS_WAVE2
 from academic_core.application.exam_solver import (
     ExamPartResult,
     ExamQuantity,
@@ -48,7 +49,7 @@ _PROB_LAWS: tuple[Law, ...] = (
         "P(X = k) = e^(−λ)·λ^k / k!",
         lambda s: math.exp(-s["lam_p"]) * (s["lam_p"] ** int(round(s["k_p"]))) / math.factorial(int(round(s["k_p"])))
         if s["lam_p"] > 0 and 0 <= int(round(s["k_p"])) <= 100 else None),
-) + PPE_LAWS_EXTENDED
+) + PPE_LAWS_EXTENDED + tuple(l for l in MIXED_LAWS_WAVE2 if l.id in ("clt_se", "ci95_me", "binary_entropy", "doubling_time"))
 
 _FUNC_RE = re.compile(r"\b([fgh])\s*\(\s*([a-zA-Z])\s*\)\s*=\s*([^,.;?\n]+)")
 _AT_X_RE = re.compile(r"(?i)\ben\s+([a-zA-Z])\s*=\s*([-+]?\d+(?:[.,]\d+)?(?:/\d+)?)")
@@ -110,6 +111,15 @@ def _extract_prob_known(text: str, base: dict[str, float]) -> dict[str, float]:
     if mu := re.search(r"(?i)\bU(?:niforme)?\s*\(\s*([-+]?[0-9]+(?:[.,][0-9]+)?)\s*[,;]\s*([-+]?[0-9]+(?:[.,][0-9]+)?)\s*\)", text):
         out["a_unif"] = float(mu[1].replace(",", "."))
         out["b_unif"] = float(mu[2].replace(",", "."))
+    # 4) TLC (sigma, n_samp), entropía binaria H(p) y tasa r
+    if ms := re.search(r"(?i)(?:σ|sigma|desviaci[oó]n)\s*=\s*([0-9]+(?:[.,][0-9]+)?)", text):
+        out["sigma"] = float(ms[1].replace(",", "."))
+    if mn := re.search(r"(?i)(?:muestra\s+de\s+|n\s*=\s*)(\d+)", text):
+        out["n_samp"] = float(mn[1])
+    if mp := re.search(r"(?i)\bp\s*=\s*(0(?:[.,]\d+)?|1(?:[.,]0+)?)\b", text):
+        out.setdefault("p_bin", float(mp[1].replace(",", ".")))
+    if mr := re.search(r"(?i)\br\s*=\s*([0-9]+(?:[.,][0-9]+)?)\b", text):
+        out["r_rate"] = float(mr[1].replace(",", "."))
     return out
 
 
@@ -135,6 +145,14 @@ def _detect_prob_targets(asks: str) -> list[str]:
             targets.append("P_pois_k")
         else:
             targets.append("P_X_k")
+    if re.search(r"error\s+est[aá]ndar|tlc|σ_?x", low):
+        targets.append("se_mean")
+    if re.search(r"margen\s+de\s+error|intervalo\s+de\s+confianza|ic\s*95", low):
+        targets.append("ME_95")
+    if re.search(r"entrop[ií]a|h\s*\(\s*p\s*\)", low):
+        targets.append("H_bin")
+    if re.search(r"tiempo\s+de\s+duplicaci[oó]n", low):
+        targets.append("t_double")
     return targets
 
 
@@ -684,7 +702,7 @@ def solve_exam_math(text: str) -> ExamSolution:
     for p in found_parts:
         local_prob = _extract_prob_known(p.asks, prob_known)
         prob_targets = _detect_prob_targets(p.asks)
-        if prob_targets and any(k in local_prob for k in ("P_A", "n_bin", "lam_p", "mu_norm", "lam_exp", "a_unif")):
+        if prob_targets and any(k in local_prob for k in ("P_A", "n_bin", "lam_p", "mu_norm", "lam_exp", "a_unif", "sigma", "p_bin", "r_rate")):
             # Ajustar targets genéricos según la distribución presente
             adj_targets = []
             for t in prob_targets:

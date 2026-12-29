@@ -231,3 +231,27 @@ def test_natural_language_solve_exam_wired_for_extended_laws():
     vlnk = {q.key: q.value for q in s_lnk.parts[0].values}
     assert vlnk["Prx_dBW"] == pytest.approx(-100.0, rel=1e-5)
     assert len(s_lnk.parts[0].steps) >= 3
+
+    # Nuevas cadenas multi-salto en texto libre (Carnot, Radiactivo 2-hop, Parámetros S 2-hop, Potencia AC 2-hop, TLC->IC95 2-hop, Entropía)
+    s_rad = solve_exam("Una muestra radiactiva tiene N0 = 1000 y semivida t_half = 10 s. Calcula N(t) tras 20 s.", "physics")
+    assert s_rad.all_solved is True and any(math.isclose(q.value, 250.0, rel_tol=1e-4) for q in s_rad.parts[0].values if isinstance(q.value, float))
+
+    s_car = solve_exam("Una máquina térmica opera entre foco caliente 600 K y foco frío 300 K. Calcula el rendimiento máximo de Carnot.", "physics")
+    assert s_car.all_solved is True and s_car.parts[0].values[0].value == pytest.approx(0.5, rel=1e-5)
+
+    s_sp = solve_exam("Una red sin pérdidas tiene |S11| = 0.6. Calcula |S21| y las pérdidas de inserción IL.", "circuits")
+    assert s_sp.all_solved is True
+    vsp = {q.key: q.value for q in s_sp.parts[0].values}
+    assert vsp["S21_mag"] == pytest.approx(0.8, rel=1e-5)
+
+    s_ac = solve_exam("Una carga AC tiene V_rms = 230 V, I_rms = 10 A y factor de potencia 0.8. Calcula la potencia aparente, la potencia activa y la potencia reactiva.", "circuits")
+    assert s_ac.all_solved is True
+    vac = {q.key: q.value for q in s_ac.parts[0].values}
+    assert vac["P_ac"] == pytest.approx(1840.0, rel=1e-5) and vac["Q_var"] == pytest.approx(1380.0, rel=1e-4)
+
+    s_tlc = solve_exam("Una muestra de 100 datos tiene desviación = 10. Calcula el margen de error del intervalo de confianza IC 95.", "maths")
+    assert s_tlc.all_solved is True
+    assert any(math.isclose(q.value, 1.96, rel_tol=1e-2) for q in s_tlc.parts[0].values if isinstance(q.value, float))
+
+    s_ent = solve_exam("Una fuente binaria tiene p = 0.5. Calcula la entropía de Shannon H(p).", "maths")
+    assert s_ent.all_solved is True and s_ent.parts[0].values[0].value == pytest.approx(1.0, rel=1e-5)

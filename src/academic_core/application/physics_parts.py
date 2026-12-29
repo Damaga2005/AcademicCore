@@ -174,6 +174,43 @@ def _extract_physics_known(text: str, existing: dict[str, float]) -> dict[str, f
         out["dt0"] = float(m[1])
     if m := re.search(rf"(?:L_?0|longitud\s+propia)\s*(?:de|=)?\s*{_PHYS_NUM}\s*(km|cm|mm|m)\b", s, re.I):
         out["L0"] = float(m[1]) * _len_u[m[2].lower()]
+    # Snell, Doppler, Gas ideal, Carnot, Condensador, Solenoide, Fotoeléctrico, Radiactivo, Fluidos, Piel, Wien, Péndulo
+    if m := re.search(rf"(?:[aá]ngulo\s+de\s+incidencia|θ_?1|theta_?1)\s*(?:de|=)?\s*{_PHYS_NUM}\s*°?", s, re.I):
+        out["theta1_deg"] = float(m[1])
+    if m := re.search(rf"(\d+(?:\.\d+)?)\s*mol(?:es)?\b", s, re.I):
+        out["n_mol"] = float(m[1])
+    if m := re.search(rf"(?:T_?c|T_?hot|foco\s+caliente)\s*(?:de|=)?\s*{_PHYS_NUM}\s*K\b", s, re.I):
+        out["T_hot"] = float(m[1])
+    if m := re.search(rf"(?:T_?f|T_?cold|foco\s+fr[ií]o)\s*(?:de|=)?\s*{_PHYS_NUM}\s*K\b", s, re.I):
+        out["T_cold"] = float(m[1])
+    if "T_K" not in out and (m := re.search(rf"\bT\s*=\s*{_PHYS_NUM}\s*K\b", s)):
+        out["T_K"] = float(m[1])
+    if m := re.search(rf"\bV\s*=\s*{_PHYS_NUM}\s*m[³3]\b", s, re.I):
+        out["V_m3"] = float(m[1])
+    if m := re.search(rf"(?:[aá]rea|A)\s*(?:de|=)?\s*{_PHYS_NUM}\s*m[²2]\b", s, re.I):
+        out["A_m2"] = float(m[1])
+    if m := re.search(rf"(?:separaci[oó]n|distancia\s+entre\s+placas|d)\s*(?:de|=)?\s*{_PHYS_NUM}\s*(cm|mm|m)\b", s, re.I):
+        out["d_m"] = float(m[1]) * _len_u[m[2].lower()]
+    if m := re.search(rf"(?:funci[oó]n\s+de\s+trabajo|φ|phi)\s*(?:de|=)?\s*{_PHYS_NUM}\s*eV\b", s, re.I):
+        out["phi_eV"] = float(m[1])
+    if "f_hz" in out:
+        out.setdefault("f", out["f_hz"])
+    if m := re.search(rf"(?:semivida|t_?(?:1/2|half))\s*(?:de|=)?\s*{_PHYS_NUM}\s*s\b", s, re.I):
+        out["t_half"] = float(m[1])
+    if m := re.search(rf"(?:tras|despu[eé]s\s+de|al\s+cabo\s+de)\s+{_PHYS_NUM}\s*s\b", s, re.I):
+        out["t"] = float(m[1])
+    if m := re.search(rf"\bN_?0\s*=\s*{_PHYS_NUM}", s):
+        out["N0"] = float(m[1])
+    if m := re.search(rf"(?:p[eé]ndulo[^.\d]{{0,25}}L\s*=\s*|longitud\s+del\s+p[eé]ndulo\s*(?:de|=)?\s*){_PHYS_NUM}\s*(cm|mm|m)\b", s, re.I):
+        out["L_pend"] = float(m[1]) * _len_u[m[2].lower()]
+    if m := re.search(rf"(?:conductividad|σ|sigma)\s*(?:de|=)?\s*(\d+(?:\.\d+)?(?:e[+-]?\d+)?)\s*S/m\b", s, re.I):
+        out["sigma_cond"] = float(m[1])
+    if m := re.search(rf"(?:emisividad|ε)\s*(?:de|=)?\s*{_PHYS_NUM}", s, re.I):
+        out["eps_rad"] = float(m[1])
+    if m := re.search(rf"(?:densidad|ρ)\s*(?:de|=)?\s*{_PHYS_NUM}\s*kg/m[³3]\b", s, re.I):
+        out["rho_f"] = float(m[1])
+    if m := re.search(rf"(?:volumen\s+sumergido|V_?sum)\s*(?:de|=)?\s*{_PHYS_NUM}\s*m[³3]\b", s, re.I):
+        out["V_sub"] = float(m[1])
     return out
 
 
@@ -212,6 +249,20 @@ def _detect_physics_targets(asks: str) -> list[str]:
         ("gamma_rel", r"factor\s+de\s+lorentz|γ"),
         ("dt_rel", r"dilataci[oó]n\s+temporal|Δt(?!_?0)"),
         ("L_rel", r"contracci[oó]n\s+de\s+longitud"),
+        ("theta2_deg", r"snell|[aá]ngulo\s+refractado|θ_?2"),
+        ("P_Pa", r"presi[oó]n"),
+        ("U_gas", r"energ[ií]a\s+interna"),
+        ("eta_carnot", r"carnot|rendimiento\s+m[aá]ximo"),
+        ("C_F", r"\bcapacidad\b"),
+        ("U_cap", r"energ[ií]a\s+(?:almacenada|del\s+condensador)"),
+        ("Ek_photo_eV", r"fotoel[eé]ctric|energ[ií]a\s+cin[eé]tica\s+m[aá]xima"),
+        ("lambda_dB", r"de\s+broglie"),
+        ("N_t", r"desintegraci[oó]n|radiactiv|n\(t\)"),
+        ("E_buoy", r"empuje|arqu[ií]medes"),
+        ("delta_skin", r"efecto\s+piel|skin\s+depth|profundidad\s+de\s+penetraci[oó]n"),
+        ("P_rad", r"stefan|potencia\s+radiada"),
+        ("lambda_wien", r"wien|λ_?max"),
+        ("T_pend", r"per[ií]odo.*p[eé]ndulo|p[eé]ndulo.*per[ií]odo"),
     )
     for key, pat in checks:
         if re.search(pat, low):
@@ -404,7 +455,7 @@ def solve_exam_physics(text: str) -> ExamSolution:
         #    probar primero el motor deductivo encadenado si resuelve todos los objetivos pedidos.
         src = f"apartado {p.label})" if p.label else "motor"
         ded_res: ExamPartResult | None = None
-        if targets and any(t in ("P_util", "P_elec", "I", "E_elec", "E_Wh", "p_lin", "v_luz", "lambda_m", "k_rad_m", "eta_medio", "theta_B", "theta_c", "E0", "H0", "S_media", "E_foton_eV", "s_img", "M_lens", "P_diop", "fc_wg", "NA_fiber", "V_fiber", "gamma_rel", "dt_rel", "L_rel") for t in targets):
+        if targets and any(t in ("P_util", "P_elec", "I", "E_elec", "E_Wh", "p_lin", "v_luz", "lambda_m", "k_rad_m", "eta_medio", "theta_B", "theta_c", "E0", "H0", "S_media", "E_foton_eV", "s_img", "M_lens", "P_diop", "fc_wg", "NA_fiber", "V_fiber", "gamma_rel", "dt_rel", "L_rel", "theta2_deg", "P_Pa", "U_gas", "eta_carnot", "C_F", "U_cap", "Ek_photo_eV", "lambda_dB", "N_t", "E_buoy", "delta_skin", "P_rad", "lambda_wien", "T_pend") for t in targets):
             ded = deduce(local_known, targets, _PHYSICS_LAWS, part_source=src)
             if not ded.missing and ded.steps:
                 inh = tuple(accumulated) if (accumulated and not override) else ()
