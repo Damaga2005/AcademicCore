@@ -15,6 +15,7 @@ import re
 from academic_core.application import circuit_tools as CT
 from academic_core.application import statement_tools as ST
 from academic_core.application.deductive_chain import Law, deduce
+from academic_core.application.exam_laws_advanced import CIRCUIT_LAWS_ADVANCED
 from academic_core.application.exam_laws_extended import CIRCUIT_LAWS_EXTENDED
 from academic_core.application.exam_laws_wave2 import CIRCUIT_LAWS_WAVE2
 from academic_core.application.exam_solver import (
@@ -90,7 +91,7 @@ _CIRCUIT_LAWS: tuple[Law, ...] = (
         lambda s: -s["R2"] / s["R1"] if s["R1"] > 0 else None),
     Law("av_opamp_noinv", "Ganancia de AO no inversor", ("R1", "R2"), "Av_noinv", "A_v (no inv)", "", "A_v = 1 + R_2 / R_1",
         lambda s: 1.0 + s["R2"] / s["R1"] if s["R1"] > 0 else None),
-) + CIRCUIT_LAWS_EXTENDED + CIRCUIT_LAWS_WAVE2
+) + CIRCUIT_LAWS_EXTENDED + CIRCUIT_LAWS_WAVE2 + CIRCUIT_LAWS_ADVANCED
 
 _UNIT_MULT = {"p": 1e-12, "n": 1e-9, "u": 1e-6, "µ": 1e-6, "μ": 1e-6, "m": 1e-3, "": 1.0, "k": 1e3, "M": 1e6, "G": 1e9}
 
@@ -193,6 +194,22 @@ def _extract_circuit_known(text: str, existing: dict[str, float]) -> dict[str, f
         out["IL_dB"] = float(m[1])
     if m := re.search(r"([-+]?\d+(?:\.\d+)?)\s*dBm\b", s, re.I):
         out["P_dBm"] = float(m[1])
+    # Semiconductores avanzados: Shockley (I_S, V_D, n) y MOSFET triodo (K_mos, V_ov, V_DS)
+    if m := re.search(r"\bI_?S\s*=\s*(\d+(?:\.\d+)?(?:e[+-]?\d+)?)\s*([pnuµμm]?)A\b", s):
+        out["I_S"] = float(m[1]) * _UNIT_MULT.get(m[2], 1.0)
+    if m := re.search(r"\bV_?D\s*=\s*(\d+(?:\.\d+)?)\s*V\b", s):
+        out["V_D"] = float(m[1])
+    if m := re.search(r"\bn\s*=\s*(\d+(?:\.\d+)?)\b", s) and "I_S" in out:
+        if mn := re.search(r"\bn\s*=\s*(\d+(?:\.\d+)?)\b", s):
+            out["n_id"] = float(mn[1])
+    elif "I_S" in out:
+        out.setdefault("n_id", 1.0)
+    if m := re.search(r"\bV_?ov\s*=\s*(\d+(?:\.\d+)?)\s*V\b", s, re.I):
+        out["V_ov"] = float(m[1])
+    if m := re.search(r"\bV_?DS\s*=\s*(\d+(?:\.\d+)?)\s*V\b", s, re.I):
+        out["V_DS"] = float(m[1])
+    if "K_mos" not in out and (m := re.search(r"\bK\s*=\s*(\d+(?:\.\d+)?)\s*(m?)A/V[²2]", s, re.I)):
+        out["K_mos"] = float(m[1]) * (1e-3 if m[2].lower() == "m" else 1.0)
     return out
 
 
@@ -207,8 +224,8 @@ def _detect_circuit_targets(asks: str) -> list[str]:
         ("P_L", r"p_?l\b|potencia\s+en\s+(?:la\s+)?carga"),
         ("P_max", r"m[aá]xima\s+potencia"),
         ("V", r"\btensi[oó]n\b|\bvoltaje\b"),
-        ("I", r"\bcorriente\b(?!\s+(?:de\s+drenador|en\s+(?:la\s+)?carga))|\bintensidad\b"),
-        ("R", r"\bresistencia\b"),
+        ("I", r"\bcorriente\b(?!\s+(?:de\s+drenador|en\s+(?:la\s+)?carga|en\s+zona\s+triodo|del\s+diodo|de\s+colector))|\bintensidad\b"),
+        ("R", r"\bresistencia\b(?!\s+(?:de\s+canal|din[aá]mica|limitadora|de\s+th[eé]venin))"),
         ("P", r"(?<!factor\sde\s)\bpotencia\b(?!\s+(?:incidente|reflejada|transmitida|en\s+la\s+carga|m[aá]xima|aparente|activa|reactiva))"),
         ("E_Wh", r"\bwh\b|vatios[- ]?hora"),
         ("E_J", r"\benerg[ií]a\b(?!\s+en\s+wh)"),
@@ -226,7 +243,7 @@ def _detect_circuit_targets(asks: str) -> list[str]:
         ("Q_rlc", r"factor\s+de\s+calidad|\bq\b"),
         ("BW_rlc", r"ancho\s+de\s+banda|\bbw\b"),
         ("F_tot", r"factor\s+de\s+ruido|friis"),
-        ("NF_tot_dB", r"figura\s+de\s+ruido|\bnf\b"),
+        ("NF_tot_dB", r"figura\s+de\s+ruido|(?<![0-9.,]\s)\bnf\b"),
         ("D_buck", r"ciclo\s+de\s+trabajo.*buck|\bbuck\b"),
         ("D_boost", r"ciclo\s+de\s+trabajo.*boost|\bboost\b"),
         ("Z_q", r"cuarto\s+de\s+onda|λ/4|z_?λ/4|adaptador"),
@@ -251,6 +268,19 @@ def _detect_circuit_targets(asks: str) -> list[str]:
         ("L", r"\binductancia\b|bobina\s+l\b"),
         ("pf", r"factor\s+de\s+potencia|cos\s*\(?φ\)?"),
         ("S11_mag", r"\|?s_?11\|?"),
+        ("alpha_rlc", r"factor\s+de\s+amortiguamiento|\bα\b|\balpha\b"),
+        ("w0_rlc", r"frecuencia\s+natural|\bω_?0\b"),
+        ("zeta_rlc", r"coeficiente\s+de\s+amortiguamiento|\bζ\b|\bzeta\b"),
+        ("wd_rlc", r"frecuencia\s+amortiguada|\bω_?d\b"),
+        ("Mp_pct", r"sobreimpulso|\bm_?p\b"),
+        ("tp_s", r"tiempo\s+de\s+pico|\bt_?p\b"),
+        ("H_mag", r"m[oó]dulo.*\|h|\|h\(j"),
+        ("H_dB", r"ganancia\s+en\s+db|bode.*db"),
+        ("phase_deg", r"fase\s+de\s+transferencia|∠h|\bfase\b.*bode"),
+        ("I_D_sh", r"shockley|corriente.*diodo.*shockley"),
+        ("r_d", r"resistencia\s+din[aá]mica|\br_?d\b"),
+        ("ID_triode", r"triodo|zona\s+[oó]hmica"),
+        ("r_on", r"resistencia\s+de\s+canal|\br_?on\b"),
     )
     for key, pat in checks:
         if re.search(pat, low):
@@ -492,7 +522,7 @@ def _solve_circuit_part(
     # 1) Si el apartado pide varias magnitudes encadenadas (p.ej. R, P, t -> I, V, E_Wh; o Z0, ZL, P_inc -> Γ, ROE, P_ref, P_trans),
     #    resolverlas todas de una vez con el motor deductivo encadenado
     targets = _detect_circuit_targets(asks)
-    if len(targets) >= 2 and any(t in ("E_J", "E_Wh", "P_ref", "P_trans", "I", "V", "I_L", "P_L") for t in targets):
+    if len(targets) >= 2 and any(t in ("E_J", "E_Wh", "P_ref", "P_trans", "I", "V", "I_L", "P_L", "H_dB") for t in targets):
         ded = deduce(work_si, targets, _CIRCUIT_LAWS, part_source=src)
         if not ded.missing and ded.steps:
             if not override:

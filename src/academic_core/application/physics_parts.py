@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from academic_core.application import physics_desk as P
 from academic_core.application import physics_detect as D
 from academic_core.application.deductive_chain import Law, deduce
+from academic_core.application.exam_laws_advanced import PHYSICS_LAWS_ADVANCED
 from academic_core.application.exam_laws_extended import PHYSICS_LAWS_EXTENDED
 from academic_core.application.exam_laws_wave2 import PHYSICS_LAWS_WAVE2
 from academic_core.application.exam_solver import (
@@ -93,7 +94,7 @@ _PHYSICS_LAWS: tuple[Law, ...] = (
         lambda s: s["E0"] / s["eta_medio"] if s["eta_medio"] > 0 else None),
     Law("E_foton", "Energía del fotón", ("f_hz",), "E_foton_eV", "E_fotón", "eV", "E = h·f / q_e",
         lambda s: (6.62607015e-34 * s["f_hz"]) / 1.602176634e-19 if s["f_hz"] > 0 else None),
-) + PHYSICS_LAWS_EXTENDED + PHYSICS_LAWS_WAVE2
+) + PHYSICS_LAWS_EXTENDED + PHYSICS_LAWS_WAVE2 + PHYSICS_LAWS_ADVANCED
 
 _PHYS_NUM = r"(\d+(?:[.,]\d+)?)"
 
@@ -211,6 +212,29 @@ def _extract_physics_known(text: str, existing: dict[str, float]) -> dict[str, f
         out["rho_f"] = float(m[1])
     if m := re.search(rf"(?:volumen\s+sumergido|V_?sum)\s*(?:de|=)?\s*{_PHYS_NUM}\s*m[³3]\b", s, re.I):
         out["V_sub"] = float(m[1])
+    # Avanzadas: tiro parabólico 2D, rozamiento, choques 1D, dinámica rotacional
+    if m := re.search(rf"(?:v_?0|velocidad\s+inicial)\s*(?:de|=)?\s*{_PHYS_NUM}\s*m/s\b", s, re.I):
+        out["v0"] = float(m[1])
+    if m := re.search(rf"(?:[aá]ngulo|inclinaci[oó]n|θ|theta)\s*(?:de|=)?\s*{_PHYS_NUM}\s*°", s, re.I):
+        ang = float(m[1])
+        if re.search(r"plano\s+inclinado|rampa", s, re.I):
+            out["theta_plano_deg"] = ang
+        else:
+            out["theta_deg"] = ang
+    if m := re.search(rf"(?:coeficiente\s+de\s+rozamiento|μ|mu)\s*(?:de|=)?\s*{_PHYS_NUM}", s, re.I):
+        out["mu_fric"] = float(m[1])
+    if m := re.search(rf"\bm_?1\s*=\s*{_PHYS_NUM}\s*kg\b", s, re.I):
+        out["m1"] = float(m[1])
+    if m := re.search(rf"\bm_?2\s*=\s*{_PHYS_NUM}\s*kg\b", s, re.I):
+        out["m2"] = float(m[1])
+    if m := re.search(rf"\bv_?1\s*=\s*([-+]?\d+(?:\.\d+)?)\s*m/s\b", s, re.I):
+        out["v1_c"] = float(m[1])
+    if m := re.search(rf"\bv_?2\s*=\s*([-+]?\d+(?:\.\d+)?)\s*m/s\b", s, re.I):
+        out["v2_c"] = float(m[1])
+    if m := re.search(rf"(?:disco|cilindro)[^.]{{0,50}}R\s*=\s*{_PHYS_NUM}\s*(cm|mm|m)\b", s, re.I):
+        out["R_rot"] = float(m[1]) * _len_u[m[2].lower()]
+    if m := re.search(rf"(?:par|torque|momento\s+de\s+fuerza|τ)\s*(?:de|=)?\s*{_PHYS_NUM}\s*N[·\*]?m\b", s, re.I):
+        out["tau_nm"] = float(m[1])
     return out
 
 
@@ -219,8 +243,8 @@ def _detect_physics_targets(asks: str) -> list[str]:
     targets: list[str] = []
     checks = (
         ("E_p", r"energ[ií]a\s+potencial|trabajo\s+de\s+elevaci[oó]n"),
-        ("E_k", r"energ[ií]a\s+cin[eé]tica"),
-        ("v", r"velocidad(?!\s+(?:de\s+fase|de\s+la\s+luz|de\s+propagaci[oó]n))"),
+        ("E_k", r"energ[ií]a\s+cin[eé]tica(?!\s+rotacional)"),
+        ("v", r"velocidad(?!\s+(?:de\s+fase|de\s+la\s+luz|de\s+propagaci[oó]n|angular))"),
         ("v_luz", r"velocidad\s+(?:de\s+fase|de\s+la\s+luz|de\s+propagaci[oó]n)"),
         ("t", r"cu[aá]nto\s+tarda|tiempo\s+(?:de\s+ca[ií]da|que\s+tarda)"),
         ("h", r"altura"),
@@ -266,6 +290,20 @@ def _detect_physics_targets(asks: str) -> list[str]:
         ("t", r"\btiempo\s+transcurrido|\bcu[aá]nto\s+tiempo|\bt\b(?=\s+para)"),
         ("t_half", r"semivida|per[ií]odo\s+de\s+semidesintegraci[oó]n"),
         ("L_pend", r"longitud\s+del\s+p[eé]ndulo"),
+        ("t_vuelo", r"tiempo\s+de\s+vuelo"),
+        ("h_max", r"altura\s+m[aá]xima"),
+        ("R_alcance", r"\balcance\b"),
+        ("F_roz", r"fuerza\s+de\s+rozamiento"),
+        ("a_plano", r"aceleraci[oó]n\s+(?:neta|en\s+el\s+plano)"),
+        ("v_inel", r"velocidad\s+final.*inel[aá]stic|choque\s+inel[aá]stic.*velocidad"),
+        ("dEk_coll", r"energ[ií]a\s+(?:disipada|perdida).*choque"),
+        ("v1_el", r"choque\s+el[aá]stico.*v_?1'|velocidad(?:es)?\s+final(?:es)?.*el[aá]stico"),
+        ("v2_el", r"choque\s+el[aá]stico.*v_?2'|velocidad(?:es)?\s+final(?:es)?.*el[aá]stico"),
+        ("I_rot", r"momento\s+de\s+inercia"),
+        ("alpha_rot", r"aceleraci[oó]n\s+angular"),
+        ("omega_rot", r"velocidad\s+angular"),
+        ("L_ang", r"momento\s+angular"),
+        ("Ek_rot", r"energ[ií]a\s+cin[eé]tica\s+rotacional"),
     )
     for key, pat in checks:
         if re.search(pat, low):
@@ -458,7 +496,7 @@ def solve_exam_physics(text: str) -> ExamSolution:
         #    probar primero el motor deductivo encadenado si resuelve todos los objetivos pedidos.
         src = f"apartado {p.label})" if p.label else "motor"
         ded_res: ExamPartResult | None = None
-        if targets and any(t in ("P_util", "P_elec", "I", "E_elec", "E_Wh", "p_lin", "v_luz", "lambda_m", "k_rad_m", "eta_medio", "theta_B", "theta_c", "E0", "H0", "S_media", "E_foton_eV", "s_img", "M_lens", "P_diop", "fc_wg", "NA_fiber", "V_fiber", "gamma_rel", "dt_rel", "L_rel", "theta2_deg", "P_Pa", "U_gas", "eta_carnot", "C_F", "U_cap", "Ek_photo_eV", "lambda_dB", "N_t", "E_buoy", "delta_skin", "P_rad", "lambda_wien", "T_pend") for t in targets):
+        if targets and any(t in ("P_util", "P_elec", "I", "E_elec", "E_Wh", "p_lin", "v_luz", "lambda_m", "k_rad_m", "eta_medio", "theta_B", "theta_c", "E0", "H0", "S_media", "E_foton_eV", "s_img", "M_lens", "P_diop", "fc_wg", "NA_fiber", "V_fiber", "gamma_rel", "dt_rel", "L_rel", "theta2_deg", "P_Pa", "U_gas", "eta_carnot", "C_F", "U_cap", "Ek_photo_eV", "lambda_dB", "N_t", "E_buoy", "delta_skin", "P_rad", "lambda_wien", "T_pend", "t_vuelo", "h_max", "R_alcance", "F_roz", "a_plano", "v_inel", "dEk_coll", "v1_el", "v2_el", "I_rot", "alpha_rot", "omega_rot", "L_ang", "Ek_rot") for t in targets):
             ded = deduce(local_known, targets, _PHYSICS_LAWS, part_source=src)
             if not ded.missing and ded.steps:
                 inh = tuple(accumulated) if (accumulated and not override) else ()

@@ -475,6 +475,7 @@ def _solve_prob_chain(asks: str, full_text: str, label: str, inherited: tuple[st
     )
 
 
+from academic_core.application.math_exam_advanced import solve_advanced_math_part
 from academic_core.application.math_exam_proofs import try_formal_proof_or_identity
 
 
@@ -653,6 +654,9 @@ def _solve_math_part(asks: str, full_text: str, ctx: dict[str, str], label: str)
                     )
             except AcademicCoreError:
                 pass
+
+    if (adv_res := solve_advanced_math_part(asks, full_text, ctx, label, tuple(inherited))) is not None:
+        return adv_res
 
     # 3) Respaldo general: detector + motor real de Matemáticas
     for candidate in (asks, full_text):

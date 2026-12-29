@@ -14,6 +14,7 @@ import re
 from academic_core.application import discrete_system as DS
 from academic_core.application import sampling_study as SS
 from academic_core.application.deductive_chain import Law, deduce
+from academic_core.application.exam_laws_advanced import SIGNALS_LAWS_ADVANCED
 from academic_core.application.exam_laws_extended import SIGNALS_LAWS_EXTENDED
 from academic_core.application.exam_laws_wave2 import MIXED_LAWS_WAVE2
 from academic_core.application.exam_solver import (
@@ -46,7 +47,7 @@ _SIGNALS_LAWS: tuple[Law, ...] = (
         lambda s: s["k_bin"] / s["N_dft"] if s["N_dft"] > 0 else None),
     Law("dft_f_analog", "Frecuencia analógica correspondiente al pico k", ("F_norm", "f_m_hz"), "f_k_hz", "f_k", "Hz", "f_k = F_k · f_m",
         lambda s: s["F_norm"] * s["f_m_hz"] if s["f_m_hz"] > 0 else None),
-) + SIGNALS_LAWS_EXTENDED + tuple(l for l in MIXED_LAWS_WAVE2 if l.id in ("fir_order", "fir_gd", "am_Ptot", "fm_carson"))
+) + SIGNALS_LAWS_EXTENDED + SIGNALS_LAWS_ADVANCED + tuple(l for l in MIXED_LAWS_WAVE2 if l.id in ("fir_order", "fir_gd", "am_Ptot", "fm_carson"))
 _SNR_DB_RE = re.compile(r"\bSNR\s*(?:de|=)?\s*([-+]?\d+(?:[.,]\d+)?)\s*dB\b", re.I)
 _NDFT_RE = re.compile(r"\bN\s*=\s*(\d+)\b")
 _KBIN_RE = re.compile(r"\bk_?[a-z0-9]?\s*=\s*(\d+)\b")
@@ -302,6 +303,18 @@ def _update_sampling_ctx(text: str, ctx: dict[str, float]) -> None:
         ctx["SQNR_dB"] = float(m[1].replace(",", "."))
     if m := re.search(r"BW_?fm\s*=\s*(\d+(?:[.,]\d+)?)\s*([kKM]?)[hH][zZ]\b", text, re.I):
         ctx["BW_fm"] = float(m[1].replace(",", ".")) * _HZ_SCALE[m[2]]
+    # Comunicaciones digitales: M-QAM/PSK, Eb/N0, tasa Rb
+    if m := re.search(r"\b(\d+)[-\s]?(?:QAM|PSK|APSK)\b", text, re.I):
+        ctx["M_mod"] = float(m[1])
+    elif re.search(r"\bQPSK\b", text, re.I):
+        ctx["M_mod"] = 4.0
+    elif re.search(r"\bBPSK\b", text, re.I):
+        ctx["M_mod"] = 2.0
+    if m := re.search(r"E_?b/N_?0\s*(?:de|=)?\s*([-+]?\d+(?:[.,]\d+)?)\s*dB\b", text, re.I):
+        ctx["EbN0_dB"] = float(m[1].replace(",", "."))
+    if m := re.search(r"R_?b\s*=\s*(\d+(?:[.,]\d+)?)\s*([kKMG]?)(?:bps|b/s)\b", text, re.I):
+        sc = {"": 1.0, "k": 1e3, "K": 1e3, "m": 1e6, "M": 1e6, "g": 1e9, "G": 1e9}[m[2]]
+        ctx["Rb_bps"] = float(m[1].replace(",", ".")) * sc
 
 
 def _solve_signals_extended_part(asks: str, ctx: dict[str, float], label: str, inherited: tuple[str, ...]) -> ExamPartResult | None:
@@ -330,6 +343,16 @@ def _solve_signals_extended_part(asks: str, ctx: dict[str, float], label: str, i
         targets.append("N_bits")
     if re.search(r"desviaci[oó]n\s+de\s+frecuencia|Δf", low) and "df_fm" not in ctx:
         targets.append("df_fm")
+    if re.search(r"\bevm\b.*%|evm\s+en\s+porcentaje|\bevm\b(?!.*db)", low):
+        targets.append("EVM_pct")
+    if re.search(r"\bevm\b.*db|evm_?db", low):
+        targets.append("EVM_dB")
+    if re.search(r"\bber\b", low):
+        targets.append("BER_mqam" if ctx.get("M_mod", 2) >= 4 and "qam" in low else "BER_bpsk")
+    if re.search(r"tasa\s+de\s+s[ií]mbolos|\br_?s\b|baudios", low):
+        targets.append("Rs_baud")
+    if re.search(r"eficiencia\s+espectral", low):
+        targets.append("eta_spec")
     targets = [t for t in targets if t not in ctx]
     if not targets:
         return None

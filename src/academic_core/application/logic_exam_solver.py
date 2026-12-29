@@ -15,6 +15,7 @@ from academic_core.application import logic_calcs as LC
 from academic_core.application import logic_table as LT
 from academic_core.application import statement_logic as SL
 from academic_core.application.deductive_chain import Law, deduce
+from academic_core.application.exam_laws_advanced import DIGITAL_LAWS_ADVANCED
 from academic_core.application.exam_laws_extended import DIGITAL_LAWS_EXTENDED
 from academic_core.application.exam_laws_wave2 import MIXED_LAWS_WAVE2
 from academic_core.application.exam_solver import (
@@ -45,7 +46,7 @@ _TIMING_LAWS: tuple[Law, ...] = (
         lambda s: float(2 ** int(round(s["n_addr"]))) if 1 <= s["n_addr"] <= 48 else None),
     Law("mem_bytes", "Capacidad de memoria en bytes", ("n_words", "n_data"), "cap_bytes", "Capacidad", "B", "Cap = (2^n_dir · n_datos) / 8",
         lambda s: s["n_words"] * s["n_data"] / 8.0 if s["n_data"] > 0 else None),
-) + DIGITAL_LAWS_EXTENDED + tuple(l for l in MIXED_LAWS_WAVE2 if l.id in ("amdahl", "adc_lsb", "hamming_r"))
+) + DIGITAL_LAWS_EXTENDED + DIGITAL_LAWS_ADVANCED + tuple(l for l in MIXED_LAWS_WAVE2 if l.id in ("amdahl", "adc_lsb", "hamming_r"))
 _CLK_MHZ_RE = re.compile(r"(\d+(?:[.,]\d+)?)\s*([GM])Hz\b", re.I)
 _GATE_NS_RE = re.compile(r"(?:puertas?\s+de\s+retardo|retardo\s+por\s+(?:puerta|nivel)|t_?gate\s*=)\s*(\d+(?:[.,]\d+)?)\s*(ps|ns)", re.I)
 
@@ -129,6 +130,40 @@ def _extract_times_ns(text: str) -> dict[str, float]:
         out["f_max_MHz"] = float(m[1].replace(",", "."))
     if m := re.search(r"T_?min\s*=\s*(\d+(?:[.,]\d+)?)\s*ns\b", text, re.I):
         out["T_min"] = float(m[1].replace(",", "."))
+    # Caché, paginación, CDC y potencia CMOS
+    if m := re.search(r"cach[eé]\s+de\s+(\d+)\s*(KiB|KB|MiB|MB|B)\b", text, re.I):
+        sc = {"b": 1.0, "kb": 1024.0, "kib": 1024.0, "mb": 1048576.0, "mib": 1048576.0}[m[2].lower()]
+        out["cache_bytes"] = float(m[1]) * sc
+    if m := re.search(r"bloques?\s+de\s+(\d+)\s*B\b", text, re.I):
+        out["block_bytes"] = float(m[1])
+    if m := re.search(r"asociatividad\s*(?:de|=)?\s*(\d+)|(\d+)[-\s]?v[ií]as", text, re.I):
+        out["assoc"] = float(m[1] or m[2])
+    if m := re.search(r"direcciones?\s+(?:f[ií]sicas?\s+)?de\s+(\d+)\s*bits?", text, re.I):
+        out["addr_total_bits"] = float(m[1])
+    if m := re.search(r"direcciones?\s+virtuales?\s+de\s+(\d+)\s*bits?", text, re.I):
+        out["vaddr_bits"] = float(m[1])
+    if m := re.search(r"p[aá]ginas?\s+de\s+(\d+)\s*(KiB|KB|B)\b", text, re.I):
+        sc = {"b": 1.0, "kb": 1024.0, "kib": 1024.0}[m[2].lower()]
+        out["page_bytes"] = float(m[1]) * sc
+    if m := re.search(r"t_?hit\s*=\s*(\d+(?:[.,]\d+)?)", text, re.I):
+        out["t_hit"] = float(m[1].replace(",", "."))
+    if m := re.search(r"(?:tasa\s+de\s+fallos?|miss_?rate)\s*(?:de|=)?\s*(\d+(?:[.,]\d+)?)\s*(%?)", text, re.I):
+        v = float(m[1].replace(",", "."))
+        out["miss_rate"] = v / 100.0 if m[2] == "%" else v
+    if m := re.search(r"(?:penalizaci[oó]n|miss_?penalty)\s*(?:de|=)?\s*(\d+(?:[.,]\d+)?)", text, re.I):
+        out["miss_penalty"] = float(m[1].replace(",", "."))
+    if m := re.search(r"(?:α|alpha)\s*=\s*(\d+(?:[.,]\d+)?)", text, re.I):
+        out["alpha_sw"] = float(m[1].replace(",", "."))
+    if m := re.search(r"C_?L\s*=\s*(\d+(?:[.,]\d+)?)\s*([pnuµμm]?)F\b", text, re.I):
+        sc = {"": 1.0, "m": 1e-3, "u": 1e-6, "µ": 1e-6, "μ": 1e-6, "n": 1e-9, "p": 1e-12}[m[2]]
+        out["C_load_F"] = float(m[1].replace(",", ".")) * sc
+    if m := re.search(r"V_?DD\s*=\s*(\d+(?:[.,]\d+)?)\s*V\b", text, re.I):
+        out["V_dd"] = float(m[1].replace(",", "."))
+    if m := re.search(r"I_?leak\s*=\s*(\d+(?:[.,]\d+)?)\s*([nuµμm]?)A\b", text, re.I):
+        sc = {"": 1.0, "m": 1e-3, "u": 1e-6, "µ": 1e-6, "μ": 1e-6, "n": 1e-9}[m[2]]
+        out["I_leak_A"] = float(m[1].replace(",", ".")) * sc
+    if "f_clk_mhz" in out:
+        out["f_clk_hz"] = out["f_clk_mhz"] * 1e6
     return out
 
 
@@ -145,6 +180,24 @@ def _solve_digital_deductive_part(asks: str, ctx: dict[str, float], label: str, 
         targets.append("LSB_V")
     if re.search(r"hamming|bits?\s+de\s+paridad", low):
         targets.append("r_hamming")
+    if re.search(r"\btag\b|etiqueta", low):
+        targets.append("tag_bits")
+    if re.search(r"bits?\s+de\s+[ií]ndice|\bindex\b", low):
+        targets.append("index_bits")
+    if re.search(r"bits?\s+de\s+offset|desplazamiento\s+de\s+bloque", low):
+        targets.append("offset_bits")
+    if re.search(r"\bamat\b|tiempo\s+medio\s+de\s+acceso", low):
+        targets.append("AMAT")
+    if re.search(r"\bvpn\b|p[aá]gina\s+virtual", low):
+        targets.append("vpn_bits")
+    if re.search(r"entradas?\s+de\s+(?:la\s+)?tabla\s+de\s+p[aá]ginas", low):
+        targets.append("pt_entries")
+    if re.search(r"potencia\s+din[aá]mica", low):
+        targets.append("P_dyn_W")
+    if re.search(r"potencia\s+est[aá]tica", low):
+        targets.append("P_stat_W")
+    if re.search(r"potencia\s+total.*cmos|consumo\s+total", low):
+        targets.append("P_cmos_W")
     if not targets:
         if re.search(r"retardo\s+combinacional|t_?comb", low) and "t_comb" not in ctx:
             targets.append("t_comb")
