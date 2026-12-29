@@ -257,6 +257,79 @@ def solve_advanced_math_part(
                 except Exception:  # noqa: BLE001
                     pass
 
+            # 5c) Curvas estándar sin parametrización explícita: segmento de P1 a P2, o circunferencia de radio R en z=0
+            seg_m = re.search(
+                r"segmento\s+(?:recto\s+)?(?:de|desde)\s*\(\s*([^,()]+)\s*,\s*([^,()]+)\s*,\s*([^,()]+)\s*\)\s*(?:a|hasta)\s*\(\s*([^,()]+)\s*,\s*([^,()]+)\s*,\s*([^,()]+)\s*\)",
+                full_text,
+                re.I,
+            )
+            circ_m = re.search(r"circunferencia\s+de\s+radio\s+(?:R\s*=\s*)?(\d+(?:[.,]\d+)?)", full_text, re.I)
+            if seg_m or circ_m:
+                try:
+                    fx, fy, fz = _sym(ctx["vf_x"]), _sym(ctx["vf_y"]), _sym(ctx["vf_z"])
+                    if seg_m:
+                        p1 = [_sym(seg_m[1]), _sym(seg_m[2]), _sym(seg_m[3])]
+                        p2 = [_sym(seg_m[4]), _sym(seg_m[5]), _sym(seg_m[6])]
+                        rx, ry, rz = [p1[i] + t * (p2[i] - p1[i]) for i in range(3)]
+                        t0, t1 = sp.Integer(0), sp.Integer(1)
+                        desc = f"r(t) = ({rx}, {ry}, {rz}), t ∈ [0, 1]"
+                    else:
+                        rad = sp.sympify(circ_m[1].replace(",", "."))
+                        rx, ry, rz = rad * sp.cos(t), rad * sp.sin(t), sp.Integer(0)
+                        t0, t1 = sp.Integer(0), 2 * sp.pi
+                        desc = f"r(t) = ({rx}, {ry}, 0), t ∈ [0, 2π]"
+                    sub_r = {x: rx, y: ry, z: rz}
+                    f_vec = sp.Matrix([fx.subs(sub_r), fy.subs(sub_r), fz.subs(sub_r)])
+                    dr = sp.Matrix([sp.diff(rx, t), sp.diff(ry, t), sp.diff(rz, t)])
+                    integrand = sp.simplify(f_vec.dot(dr))
+                    val_sp = sp.simplify(sp.integrate(integrand, (t, t0, t1)))
+                    val_num = float(val_sp.evalf()) if val_sp.is_number else str(val_sp)
+                    ctx["line_int"] = str(val_sp)
+                    steps_c = (
+                        ExamStep(title="Parametrización automática de la curva", formula="r(t)", result=desc, source="cálculo previo"),
+                        ExamStep(title="Integral de línea exacta", formula="∫_C F·dr", result=f"W = {val_sp}", source=src),
+                    )
+                    return ExamPartResult(
+                        label=label, asks=asks, solved=True, domain="maths",
+                        summary=f"∫_C F·dr = {val_sp}",
+                        values=(ExamQuantity("line_int", "∫_C F·dr", val_num, source=src),),
+                        steps=steps_c, inherited=inherited,
+                    )
+                except Exception:  # noqa: BLE001
+                    pass
+
+            # 5d) Superficies cerradas estándar por Teorema de la Divergencia (Gauss): esfera de radio R o cubo de lado L
+            sph_m = re.search(r"esfera\s+de\s+radio\s+(?:R\s*=\s*)?(\d+(?:[.,]\d+)?)", full_text, re.I)
+            cube_m = re.search(r"cubo\s+de\s+lado\s+(?:L\s*=\s*)?(\d+(?:[.,]\d+)?)", full_text, re.I)
+            if (sph_m or cube_m) and re.search(r"superficie|flujo|gauss", low):
+                try:
+                    fx, fy, fz = _sym(ctx["vf_x"]), _sym(ctx["vf_y"]), _sym(ctx["vf_z"])
+                    div_f = sp.simplify(sp.diff(fx, x) + sp.diff(fy, y) + sp.diff(fz, z))
+                    if sph_m:
+                        rad = sp.sympify(sph_m[1].replace(",", "."))
+                        rr, phi, th = sp.symbols("rr phi th", real=True, positive=True)
+                        div_sph = div_f.subs({x: rr * sp.sin(phi) * sp.cos(th), y: rr * sp.sin(phi) * sp.sin(th), z: rr * sp.cos(phi)})
+                        val_sp = sp.simplify(sp.integrate(div_sph * rr ** 2 * sp.sin(phi), (rr, 0, rad), (phi, 0, sp.pi), (th, 0, 2 * sp.pi)))
+                        vol_desc = f"esfera R = {rad}"
+                    else:
+                        side = sp.sympify(cube_m[1].replace(",", "."))
+                        val_sp = sp.simplify(sp.integrate(div_f, (x, 0, side), (y, 0, side), (z, 0, side)))
+                        vol_desc = f"cubo [0, {side}]³"
+                    val_num = float(val_sp.evalf()) if val_sp.is_number else str(val_sp)
+                    ctx["flux_S"] = str(val_sp)
+                    steps_g = (
+                        ExamStep(title="Divergencia ∇·F", formula="∂Fx/∂x + ∂Fy/∂y + ∂Fz/∂z", result=f"∇·F = {div_f}", source="cálculo previo"),
+                        ExamStep(title=f"Teorema de Gauss ({vol_desc})", formula="∬_S F·dS = ∭_V (∇·F) dV", result=f"Φ = {val_sp}", source=src),
+                    )
+                    return ExamPartResult(
+                        label=label, asks=asks, solved=True, domain="maths",
+                        summary=f"Φ = {val_sp}",
+                        values=(ExamQuantity("flux_S", "Flujo ∬_S F·dS", val_num, source=src),),
+                        steps=steps_g, inherited=inherited,
+                    )
+                except Exception:  # noqa: BLE001
+                    pass
+
     return None
 
 

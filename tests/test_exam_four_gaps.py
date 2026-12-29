@@ -94,3 +94,96 @@ def test_circuits_multiswitch_piecewise_rc_transient():
     assert _val(s_sw.by_label("a"), "v_0.1") == pytest.approx(v_01, rel=1e-4)
     assert _val(s_sw.by_label("b"), "v_0.2") == pytest.approx(v_02, rel=1e-4)
     assert _val(s_sw.by_label("b"), "i_0.2") == pytest.approx(i_02, rel=1e-4)
+
+
+def test_math_implicit_curves_and_gauss_surfaces():
+    # 1) Segmento sin parametrizar: F = (x, y, z) de (0, 0, 0) a (2, 0, 0) -> ∫_0^2 x dx = 2
+    s_seg = solve_exam(
+        "Dado F(x, y, z) = (x, y, z), calcula la integral de línea a lo largo del segmento de (0, 0, 0) a (2, 0, 0).",
+        "maths",
+    )
+    assert s_seg.all_solved
+    assert _val(s_seg.parts[0], "line_int") == pytest.approx(2.0, rel=1e-6)
+
+    # 2) Circunferencia de radio R = 3 sin parametrizar: F = (-y, x, 0) -> ∫_0^(2π) 9 dt = 18π
+    s_circ = solve_exam(
+        "Dado F(x, y, z) = (-y, x, 0), calcula la circulación (integral de línea) sobre la circunferencia de radio 3.",
+        "maths",
+    )
+    assert s_circ.all_solved
+    assert _val(s_circ.parts[0], "line_int") == pytest.approx(18.0 * math.pi, rel=1e-5)
+
+    # 3) Teorema de Gauss sobre esfera de radio 2: F = (x, y, z) -> div = 3 -> Φ = 3 * (4/3)π·2³ = 32π
+    s_sph = solve_exam(
+        "Dado F(x, y, z) = (x, y, z), calcula el flujo de superficie saliente por Gauss a través de una esfera de radio 2.",
+        "maths",
+    )
+    assert s_sph.all_solved
+    assert _val(s_sph.parts[0], "flux_S") == pytest.approx(32.0 * math.pi, rel=1e-5)
+
+    # 4) Teorema de Gauss sobre cubo de lado 3: F = (2*x, y, z) -> div = 4 -> Φ = 4 * 27 = 108
+    s_cube = solve_exam(
+        "Dado F(x, y, z) = (2*x, y, z), calcula el flujo de superficie saliente a través de un cubo de lado 3.",
+        "maths",
+    )
+    assert s_cube.all_solved
+    assert _val(s_cube.parts[0], "flux_S") == pytest.approx(108.0, rel=1e-6)
+
+
+def test_digital_verbal_fsm_synthesis_detector_and_counter():
+    # Detector de secuencia "101" con solapamiento (Mealy: 3 estados, 2 biestables)
+    # Entrada "10101" -> salidas "00101" (detecta en bit 3 y bit 5!)
+    s_det = solve_exam(
+        "Diseña un detector de secuencia 101 con solapamiento. "
+        "a) Indica número de estados y biestables mínimos. "
+        "b) Simula la FSM para la entrada 10101.",
+        "digital",
+    )
+    assert s_det.all_solved, [(p.label, p.solved, p.error) for p in s_det.parts]
+    assert _val(s_det.by_label("a"), "fsm_states") == pytest.approx(3.0)
+    assert _val(s_det.by_label("a"), "fsm_ff") == pytest.approx(2.0)
+    out_q = next(q for q in s_det.by_label("b").values if q.key == "fsm_out")
+    assert out_q.value == "00101"
+
+    # Contador módulo 6 (6 estados -> 3 biestables)
+    s_cnt = solve_exam(
+        "Analiza un contador módulo 6 e indica el número de estados y biestables mínimos.",
+        "digital",
+    )
+    assert s_cnt.all_solved
+    assert _val(s_cnt.parts[0], "fsm_states") == pytest.approx(6.0)
+    assert _val(s_cnt.parts[0], "fsm_ff") == pytest.approx(3.0)
+
+
+def test_circuits_multiswitch_2nd_order_rlc_topology_change():
+    # RLC serie: R = 20 Ω, L = 10 mH, C = 10 µF, V_s = 10 V, v(0) = 0 V, i(0) = 0 A;
+    # en t = 1 ms conmuta a V_s2 = 0 V y R2 = 100 Ω (pasa de subamortiguado ζ=0.316 a sobreamortiguado ζ=1.58!)
+    s_rlc_sw = solve_exam(
+        "Un circuito RLC serie tiene R = 20 Ω, L = 10 mH, C = 10 µF, V_s = 10 V, v(0) = 0 V e i(0) = 0 A. "
+        "En t = 1 ms el interruptor conmuta a V_s2 = 0 V y R2 = 100 Ω. "
+        "a) Calcula v_C(1 ms) e i_L(1 ms). "
+        "b) Calcula v_C(2 ms) e i_L(2 ms).",
+        "circuits",
+    )
+    assert s_rlc_sw.all_solved, [(p.label, p.solved, p.error) for p in s_rlc_sw.parts]
+    # Verificación independiente por integración numérica RK4 (paso h = 1e-6 s)
+    def rk4_rlc(v_init, i_init, r_val, l_val, c_val, vs, t_dur, steps=2000):
+        h = t_dur / steps
+        v, i = v_init, i_init
+        for _ in range(steps):
+            def f(vv, ii):
+                return ii / c_val, (vs - r_val * ii - vv) / l_val
+            k1v, k1i = f(v, i)
+            k2v, k2i = f(v + 0.5 * h * k1v, i + 0.5 * h * k1i)
+            k3v, k3i = f(v + 0.5 * h * k2v, i + 0.5 * h * k2i)
+            k4v, k4i = f(v + h * k3v, i + h * k3i)
+            v += (h / 6.0) * (k1v + 2 * k2v + 2 * k3v + k4v)
+            i += (h / 6.0) * (k1i + 2 * k2i + 2 * k3i + k4i)
+        return v, i
+
+    v1_ref, i1_ref = rk4_rlc(0.0, 0.0, 20.0, 10e-3, 10e-6, 10.0, 1e-3)
+    v2_ref, i2_ref = rk4_rlc(v1_ref, i1_ref, 100.0, 10e-3, 10e-6, 0.0, 1e-3)
+    assert _val(s_rlc_sw.by_label("a"), "v_0.001") == pytest.approx(v1_ref, rel=1e-4)
+    assert _val(s_rlc_sw.by_label("a"), "i_0.001") == pytest.approx(i1_ref, rel=1e-4)
+    assert _val(s_rlc_sw.by_label("b"), "v_0.002") == pytest.approx(v2_ref, rel=1e-4)
+    assert _val(s_rlc_sw.by_label("b"), "i_0.002") == pytest.approx(i2_ref, rel=1e-4)

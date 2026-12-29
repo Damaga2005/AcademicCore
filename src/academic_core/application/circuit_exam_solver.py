@@ -505,47 +505,94 @@ def _solve_filter_chain(asks: str, params: dict[str, str], label: str, inherited
     )
 
 
+def _rlc_step_interval(
+    v0: float, i0: float, r_val: float, l_val: float, c_val: float, vs: float, dt: float,
+) -> tuple[float, float, str]:
+    """Evolución exacta de un RLC serie en un tramo Δt con continuidad v_C(t_k^+) y i_L(t_k^+)."""
+    alpha = r_val / (2.0 * l_val)
+    w0 = 1.0 / math.sqrt(l_val * c_val)
+    dv0 = i0 / c_val
+    u0 = v0 - vs
+    if alpha < w0 * (1.0 - 1e-9):
+        wd = math.sqrt(w0 ** 2 - alpha ** 2)
+        b1 = u0
+        b2 = (dv0 + alpha * u0) / wd
+        e = math.exp(-alpha * dt)
+        c_t, s_t = math.cos(wd * dt), math.sin(wd * dt)
+        v_end = vs + e * (b1 * c_t + b2 * s_t)
+        dv_end = e * ((-alpha * b1 + wd * b2) * c_t + (-alpha * b2 - wd * b1) * s_t)
+        regime = "subamortiguado"
+    elif alpha > w0 * (1.0 + 1e-9):
+        disc = math.sqrt(alpha ** 2 - w0 ** 2)
+        s1, s2 = -alpha + disc, -alpha - disc
+        a1 = (dv0 - s2 * u0) / (s1 - s2)
+        a2 = u0 - a1
+        e1, e2 = math.exp(s1 * dt), math.exp(s2 * dt)
+        v_end = vs + a1 * e1 + a2 * e2
+        dv_end = a1 * s1 * e1 + a2 * s2 * e2
+        regime = "sobreamortiguado"
+    else:
+        a1 = u0
+        a2 = dv0 + alpha * u0
+        e = math.exp(-alpha * dt)
+        v_end = vs + e * (a1 + a2 * dt)
+        dv_end = e * (a2 - alpha * (a1 + a2 * dt))
+        regime = "críticamente amortiguado"
+    return v_end, c_val * dv_end, regime
+
+
 def _solve_multiswitch_transient_part(
     asks: str, full_text: str, work_si: dict[str, float], label: str, inherited: tuple[str, ...],
 ) -> ExamPartResult | None:
-    """Transitorio RC a tramos con conmutación múltiple sin netlist (continuidad v_C(t_k^-) = v_C(t_k^+))."""
-    low = asks.lower()
+    """Transitorio RC o RLC (2.º orden) a tramos con conmutación múltiple y cambio de R/V_s sin netlist."""
     if not re.search(r"v\s*\(\s*\d|i\s*\(\s*\d|conmuta|interruptor", full_text, re.I):
         return None
     if "R" not in work_si or "C" not in work_si:
         return None
     r_val, c_val = work_si["R"], work_si["C"]
-    if r_val <= 0 or c_val <= 0:
+    l_val = work_si.get("L")
+    if r_val <= 0 or c_val <= 0 or (l_val is not None and l_val <= 0):
         return None
-    tau = r_val * c_val
 
     s = full_text.replace(",", ".")
     v0 = 0.0
-    if m0 := re.search(r"v\s*\(\s*0\s*\)\s*=\s*([-+]?\d+(?:\.\d+)?)\s*V?", s, re.I):
+    if m0 := re.search(r"v_?c?\s*\(\s*0\s*\)\s*=\s*([-+]?\d+(?:\.\d+)?)\s*V?", s, re.I):
         v0 = float(m0[1])
+    i0 = 0.0
+    if mi0 := re.search(r"i_?l?\s*\(\s*0\s*\)\s*=\s*([-+]?\d+(?:\.\d+)?)\s*([mµu]?)A\b", s, re.I):
+        i0 = float(mi0[1]) * _UNIT_MULT.get(mi0[2], 1.0)
     vs0 = work_si.get("V")
     if ms0 := re.search(r"V_?s(?:0|1)?\s*=\s*([-+]?\d+(?:\.\d+)?)\s*V\b", s, re.I):
         vs0 = float(ms0[1])
     if vs0 is None:
         return None
 
-    # Detectar eventos de conmutación: "en t = 0.1 s ... V_s2 = 0 V" o "en t = 50 ms ... cambia a 0 V"
+    # Detectar eventos de conmutación: (t_k, V_s_k, R_k) — admite cambio de fuente V_s y/o cambio de resistencia R
     t_scale = {"s": 1.0, "ms": 1e-3, "us": 1e-6, "µs": 1e-6}
-    events: list[tuple[float, float]] = [(0.0, vs0)]
+    events: list[tuple[float, float, float]] = [(0.0, vs0, r_val)]
     for em in re.finditer(
-        r"(?:en\s+t\s*=\s*|a\s+los\s+)(\d+(?:\.\d+)?)\s*(ms|us|µs|s)\b[^.;]{0,55}?(?:V_?s\d?\s*=\s*|cambia\s+a\s+|conmuta\s+a\s+)([-+]?\d+(?:\.\d+)?)\s*V\b",
+        r"(?:en\s+t\s*=\s*|a\s+los\s+)(\d+(?:\.\d+)?)\s*(ms|us|µs|s)\b([^.;]{0,90})",
         s,
         re.I,
     ):
         tk = float(em[1]) * t_scale[em[2].lower()]
-        vk = float(em[3])
-        if tk > 0:
-            events.append((tk, vk))
+        clause = em[3]
+        vk = events[-1][1]
+        rk = events[-1][2]
+        changed = False
+        if vm := re.search(r"(?:V_?s\d?\s*=\s*|cambia\s+a\s+|conmuta\s+a\s+)([-+]?\d+(?:\.\d+)?)\s*V\b", clause, re.I):
+            vk = float(vm[1])
+            changed = True
+        if rm := re.search(r"R_?\d?\s*=\s*(\d+(?:\.\d+)?)\s*([kM]?)[Ωω]", clause, re.I):
+            rk = float(rm[1]) * _UNIT_MULT.get(rm[2], 1.0)
+            changed = True
+        if tk > 0 and changed:
+            events.append((tk, vk, rk))
     events.sort(key=lambda item: item[0])
 
-    # Instantes pedidos en asks: v(0.1 s), v(0.2 s), i(0.2 s)
+    # Instantes pedidos en asks: v(0.1 s), v_C(2 ms), i(0.2 s), i_L(2 ms)
     eval_reqs: list[tuple[str, float]] = []
-    for qm in re.finditer(r"\b([vi])\s*\(\s*(\d+(?:\.\d+)?)\s*(ms|us|µs|s)?\s*\)", asks.replace(",", "."), re.I):
+    for qm in re.finditer(r"\b([vi])(?:_?[cl])?\s*\(\s*(\d+(?:\.\d+)?)\s*(ms|us|µs|s)?\s*\)", asks.replace(",", "."), re.I):
         tk = float(qm[2]) * t_scale[(qm[3] or "s").lower()]
         if tk > 0:
             eval_reqs.append((qm[1].lower(), tk))
@@ -553,31 +600,42 @@ def _solve_multiswitch_transient_part(
         return None
 
     def _eval_at(t_target: float) -> tuple[float, float, list[ExamStep]]:
-        v_cur = v0
+        v_cur, i_cur = v0, i0
         local_steps: list[ExamStep] = []
-        for idx, (t_start, v_inf) in enumerate(events):
+        for idx, (t_start, v_inf, r_cur) in enumerate(events):
             t_next = events[idx + 1][0] if idx + 1 < len(events) else float("inf")
             if t_target <= t_start:
                 break
             dt = min(t_target, t_next) - t_start
-            v_end = v_inf + (v_cur - v_inf) * math.exp(-dt / tau)
-            local_steps.append(ExamStep(
-                title=f"Tramo {idx + 1}: t ∈ [{t_start:g}, {min(t_target, t_next):g}] s (V_s = {v_inf:g} V)",
-                formula="v(t) = V_s + (v(t_k) − V_s)·exp(−Δt/τ)",
-                substitution=f"τ = {tau:.4g} s, v(t_k) = {v_cur:.4g} V, Δt = {dt:.4g} s",
-                result=f"v = {v_end:.5g} V",
-                source="cálculo previo",
-            ))
-            v_cur = v_end
+            if l_val is not None:
+                v_end, i_end, regime = _rlc_step_interval(v_cur, i_cur, r_cur, l_val, c_val, v_inf, dt)
+                local_steps.append(ExamStep(
+                    title=f"Tramo RLC {idx + 1} ({regime}): t ∈ [{t_start:g}, {min(t_target, t_next):g}] s (V_s={v_inf:g} V, R={r_cur:g} Ω)",
+                    formula="L·C·v'' + R·C·v' + v = V_s (continuidad v_C, i_L)",
+                    substitution=f"v(t_k)={v_cur:.4g} V, i(t_k)={i_cur:.4g} A, Δt={dt:.4g} s",
+                    result=f"v_C = {v_end:.5g} V, i_L = {i_end:.5g} A",
+                    source="cálculo previo",
+                ))
+            else:
+                tau = r_cur * c_val
+                v_end = v_inf + (v_cur - v_inf) * math.exp(-dt / tau)
+                i_end = (v_inf - v_end) / r_cur
+                local_steps.append(ExamStep(
+                    title=f"Tramo RC {idx + 1}: t ∈ [{t_start:g}, {min(t_target, t_next):g}] s (V_s={v_inf:g} V, R={r_cur:g} Ω)",
+                    formula="v(t) = V_s + (v(t_k) − V_s)·exp(−Δt/τ)",
+                    substitution=f"τ = {tau:.4g} s, v(t_k) = {v_cur:.4g} V, Δt = {dt:.4g} s",
+                    result=f"v = {v_end:.5g} V",
+                    source="cálculo previo",
+                ))
+            v_cur, i_cur = v_end, i_end
             if t_target <= t_next:
-                i_end = (v_inf - v_cur) / r_val
-                return v_cur, i_end, local_steps
-        return v_cur, (events[-1][1] - v_cur) / r_val, local_steps
+                return v_cur, i_cur, local_steps
+        return v_cur, i_cur, local_steps
 
     src = f"apartado {label})" if label else "motor"
-    all_steps: list[ExamStep] = [
-        ExamStep(title="Constante de tiempo RC", formula="τ = R · C", substitution=f"R = {r_val:g} Ω, C = {c_val:g} F", result=f"τ = {tau:.4g} s", source="cálculo previo")
-    ]
+    all_steps: list[ExamStep] = []
+    if l_val is None:
+        all_steps.append(ExamStep(title="Constante de tiempo RC", formula="τ = R · C", substitution=f"R = {r_val:g} Ω, C = {c_val:g} F", result=f"τ = {r_val * c_val:.4g} s", source="cálculo previo"))
     qs: list[ExamQuantity] = []
     for kind, t_eval in eval_reqs:
         v_val, i_val, st_list = _eval_at(t_eval)

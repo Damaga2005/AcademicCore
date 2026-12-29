@@ -356,10 +356,39 @@ _FSM_TRANS_RE = re.compile(
 )
 
 
+def _build_sequence_detector_fsm(pattern: str, overlapping: bool = True) -> tuple[list[str], dict[tuple[str, str], tuple[str, str | None]]]:
+    """Construye el autómata Mealy mínimo exacto para detectar ``pattern`` (con o sin solapamiento)."""
+    n = len(pattern)
+    states = [f"S{i}" for i in range(n)]
+    trans: dict[tuple[str, str], tuple[str, str | None]] = {}
+    for i in range(n):
+        prefix = pattern[:i]
+        for bit in ("0", "1"):
+            cand = prefix + bit
+            if cand == pattern:
+                # Match completo: salida 1; si solapa, ir al mayor sufijo propio que sea prefijo de pattern
+                nxt_len = 0
+                if overlapping:
+                    for k in range(n - 1, 0, -1):
+                        if cand.endswith(pattern[:k]):
+                            nxt_len = k
+                            break
+                trans[(f"S{i}", bit)] = (f"S{nxt_len}", "1")
+            else:
+                nxt_len = 0
+                for k in range(min(len(cand), n - 1), 0, -1):
+                    if cand.endswith(pattern[:k]):
+                        nxt_len = k
+                        break
+                trans[(f"S{i}", bit)] = (f"S{nxt_len}", "0")
+    return states, trans
+
+
 def _solve_fsm_prose_part(asks: str, full_text: str, label: str, inherited: tuple[str, ...]) -> ExamPartResult | None:
-    """Analiza y simula una máquina de estados finitos (FSM Mealy/Moore) descrita en prosa."""
+    """Analiza y simula una máquina de estados finitos (FSM Mealy/Moore) desde transiciones o descripción verbal."""
     low = asks.lower()
-    if not re.search(r"\bfsm\b|m[aá]quina\s+de\s+estados|biestables|secuencia\s+de\s+estados|salida\s+para\s+la\s+entrada|simula", low):
+    full_low = full_text.lower()
+    if not re.search(r"\bfsm\b|m[aá]quina\s+de\s+estados|biestables|secuencia\s+de\s+estados|salida\s+para\s+la\s+entrada|simula|detector\s+de\s+(?:la\s+)?secuencia|contador\s+m[oó]d", low):
         return None
     transitions: dict[tuple[str, str], tuple[str, str | None]] = {}
     states_order: list[str] = []
@@ -373,6 +402,21 @@ def _solve_fsm_prose_part(asks: str, full_text: str, label: str, inherited: tupl
         if st_to not in states_order:
             states_order.append(st_to)
         transitions[(st_from, inp)] = (st_to, out_bit)
+
+    # Síntesis verbal automática cuando no hay transiciones explícitas:
+    # 1) Detector de secuencia binaria ("detector de secuencia 101" [sin solapamiento])
+    if len(transitions) < 2:
+        if det_m := re.search(r"detector\s+de\s+(?:la\s+)?secuencia\s+([01]{2,8})", full_text, re.I):
+            pat = det_m[1]
+            overlapping = not bool(re.search(r"sin\s+solapamiento|no\s+solapad", full_low))
+            states_order, transitions = _build_sequence_detector_fsm(pat, overlapping=overlapping)
+        elif cnt_m := re.search(r"contador\s+(?:binario\s+)?m[oó]d(?:ulo)?\s*[- ]?(\d+)", full_text, re.I):
+            mod_n = int(cnt_m[1])
+            if 2 <= mod_n <= 64:
+                states_order = [f"S{i}" for i in range(mod_n)]
+                for i in range(mod_n):
+                    transitions[(f"S{i}", "1")] = (f"S{(i + 1) % mod_n}", None)
+                    transitions[(f"S{i}", "0")] = (f"S{i}", None)
     if len(transitions) < 2:
         return None
 
