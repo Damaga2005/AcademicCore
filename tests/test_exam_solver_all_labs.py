@@ -616,3 +616,36 @@ def test_exam_pdf_vision_pipeline_text_and_scanned_fail_closed(tmp_path):
         assert res_cpu.solution.all_solved is True
         assert res_cpu.solution.parts[0].values[0].value == pytest.approx(0.068, rel=1e-6)
         assert res_cpu.solution.parts[1].values[-1].value == pytest.approx(19.0 / 68.0, rel=1e-6)
+
+
+def test_circuit_general_netlist_mna_and_pdf_figure_crops(tmp_path):
+    import fitz
+    from PIL import Image
+
+    from academic_core.application.exam_pdf_vision import extract_figure_crops_from_pdf
+
+    # 1. Netlist general extraída de una figura -> resuelta por el solver MNA exacto (circuit_desk)
+    sol = solve_exam(
+        "Circuito de la figura:\nNETLIST:\nV1 1 0 12\nR1 1 2 1k\nR2 2 0 2k\n\n"
+        "a) Calcula las tensiones en los nodos.\n"
+        "b) Calcula las corrientes de rama.\n"
+        "c) Calcula las potencias disipadas.",
+        "circuits",
+    )
+    assert sol.all_solved is True
+    assert "8" in sol.parts[0].summary
+    assert "4" in sol.parts[1].summary
+
+    # 2. Recorte automático de figura raster incrustada en un PDF
+    fig_png = tmp_path / "esquema.png"
+    Image.new("RGB", (300, 180), "white").save(fig_png)
+    pdf_fig = tmp_path / "examen_con_figura.pdf"
+    doc = fitz.open()
+    pg = doc.new_page()
+    pg.insert_text((50, 50), "Al circuit de la figura calculeu la tensio del node 2.")
+    pg.insert_image(fitz.Rect(50, 90, 350, 270), filename=str(fig_png))
+    doc.save(str(pdf_fig))
+    doc.close()
+
+    crops = extract_figure_crops_from_pdf(pdf_fig, max_pages=1)
+    assert len(crops) >= 1

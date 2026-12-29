@@ -43,8 +43,8 @@ _OCR_MATH_FUNCS = (
     (re.compile(r"\b1og\s*\("), "log("),
     (re.compile(r"\bc0s\s*\("), "cos("),
     (re.compile(r"\bs1n\s*\("), "sin("),
-    # Probabilidad condicional leída por Tesseract como I, l, 1 o / en lugar de |
-    (re.compile(r"\bP\s*\(\s*([A-Z])\s*[Il1/]\s*([A-Z](?:c|'|̅)?)\s*\)"), r"P(\1|\2)"),
+    # Probabilidad condicional leída por Tesseract como I, l, 1, J o / en lugar de |
+    (re.compile(r"\bP\s*\(\s*([A-Z])\s*[Il1J/]\s*([A-Z](?:c|'|̅)?)\s*\)"), r"P(\1|\2)"),
     (re.compile(r"\bEm\s*\("), "Σm("),
 )
 

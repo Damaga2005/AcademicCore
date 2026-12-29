@@ -482,14 +482,136 @@ def _solve_circuit_part(
     )
 
 
+_SPICE_LINE_RE = re.compile(
+    r"^\s*([RVLICDMQEXGFH]\w*)\s+([A-Za-z0-9_]+)\s+([A-Za-z0-9_]+)\s+([^\s;#]+(?:\s+[^\s;#]+)?)\s*$",
+    re.I,
+)
+
+
+def _extract_netlist(text: str) -> str:
+    """Extrae una netlist SPICE (bloque NETLIST: o >= 2 líneas válidas de componentes con nodos)."""
+    lines: list[str] = []
+    # Admitir netlists en bloque multilínea o separadas por ';' tras 'NETLIST:'
+    if m := re.search(r"(?is)\bNETLIST\s*:\s*(.+?)(?:\n\s*\n|$)", text):
+        block = m[1].replace(";", "\n")
+        for raw in block.splitlines():
+            s = raw.strip()
+            if _SPICE_LINE_RE.match(s):
+                lines.append(s)
+    if len(lines) < 2:
+        lines = []
+        for raw in text.replace(";", "\n").splitlines():
+            s = raw.strip()
+            if _SPICE_LINE_RE.match(s):
+                lines.append(s)
+    return "\n".join(lines) if len(lines) >= 2 else ""
+
+
+def _pick_netlist_ask(asks: str) -> str:
+    low = asks.lower()
+    if re.search(r"th[eé]venin", low):
+        return "Thevenin"
+    if re.search(r"\bnorton\b", low):
+        return "Norton"
+    if re.search(r"frecuencia\s+de\s+corte|\bfc\b", low):
+        return "fc"
+    if re.search(r"\bbode\b", low):
+        return "Bode"
+    if re.search(r"funci[oó]n\s+de\s+transferencia|\bh\s*\(", low):
+        return "H"
+    if re.search(r"impedancia|\bz_", low):
+        return "Z"
+    if re.search(r"\bpotencias?\b|\bdisipa", low):
+        return "P"
+    if re.search(r"\bcorrientes?\b|\bintensidad(?:es)?\b|\bcorrents?\b", low):
+        return "I"
+    return "V"
+
+
+def _netlist_nodes_and_branches(netlist: str) -> tuple[list[str], list[str]]:
+    nodes: list[str] = []
+    branches: list[str] = []
+    for raw in netlist.splitlines():
+        m = _SPICE_LINE_RE.match(raw.strip())
+        if not m:
+            continue
+        comp, n1, n2 = m[1], m[2], m[3]
+        if comp not in branches:
+            branches.append(comp)
+        for nd in (n1, n2):
+            if nd not in ("0", "gnd", "GND") and nd not in nodes:
+                nodes.append(nd)
+    return nodes, branches
+
+
+def _solve_netlist_part(netlist: str, asks: str, label: str, inherited: tuple[str, ...]) -> ExamPartResult | None:
+    """Resuelve una netlist general (procedente de figura o enunciado) con el solver MNA exacto ``circuit_desk``."""
+    if not netlist:
+        return None
+    from academic_core.application import circuit_desk as CD
+
+    nodes, branches = _netlist_nodes_and_branches(netlist)
+    kind = _pick_netlist_ask(asks)
+    queries: list[str] = []
+    # Si el enunciado pide explícitamente V(2), I(R1), P(R2), Thevenin(2,0)...
+    if m_exp := re.search(r"\b(V|I|P|Thevenin|Norton|Z|H)\s*\(\s*([^)]+)\s*\)", asks, re.I):
+        queries.append(f"{m_exp[1]}({m_exp[2].strip()})")
+    elif kind == "V":
+        queries = [f"V({n})" for n in nodes[:6]]
+    elif kind == "I":
+        queries = [f"I({b})" for b in branches[:6]]
+    elif kind == "P":
+        queries = [f"P({b})" for b in branches[:6]]
+    elif kind in ("Thevenin", "Norton") and nodes:
+        queries = [f"{kind}({nodes[-1]},0)"]
+    else:
+        queries = [kind]
+
+    src = f"apartado {label})" if label else "MNA (circuit_desk)"
+    vals: list[ExamQuantity] = []
+    steps: list[ExamStep] = []
+    parts_txt: list[str] = []
+    for qstr in queries:
+        ans = CD.answer(netlist, qstr)
+        if ans.error:
+            continue
+        val_obj: float | str = ans.value if isinstance(ans.value, (int, float)) else str(ans.text)
+        vals.append(ExamQuantity(key=qstr, label=qstr, value=val_obj, unit=str(ans.unit or ""), source=src))
+        parts_txt.append(f"{qstr} = {ans.text}")
+        if not steps and ans.steps:
+            for i, st in enumerate(ans.steps[:6]):
+                steps.append(ExamStep(
+                    title=str(getattr(st, "title", None) or getattr(st, "head", None) or f"Paso {i+1}"),
+                    result=str(getattr(st, "body", None) or str(st)),
+                    source=src,
+                ))
+        else:
+            steps.append(ExamStep(title=f"Análisis exacto {qstr}", result=str(ans.text), source=src))
+
+    if not vals:
+        return None
+    return ExamPartResult(
+        label=label, asks=asks, solved=True, domain="circuits",
+        summary="; ".join(parts_txt), values=tuple(vals), steps=tuple(steps), inherited=inherited,
+    )
+
+
 def solve_exam_circuits(text: str) -> ExamSolution:
     """Resuelve un ejercicio completo de Circuitos (uno o varios apartados encadenados) con traza paso a paso."""
+    netlist = _extract_netlist(text)
     stem, found_parts = split_exam_parts(text)
     params = _extract_named(stem or text)
     known_si = _extract_circuit_known(stem or text, {})
     accumulated_notes: list[str] = []
-    results = tuple(_solve_circuit_part(p.asks, p.text, params, known_si, accumulated_notes, p.label) for p in found_parts)
-    return ExamSolution("circuits", results)
+    results: list[ExamPartResult] = []
+    for p in found_parts:
+        res = _solve_circuit_part(p.asks, p.text, params, known_si, accumulated_notes, p.label)
+        if not res.solved and netlist:
+            nres = _solve_netlist_part(netlist, p.asks, p.label, res.inherited)
+            if nres is not None:
+                res = nres
+        results.append(res)
+    return ExamSolution("circuits", tuple(results))
 
 
 __all__ = ["solve_exam_circuits"]

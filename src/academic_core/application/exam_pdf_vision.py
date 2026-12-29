@@ -69,6 +69,63 @@ def extract_pdf_text_pages(pdf_path: str | Path, *, max_pages: int = 6) -> list[
     return out
 
 
+def extract_figure_crops_from_pdf(
+    pdf_path: str | Path,
+    *,
+    max_pages: int = 2,
+    max_crops: int = 6,
+    dpi: int = 180,
+) -> list[bytes]:
+    """Recorta figuras individuales (imágenes raster incrustadas y bloques vectoriales) de un PDF."""
+    import fitz
+
+    crops: list[bytes] = []
+    seen_xrefs: set[int] = set()
+    with fitz.open(str(pdf_path)) as doc:
+        for i in range(min(len(doc), max(1, max_pages))):
+            pg = doc[i]
+            pg_area = max(1.0, float(pg.rect.width * pg.rect.height))
+
+            # 1) Imágenes raster incrustadas (esquemas pegados en Word/LaTeX)
+            for info in pg.get_images(full=True):
+                if len(crops) >= max_crops:
+                    break
+                xref = int(info[0])
+                if xref in seen_xrefs:
+                    continue
+                seen_xrefs.add(xref)
+                try:
+                    extracted = doc.extract_image(xref)
+                    w, h = int(extracted.get("width", 0)), int(extracted.get("height", 0))
+                    raw = extracted.get("image") or b""
+                    # Descartar iconos pequeños (<80x60) y páginas escaneadas completas
+                    if w < 80 or h < 60 or not raw:
+                        continue
+                    rects = pg.get_image_rects(xref)
+                    if rects and (rects[0].width * rects[0].height) / pg_area > 0.88:
+                        continue
+                    crops.append(bytes(raw))
+                except Exception:  # noqa: BLE001
+                    continue
+
+            # 2) Bloques vectoriales (circuitos/gráficas TikZ, Visio o PDF vectorial)
+            if len(crops) < max_crops and hasattr(pg, "cluster_drawings"):
+                try:
+                    for rect in pg.cluster_drawings():
+                        if len(crops) >= max_crops:
+                            break
+                        area_ratio = (rect.width * rect.height) / pg_area
+                        if rect.width < 80 or rect.height < 50 or area_ratio > 0.85:
+                            continue
+                        pad = rect + (-6, -6, 6, 6)
+                        pad = pad & pg.rect
+                        if pad.width >= 60 and pad.height >= 40:
+                            crops.append(pg.get_pixmap(clip=pad, dpi=dpi).tobytes("png"))
+                except Exception:  # noqa: BLE001
+                    pass
+    return crops
+
+
 def extract_figures_deterministic(image_bytes: bytes, domain: str) -> tuple[str, list[str]]:
     """Intenta leer la figura con el lector determinista del laboratorio correspondiente (fail-closed)."""
     notes: list[str] = []
@@ -79,10 +136,13 @@ def extract_figures_deterministic(image_bytes: bytes, domain: str) -> tuple[str,
         try:
             from academic_core.infrastructure.circuits_foto_esquema import leer_esquema_imagen
             esq = leer_esquema_imagen(image_bytes)
-            if getattr(esq, "componentes", None):
+            if getattr(esq, "netlist", "") and getattr(esq, "es_valido", False):
+                snippets.append(f"NETLIST:\n{esq.netlist.strip()}\n")
+                notes.append(f"Esquema eléctrico leído por CPU ({len(esq.componentes)} componentes).")
+            elif getattr(esq, "componentes", None):
                 desc = ", ".join(f"{c.tipo} {c.etiqueta}={c.valor}" for c in esq.componentes[:12])
                 snippets.append(f"Componentes detectados en la figura: {desc}.")
-                notes.append(f"Esquema eléctrico detectado ({len(esq.componentes)} componentes).")
+                notes.append(f"Esquema eléctrico parcial ({len(esq.componentes)} componentes).")
         except Exception as exc:  # noqa: BLE001
             if dom == "circuits":
                 notes.append(f"Lector determinista de esquemas no concluyente: {exc}")
@@ -202,6 +262,59 @@ def transcribe_image_with_ollama_vlm(
         return "", chosen
 
 
+def transcribe_figure_structured_vlm(
+    crop_bytes: bytes,
+    domain: str = "auto",
+    *,
+    host: str = "http://127.0.0.1:11434",
+    model: str = "",
+    timeout_s: float = 120.0,
+) -> tuple[str, str]:
+    """Transcribe una figura recortada a JSON estructurado (netlist SPICE / datos) usando VLM local (NO resuelve)."""
+    chosen = model or find_local_ollama_vision_model(host=host)
+    if not chosen:
+        return "", ""
+    slim = _shrink_image_for_vlm(crop_bytes, max_side=900)
+    prompt = (
+        f"Analiza esta figura recortada de un examen de ingeniería (dominio: {domain}). "
+        "Devuelve EXCLUSIVAMENTE un objeto JSON válido con estas claves:\n"
+        '{"figure_type": "circuit|digital|signal|physics|math|other", '
+        '"netlist": "si es un circuito, líneas SPICE con nodo 0 como referencia (ej. V1 1 0 12\\nR1 1 2 1k\\nR2 2 0 2k), si no cadena vacía", '
+        '"statement_addendum": "valores numéricos, cotas, tabla de verdad o ecuaciones visibles en la figura"}\n'
+        "NO resuelvas el problema, NO inventes valores que no aparezcan en la imagen."
+    )
+    payload = {
+        "model": chosen,
+        "stream": False,
+        "format": "json",
+        "options": {"temperature": 0.0, "num_ctx": 2048, "num_predict": 512},
+        "messages": [{"role": "user", "content": prompt, "images": [base64.b64encode(slim).decode("ascii")]}],
+    }
+    try:
+        req = urllib.request.Request(
+            f"{host.rstrip('/')}/api/chat",
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=timeout_s) as resp:
+            body = json.loads(resp.read().decode("utf-8"))
+        raw = str((body.get("message") or {}).get("content") or "").strip()
+        data = json.loads(raw)
+        if not isinstance(data, dict):
+            return "", chosen
+        parts_out: list[str] = []
+        net = str(data.get("netlist") or "").strip()
+        if net:
+            parts_out.append(f"NETLIST:\n{net}\n")
+        add = str(data.get("statement_addendum") or "").strip()
+        if add:
+            parts_out.append(clean_pdf_math_unicode(add))
+        return "\n".join(parts_out).strip(), chosen
+    except (urllib.error.URLError, TimeoutError, ValueError, OSError):
+        return "", chosen
+
+
 def ocr_image_cpu_local(image_bytes: bytes, domain: str = "auto") -> tuple[str, str]:
     """Nivel 2 (100 % CPU, sin GPU ni Ollama): OCR local multi-estrategia + normalización científica."""
     _dom_map = {
@@ -256,34 +369,43 @@ def solve_exam_from_file(
             combined_parts.append(raw_text)
 
         if needs_vision:
-            png_pages = render_pdf_pages(p, max_pages=min(max_pages, 2))
-            for idx, png in enumerate(png_pages, start=1):
-                # Nivel 2 (rápido, solo CPU): OCR local multi-estrategia + lectores deterministas de figuras
-                if not raw_text or is_ocr_garbage(raw_text):
+            # 1) Recortar figuras individuales (raster + vectoriales) antes de caer a página entera
+            crops = extract_figure_crops_from_pdf(p, max_pages=min(max_pages, 2), max_crops=4)
+            if crops:
+                figure_notes.append(f"{len(crops)} figura(s) recortada(s) del PDF.")
+                for crop in crops:
+                    fig_txt, notes = extract_figures_deterministic(crop, domain)
+                    figure_notes.extend(notes)
+                    if fig_txt:
+                        combined_parts.append(fig_txt)
+                    elif use_vlm:
+                        v_txt, mdl = transcribe_figure_structured_vlm(crop, domain=domain, host=ollama_host)
+                        if mdl and v_txt:
+                            used_vlm = True
+                            vlm_model = mdl
+                            combined_parts.append(v_txt)
+
+            # 2) Si la página era escaneada (sin texto incrustado), aplicar OCR local CPU y VLM solo si hace falta
+            if not raw_text or is_ocr_garbage(raw_text):
+                png_pages = render_pdf_pages(p, max_pages=min(max_pages, 2))
+                for idx, png in enumerate(png_pages, start=1):
                     ocr_txt, ocr_note = ocr_image_cpu_local(png, domain)
                     if ocr_txt:
                         combined_parts.append(ocr_txt)
                         figure_notes.append(ocr_note)
-                fig_txt, notes = extract_figures_deterministic(png, domain)
-                figure_notes.extend(notes)
-                if fig_txt:
-                    combined_parts.append(fig_txt)
-
-                # Comprobar si con Nivel 2 (CPU) ya se resuelve antes de gastar RAM/tiempo en VLM
-                pre_txt = clean_pdf_math_unicode("\n".join(s for s in combined_parts if s.strip())).strip()
-                pre_solved = solve_exam(pre_txt, domain=domain).solved_count > 0 if pre_txt else False
-
-                if use_vlm and not pre_solved:
-                    vlm_txt, mdl = transcribe_image_with_ollama_vlm(png, host=ollama_host)
-                    if mdl and vlm_txt:
-                        used_vlm = True
-                        vlm_model = mdl
-                        combined_parts.append(vlm_txt)
-                    elif idx == 1 and not mdl and not pre_txt:
-                        warnings.append(
-                            "Página escaneada o con figura sin resolución por OCR CPU ni modelo de visión local en Ollama "
-                            "(instala p. ej. `ollama pull qwen2.5vl:3b` para manuscritos/figuras complejas)."
-                        )
+                    pre_txt = clean_pdf_math_unicode("\n".join(s for s in combined_parts if s.strip())).strip()
+                    pre_solved = solve_exam(pre_txt, domain=domain).solved_count > 0 if pre_txt else False
+                    if use_vlm and not pre_solved:
+                        vlm_txt, mdl = transcribe_image_with_ollama_vlm(png, host=ollama_host)
+                        if mdl and vlm_txt:
+                            used_vlm = True
+                            vlm_model = mdl
+                            combined_parts.append(vlm_txt)
+                        elif idx == 1 and not mdl and not pre_txt:
+                            warnings.append(
+                                "Página escaneada o con figura sin resolución por OCR CPU ni modelo de visión local en Ollama "
+                                "(instala p. ej. `ollama pull qwen2.5vl:3b` para manuscritos/figuras complejas)."
+                            )
     elif ext in _IMAGE_EXTS:
         pages_processed = 1
         img_bytes = p.read_bytes()
@@ -338,11 +460,13 @@ def solve_exam_from_file(
 
 __all__ = [
     "ExamVisionResult",
+    "extract_figure_crops_from_pdf",
     "extract_figures_deterministic",
     "extract_pdf_text_pages",
     "find_local_ollama_vision_model",
     "ocr_image_cpu_local",
     "render_pdf_pages",
     "solve_exam_from_file",
+    "transcribe_figure_structured_vlm",
     "transcribe_image_with_ollama_vlm",
 ]
