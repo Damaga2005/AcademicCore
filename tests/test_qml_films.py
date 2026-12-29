@@ -49,6 +49,11 @@ def _reads(monkeypatch, film):
     return out
 
 
+def _raw(img) -> bytes:
+    """Mantiene vivo el QImage durante constBits().tobytes() (PySide6 6.11 / Python 3.14)."""
+    return img.constBits().tobytes()
+
+
 @pytest.mark.parametrize("part,source", PLACES)
 def test_each_step_says_what_the_screen_says(at, monkeypatch, part, source):
     _w, _nav, context = at(part)
@@ -66,7 +71,7 @@ def test_each_step_says_what_the_screen_says(at, monkeypatch, part, source):
             b.look(k)
             now = said()
             assert now[:1].upper() + now[1:] in texts[k], k
-    assert len({film.frame(k).constBits().tobytes() for k in range(many)}) == many   # ningún paso igual a otro
+    assert len({_raw(film.frame(k)) for k in range(many)}) == many   # ningún paso igual a otro
 
 
 def test_the_pipeline_shows_only_what_has_happened(at, monkeypatch):
@@ -120,6 +125,11 @@ def test_not_while_it_calculates(at):
     assert b.busy and films.film("logicregisters") is None
     _wait(b)
     assert films.film("logicregisters") is not None
+
+
+def _raw(img) -> bytes:
+    """Mantiene vivo el QImage durante constBits().tobytes() (PySide6 6.11 / Python 3.14)."""
+    return img.constBits().tobytes()
 
 
 @pytest.mark.parametrize("part,source", PLACES)
@@ -224,7 +234,7 @@ def test_the_steps_of_a_calculation_are_the_ones_on_the_screen(maths, monkeypatc
     for s, page in zip(rows, kept[0], strict=True):
         assert [p.tex for p in page if isinstance(p, step_pages.Math)] == ([s["tex"]] if s["tex"] or s["afterShow"] else [])
         assert s["titleShow"] in [p.text for p in page if isinstance(p, step_pages.Words)]
-    assert len({film.frame(k).constBits().tobytes() for k in range(many)}) == many
+    assert len({_raw(film.frame(k)) for k in range(many)}) == many
     for kind in ("gif", "pdf"):
         films.saveTo("maths", str(tmp_path / f"p.{kind}"), kind)
         assert (tmp_path / f"p.{kind}").stat().st_size > 2000
@@ -241,4 +251,4 @@ def test_what_is_still_to_discover_is_not_saved(maths):
 def test_a_formula_that_cannot_be_drawn_goes_as_words():
     from academic_core.ui import step_pages as P
     film = P.pages([[P.Math(r"\nada{", "x = 1")], [P.Math("+".join(f"x_{{{i}}}^{{2}}" for i in range(200)), "larga")], [P.Words("palabra " * 300)]], "", 100)
-    assert film.width == P.WIDE and film.height > 200 and len({film.frame(k).constBits().tobytes() for k in range(3)}) == 3
+    assert film.width == P.WIDE and film.height > 200 and len({_raw(film.frame(k)) for k in range(3)}) == 3

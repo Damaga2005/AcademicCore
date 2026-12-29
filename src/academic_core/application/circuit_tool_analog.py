@@ -159,7 +159,7 @@ FIELDS: dict[str, tuple[str, ...]] = {
     "oscilador.r2": ("R_2", "Ω", "solo 555 astable"),
     "pll.kd": ("K_d", "V/rad", "detector de fase"), "pll.ko": ("K_o", "rad/s/V", "oscilador"), "pll.tau": ("τ", "s", "filtro RC"), "pll.n": ("N", "", "divisor de frecuencia"), "pll.theta_max": ("θ_máx", "=rad", "error de fase que admite"),
     "pll.simula": ("Simular el lazo", "", "", "bool"), "pll.detector": ("Detector", "", "", "triangular:Lineal (XOR o PFD)", "senoidal:Senoidal (multiplicador)"),
-    "adc.n": ("N", "", "bits"), "adc.sinad": ("SINAD", "=dB", "medida"), "adc.fin": ("f_in", "Hz", "frecuencia más alta"),
+    "adc.n": ("N", "", "bits"), "adc.sinad": ("SINAD", "=dB", "medida"), "adc.fin": ("f_in", "Hz", "frecuencia más alta"), "adc.vin": ("V_in", "V", "entrada, para su código"),
     "dac.tipo": ("Red", "", "", "r2r:Escalera R-2R", "ponderado:Resistencias ponderadas"), "dac.codigo": ("Código", "", "en decimal"), "dac.r": ("R", "Ω", ""), "dac.rf": ("R_f", "Ω", "solo ponderado"),
     "dac.desviaciones": ("Desviaciones", "", "resistencia : error relativo", "map"), "dac.tol": ("Tolerancia", "", "0.005 es un 0,5 %"), "dac.semilla": ("Semilla", "", "del sorteo de tolerancias"),
     "inl-dnl.tipo": ("Convertidor", "", "", "dac:DAC: salidas", "adc:ADC: transiciones"), "inl-dnl.tabla": ("Tabla", "=V", "un valor por código, en orden", "list"),

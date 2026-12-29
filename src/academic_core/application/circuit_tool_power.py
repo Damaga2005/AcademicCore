@@ -8,7 +8,7 @@ from __future__ import annotations
 GROUPS = (
     ("Convertidores DC-DC", ("dcdc", "gvd", "estres-indirecto", "aislado", "forward-reset", "buck-entrada-armonico", "carga-potencia-constante", "cuk-sepic-real", "aislado-no-ideal", "compensador-dcdc")),
     ("Rectificadores e inversores", ("rectificador-linea", "rectificador-3f", "spwm", "armonico-pulsos", "potencia-armonicos")),
-    ("Red, transformador y regulador", ("trifasica", "trafo", "trafo-nucleo", "regulador-lineal")),
+    ("Red, transformador y regulador", ("trifasica", "trafo", "trafo-nucleo", "regulador-lineal", "caida-cable")),
     ("Magnéticos", ("inductor", "nucleo", "perdidas-magneticos", "balance-flujo", "saturacion-suave")),
     ("Pérdidas, calor y fiabilidad", ("perdidas-semiconductor", "vias-termicas", "fiabilidad")),
     ("Interferencias (EMC)", ("emc-db", "filtro-emi", "filtro-modo-comun", "acoplamiento")),
@@ -32,6 +32,7 @@ EXAMPLES: dict[str, dict[str, str]] = {
     "trafo": dict(n="10", v1="230", rl="8"),
     "trafo-nucleo": dict(f="50 kHz", ae="1.25e-4", bm="0.1", n="18", forma="seno", al="2000 nH", loc="2 mH", lsc="20 uH"),
     "regulador-lineal": dict(vin="12", vo="5", io="0.5", iq="5 mA", vdo="2", theta_ja="25"),
+    "caida-cable": dict(longitud="25", seccion="2.5", corriente="16", tension="230", material="cobre", sistema="monofasica", fp="1"),
     "inductor": dict(l="47 uH", ipk="3", ae="52 mm2", bsat="0.3", le="44 mm", mur="2000", irms="2.2"),
     "nucleo": dict(le="44 mm", ae="52 mm2", mur="2000", bsat="0.3", n="20", lg="0.5 mm"),
     "perdidas-magneticos": dict(f="100 kHz", k="3.2", alfa="1.46", beta="2.75", b="0.1", vol="2.3e-6", idc="2", rdc="20 mohm", capas="3", diametro="0.5 mm", porosidad="0.8"),
@@ -73,11 +74,13 @@ TITLES = {
     "compensador-dcdc": "Compensador de tipo II o III (factor K)",
     "balance-flujo": "Push-pull: el flujo que se va acumulando",
     "saturacion-suave": "Núcleo que satura poco a poco",
+    "caida-cable": "Caída de tensión en un cable (REBT)",
 }
 
 _THREE = ("buck:Buck", "boost:Boost", "buckboost:Buck-boost")
 FIELDS: dict[str, tuple[str, ...]] = {
     "dcdc.topologia": ("Topología", "", "", *_THREE, "cuk:Ćuk", "sepic:SEPIC"), "gvd.topologia": ("Topología", "", "", *_THREE), "vg": ("V_g", "V", "de entrada"), "f": ("f", "Hz", ""), "dcdc.f": ("f_s", "Hz", "de conmutación"), "aislado.f": ("f_s", "Hz", "de conmutación"),
+    "caida-cable.longitud": ("L", "m", "longitud de la línea"), "caida-cable.seccion": ("S", "=mm²", "sección del conductor"), "caida-cable.corriente": ("I", "A", "corriente"), "caida-cable.tension": ("U", "V", "tensión nominal"), "caida-cable.material": ("Material", "", "", "cobre:Cobre (γ=56)", "aluminio:Aluminio (γ=35)"), "caida-cable.sistema": ("Sistema", "", "", "monofasica:Monofásica", "trifasica:Trifásica"), "caida-cable.fp": ("cos φ", "", "factor de potencia"),
     "l": ("L", "H", ""), "c": ("C", "F", ""), "r": ("R", "Ω", "la carga"), "d": ("D", "", "ciclo de trabajo"), "vo": ("V_o", "V", "en lugar de D"), "dcdc.rl": ("R_L", "Ω", "de la bobina"), "ron": ("R_on", "Ω", "del interruptor"), "vf": ("V_F", "V", "del diodo"),
     "l2": ("L_2", "H", "Ćuk y SEPIC"), "dcdc.c1": ("C_1", "F", "Ćuk y SEPIC"), "delta_il": ("ΔI_L", "A", "admitido, para hallar L"), "delta_vc": ("ΔV_C", "V", "admitido, para hallar C"), "dcdc.po": ("P_o", "W", "en lugar de R, con V_o"),
     "v1": ("V_1", "V", "de entrada"), "v2": ("V_2", "V", "de salida"), "estres-indirecto.n": ("n", "", "relación N_2/N_1"),
@@ -184,6 +187,8 @@ RESULTS: dict[str, tuple[str, str, str]] = {
     "balance-flujo.ciclo_satura": ("Satura en el ciclo", "", ""),
     "saturacion-suave.b": ("B", "T", ""), "saturacion-suave.mu_diff": ("μ incremental", "=H/m", "dB/dH"), "saturacion-suave.mu_sec": ("B/H", "=H/m", ""),
     "saturacion-suave.l_inc": ("L con esa I", "H", "L_0/(1 + I/I_sat)²"), "saturacion-suave.i_caida_30pct": ("I con L un 30 % menor", "A", ""),
+    "dU": ("ΔU", "V", "caída de tensión en la línea"), "dU_pct": ("ΔU %", "%", "caída relativa respecto a U"),
+    "U_carga": ("U en la carga", "V", "U − ΔU"), "R_linea": ("R de la línea", "Ω", "ida y vuelta"),
 }
 
 TABLES: dict[str, tuple[tuple[str, str], ...]] = {

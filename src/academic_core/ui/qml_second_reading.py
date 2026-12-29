@@ -231,12 +231,16 @@ class LabReader(LocalReading):
             "unread": "La IA tampoco lo lee con seguridad.",
             "read": f"La IA cree que es «{f.title}» ({f.where}). Se puede equivocar: comprueba los datos." if f else "",
         }.get(s, "")
-        return {"state": s, "text": text, "waiting": s == "reading", "warn": s == "read", "canonical": f.canonical if f else ""}
+        return {"state": s, "text": text, "waiting": s == "reading", "warn": s == "read", "other": s == "read", "canonical": f.canonical if f else ""}
 
     @Slot()
     def open(self) -> None:
         if self._found is not None:
             self.opened.emit(self._found.route)
+
+    @Slot()
+    def show(self) -> None:
+        self.open()
 
 
 class DigitalReader(LabReader):

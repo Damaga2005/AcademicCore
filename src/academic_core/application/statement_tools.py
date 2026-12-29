@@ -20,10 +20,10 @@ from academic_core.domain.circuits.circuits.calc_ac import color_de_banda
 
 _UNITS = {"V": r"mv|kv|v|voltios?|milivoltios?", "A": r"[mµμu]a|(?-i:A)|amperios?|miliamperios?|microamperios?", "Ω": r"[kKmM]?(?:Ω|Ω|ohmios?|ohms?)|kiloohmios?|megaohmios?|k(?![\w])", "W": r"[mk]?w|vatios?|kilovatios?",
           "F": r"[fpnµμum]f|(?-i:F)|faradios?|microfaradios?|nanofaradios?|picofaradios?|femtofaradios?", "H": r"[nµμum]h(?!z)|(?-i:H)|henrios?|milihenrios?|microhenrios?", "Hz": r"[kmg]?hz|hercios?|kilohercios?|megahercios?|gigahercios?", "s": r"[mµμun]?s|segundos?|milisegundos?|microsegundos?",
-          "%": r"%|por ciento", "dB": r"dbm?", "bits": r"bits?", "Kmos": r"[mµμu]?a/v[²2]"}
+          "%": r"%|por ciento", "dB": r"dbm?", "bits": r"bits?", "Kmos": r"[mµμu]?a/v[²2]", "mm2": r"mm[²2]", "m": r"(?-i:m)(?![\w²2])|metros?"}
 _WORDS = {"voltio": "V", "milivoltio": "mV", "amperio": "A", "miliamperio": "mA", "microamperio": "uA", "ohmio": "ohm", "ohm": "ohm", "kiloohmio": "kohm", "megaohmio": "Mohm", "vatio": "W", "kilovatio": "kW", "faradio": "F", "microfaradio": "uF",
-          "nanofaradio": "nF", "picofaradio": "pF", "henrio": "H", "milihenrio": "mH", "microhenrio": "uH", "hercio": "Hz", "kilohercio": "kHz", "megahercio": "MHz", "segundo": "s", "milisegundo": "ms", "microsegundo": "us"}
-_ALL = "|".join(f"(?P<{name}>{how})" for name, how in zip(("Kmos", "V", "A", "R", "W", "F", "H", "Hz", "s", "pc", "dB", "bits"), (_UNITS["Kmos"], _UNITS["V"], _UNITS["A"], _UNITS["Ω"], _UNITS["W"], _UNITS["F"], _UNITS["H"], _UNITS["Hz"], _UNITS["s"], _UNITS["%"], _UNITS["dB"], _UNITS["bits"]), strict=True))
+          "nanofaradio": "nF", "picofaradio": "pF", "henrio": "H", "milihenrio": "mH", "microhenrio": "uH", "hercio": "Hz", "kilohercio": "kHz", "megahercio": "MHz", "segundo": "s", "milisegundo": "ms", "microsegundo": "us", "metro": "m"}
+_ALL = "|".join(f"(?P<{name}>{how})" for name, how in zip(("Kmos", "mm2", "V", "A", "R", "W", "F", "H", "Hz", "s", "pc", "dB", "bits", "m"), (_UNITS["Kmos"], _UNITS["mm2"], _UNITS["V"], _UNITS["A"], _UNITS["Ω"], _UNITS["W"], _UNITS["F"], _UNITS["H"], _UNITS["Hz"], _UNITS["s"], _UNITS["%"], _UNITS["dB"], _UNITS["bits"], _UNITS["m"]), strict=True))
 #: «10 kΩ», «β = 100»; el número de «R1» o de «E24» es parte de un nombre
 _AMOUNT = re.compile(rf"(?<![\w.,])(?P<n>[-−]?\d+(?:[.,]\d+)?)(?:\s?(?:{_ALL})(?![\wΩ]))?", re.IGNORECASE)
 _KIND = {"R": "Ω", "pc": "%"}
@@ -102,6 +102,7 @@ _RECIPES = (
     _Recipe("filtro-rc", "La frecuencia de corte de un filtro", r"\bpaso ?-?(?:alto|bajo)s?\b", r"frecuencia de corte", (("r", "Ω", ""), ("c", "F", ""), ("l", "H", "")), "fc", optional=("c", "l"), never=r"\bdos\b|segundo orden|butter|operacional|activo|carga"),
     _Recipe("impedancia", "La reactancia a esa frecuencia", r"\breactancia\b|\bimpedancia\b", r"reactancia|impedancia", (("f", "Hz", ""),), "Z_mod", {"conexion": "serie"}, never=r"paralelo|corriente|tension|resistencia|\bserie\b"),
     _Recipe("adc", "La resolución de un convertidor", r"\badc\b|\bconvertidor\b|\bconversor\b|analogico|\bcad\b", r"resolucion|\blsb\b|escalon|cuantific", (("n", "bits", ""), ("vfs", "V", "")), "LSB", never=r"\bdac\b|\bcodigo\b|±|bipolar|de -"),
+    _Recipe("adc", "El código digital de un ADC", r"\badc\b|\bconvertidor\b|\bconversor\b|analogico|\bcad\b", r"\bcodigo\b|palabra|salida digital|valor digital", (("n", "bits", ""), ("vin", "V", r"entrada[^#]*#||\bvin\b[^#]*#||aplic[^#]*#||mide[^#]*#||para #"), ("vfs", "V", "")), "codigo", never=r"\bdac\b|±|bipolar|de -"),
     _Recipe("adc", "El ruido de cuantificación de un convertidor", r"cuantific|\badc\b|\bconvertidor\b|\bconversor\b", r"\bsqnr\b|(?:relacion )?senal[ /-](?:a )?ruido", (("n", "bits", ""), ("vfs", "V", "")), "SQNR_dB", optional=("vfs",), never=r"sobremuestreo|\benob\b|\bsinad\b"),
     _Recipe("dac", "La salida de un convertidor digital-analógico", r"\bdac\b|\bcda\b|digital[ -]a?[ -]?analogic", r"salida|tension|cuanto|que da", (("n_bits", "bits", ""), ("vref", "V", ""), ("codigo", "", r"\b(?:codigo|entrada|palabra|dato|valor|numero)\b[^#]{0,14}#")), "", {"tipo": "r2r"}, never=r"resolucion|ponderad|error|toleranc"),
     _Recipe("schmitt", "Los umbrales de un disparador de Schmitt", r"\bschmitt\b", r"umbral|histeresis|tension", (("r1", "Ω", r"\br_?1\b[^#]*#"), ("r2", "Ω", r"\br_?2\b[^#]*#"), ("vsat", "V", "")), "Vth", never=r"\bref|\b555\b"),
@@ -133,6 +134,9 @@ _RECIPES = (
     _Recipe("rebotes", "Coeficiente de reflexión en una línea de transmisión", r"\b(?:coeficiente de reflexion|reflexion|linea de transmision)\b", r"reflexion|\bgamma\b",
             (("z0", "Ω", r"\bz_?0\b[^#]*#||caracteristic[^#]*#||linea[^#]*#"), ("rl", "Ω", r"\br_?l\b[^#]*#||\bz_?l\b[^#]*#||carga[^#]*#||")), "Gamma_L",
             {"vg": "1 V", "t_ida": "1 ns", "carga": "R"}, never=r"stub|smith|complej|j\d|doble"),
+    _Recipe("caida-cable", "Caída de tensión en un cable", r"\bcable\b|\bconductor\b|\blinea\b", r"caida de tension|caida|tension en la carga",
+            (("longitud", "m", ""), ("seccion", "mm2", ""), ("corriente", "A", ""), ("tension", "V", "")), "dU",
+            optional=("tension",), never=r"impedancia|caracteristic|reflexion|stub|coaxial"),
     _Recipe("orden-filtro", "El orden Butterworth mínimo", r"\bbutterworth\b", r"\borden\b",
             (("ap", "dB", r"\bap\b[^#]*#||paso[^#]*#||rizado[^#]*#||"), ("as_", "dB", ""), ("fp", "Hz", r"\bfp\b[^#]*#||paso[^#]*#||corte[^#]*#||"), ("fs", "Hz", "")), "N", never=r"chebyshev|eliptic|bessel|digital|fir"),
     _Recipe("sallen-key", "Un filtro activo Sallen-Key paso bajo", r"\bsallen[ -]?key\b", r"resistencia|valor|dise[nñ]|calcul|ganancia",
@@ -213,6 +217,16 @@ def _by_name(r: _Recipe, said: str, given: list[_Amount]) -> dict[str, str] | No
     if r.tool == "thevenin-carga":
         placed = _placed(r, given)
         return placed | {"rl": placed["rth"]} if placed else None      # la máxima se lleva con una carga igual a la de dentro
+    if r.tool == "caida-cable":
+        placed = _placed(r, given)
+        if placed is None:
+            return None
+        if "aluminio" in said:
+            placed["material"] = "aluminio"
+        if "trifasic" in said:
+            placed["sistema"] = "trifasica"
+        placed.setdefault("tension", "400 V" if "trifasic" in said else "230 V")
+        return placed
     if r.tool == "rebotes":
         placed = _placed(r, given)
         return placed | {"rg": placed["z0"]} if placed else None

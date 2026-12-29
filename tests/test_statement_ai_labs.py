@@ -76,3 +76,24 @@ def test_rejects_unparseable_canonical_by_engine():
 
 def test_rejects_unknown_domain():
     assert SAL.agreed(_stub("logic_table", "A + B"), "A + B", "desconocido") is None
+
+
+def test_bridges_expose_second_reading(qapp):
+    from academic_core.ui import qml_nav
+    from academic_core.ui.qml_discrete import DiscreteBridge
+    from academic_core.ui.qml_logic_table import LogicTableBridge
+
+    nav = qml_nav.Nav(core=None)
+    lt = LogicTableBridge(nav)
+    assert lt.second is not None
+    assert lt.second.view["other"] is False
+    assert lt.second.view["text"] == ""
+    lt.askAi("simplifica A'B + AC")
+    assert lt.second.view["state"] == ""
+
+    ds = DiscreteBridge(nav)
+    assert ds.second is not None
+    assert ds.second.view["other"] is False
+    assert ds.second.view["text"] == ""
+    ds.askAi("y[n] = 0.5*y[n-1] + x[n]")
+    assert ds.second.view["state"] == ""

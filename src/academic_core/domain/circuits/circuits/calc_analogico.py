@@ -592,8 +592,9 @@ registra(Calculadora(
 
 
 def calc_adc(n: str | None = None, vfs: str = "5 V",
-             sinad: str | None = None, fin: str | None = None):
-    """LSB, SQNR = 6.02N+1.76, ENOB y fs mínima de Nyquist."""
+             sinad: str | None = None, fin: str | None = None,
+             vin: str | None = None):
+    """LSB, SQNR = 6.02N+1.76, ENOB, fs mínima de Nyquist y código digital opcional para Vin."""
     calc = CALC["CI-CALC-adc"]
     tr = Traza()
     out: dict = {}
@@ -613,6 +614,20 @@ def calc_adc(n: str | None = None, vfs: str = "5 V",
                  despues=f"LSB = {lsb} V, SQNR = {sqnr} dB",
                  motivo="el error ±½LSB manda el fondo")
         out.update({"LSB": lsb, "SQNR_dB": sqnr})
+        if vin is not None:
+            Vin = _q(vin, "V", "Vin")
+            if Vin < 0 or Vin > Vfs:
+                raise EntradaInvalida("Vin debe estar entre 0 y Vfs")
+            max_code = (1 << N) - 1
+            with con_precision():
+                code = min(max_code, max(0, int((Vin / lsb).to_integral_value())))
+            out["codigo"] = code
+            out["codigo_hex"] = f"0x{code:X}"
+            if N <= 32:
+                out["codigo_bin"] = f"0b{code:0{N}b}"
+            tr.anade("adc-codigo", f"código = round(Vin/LSB) acotado a [0, {max_code}]",
+                     despues=f"código = {code} (0x{code:X})",
+                     motivo="cuantificación uniforme unipolar")
     if sinad is not None:
         S = _num(sinad, "SINAD (dB)")
         if S <= 0:

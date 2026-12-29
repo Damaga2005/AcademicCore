@@ -130,8 +130,8 @@ Item {
         anchors.margins: 10
         spacing: 10
         visible: !model.empty
-        Text { text: "X"; font.pixelSize: 11; font.bold: true; color: Theme.bad }
-        Text { text: "Y"; font.pixelSize: 11; font.bold: true; color: Theme.ok }
+        Text { text: "X"; font.pixelSize: 11; font.bold: true; color: Theme.error_ink }
+        Text { text: "Y"; font.pixelSize: 11; font.bold: true; color: Theme.success_ink }
         Text { text: "Z"; font.pixelSize: 11; font.bold: true; color: Theme.accent }
     }
 

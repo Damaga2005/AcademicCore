@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from dataclasses import asdict
 
-from PySide6.QtCore import Property, Signal, Slot
+from PySide6.QtCore import Property, QObject, Signal, Slot
 from PySide6.QtGui import QGuiApplication
 
 from academic_core.application import logic_blocks as K
@@ -17,6 +17,7 @@ from academic_core.application import logic_table as T
 from academic_core.errors import AcademicCoreError, ValidationError
 
 from .qml_devices import _Saved
+from .qml_second_reading import DigitalReader
 
 _PLACES = ("study", "hand", "faults")
 
@@ -38,7 +39,17 @@ class LogicTableBridge(_Saved):
         self._sheet: T.Table | None = None
         self._clean()
         super().__init__(nav, parent)
+        self._second = DigitalReader(nav.core, self)
+        self._second.opened.connect(nav.go)
         self.changed.connect(self.typed)
+
+    @Property(QObject, constant=True)
+    def second(self) -> DigitalReader:
+        return self._second
+
+    @Slot(str)
+    def askAi(self, text: str) -> None:  # noqa: N802
+        self._second.ask(text)
 
     def _clean(self) -> None:
         n = len(self._sheet.outs[0][1]) if self._sheet else 0

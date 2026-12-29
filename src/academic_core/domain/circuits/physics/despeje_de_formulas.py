@@ -408,8 +408,32 @@ def _newton_sistema(tema: Tema, idxs: tuple[int, ...], incog: tuple[str, ...], v
 
     encontradas: list[tuple[float, ...]] = []
 
+    def _jacobiano_pleno(jx: list[list[float]]) -> bool:
+        """Comprueba que el Jacobiano tiene rango completo (descarta sistemas subdeterminados/dependientes)."""
+        mat: list[list[float]] = []
+        for fila in jx:
+            esc = max(abs(v) for v in fila)
+            if not math.isfinite(esc) or esc == 0.0:
+                return False
+            mat.append([v / esc for v in fila])
+        for col in range(n):
+            piv = max(range(col, n), key=lambda r: abs(mat[r][col]))
+            if abs(mat[piv][col]) < 1e-9:
+                return False
+            if piv != col:
+                mat[col], mat[piv] = mat[piv], mat[col]
+            pv = mat[col][col]
+            for r in range(col + 1, n):
+                fac = mat[r][col] / pv
+                for c in range(col + 1, n):
+                    mat[r][c] -= fac * mat[col][c]
+        return True
+
     def _registrar(cand: list[float]) -> bool:
         if not all(_admite(por_letra[incog[k]], cand[k]) for k in range(n)):
+            return False
+        jx = eval_j(cand)
+        if jx is None or not _jacobiano_pleno(jx):
             return False
         prueba = {**valores, **{incog[k]: cand[k] for k in range(n)}}
         if all(_error_de(tema.ident, idx, prueba) <= holgura for idx in idxs):
@@ -418,6 +442,14 @@ def _newton_sistema(tema: Tema, idxs: tuple[int, ...], incog: tuple[str, ...], v
                 encontradas.append(tup)
             return True
         return False
+
+    # Descarte rápido de sistemas algebraicamente dependientes (Jacobiano singular genéricamente)
+    if semillas:
+        s0 = list(semillas[0])
+        s1 = [c * 1.37 + 0.23 if c >= 0 else c * 1.37 - 0.23 for c in s0]
+        j0, j1 = eval_j(s0), eval_j(s1)
+        if (j0 is not None and not _jacobiano_pleno(j0)) and (j1 is not None and not _jacobiano_pleno(j1)):
+            return []
 
     for x0 in semillas:
         x = list(x0)
@@ -557,11 +589,14 @@ def _resolver_sistema_nxn(tema: Tema, valores: dict[str, float], pasos: tuple, h
         es_trascendente = any(ec.has(fn) for ec in ecs for fn in trascendentes)
         salen: list[tuple[tuple[float, ...], tuple[Any, ...]]] = []
 
+        subdeterminado = False
         if not es_trascendente and n <= 3:
             try:
                 brutas = sp.solve(ecs, syms, dict=True)
             except (NotImplementedError, ValueError, TypeError):
                 brutas = []
+            if brutas and all(len(sol) < n for sol in brutas):
+                subdeterminado = True
             for sol in brutas:
                 if not all(s in sol for s in syms):
                     continue
@@ -580,7 +615,7 @@ def _resolver_sistema_nxn(tema: Tema, valores: dict[str, float], pasos: tuple, h
                 if not any(all(math.isclose(coords[k], prev[k], rel_tol=1e-9, abs_tol=1e-12) for k in range(n)) for prev, _e in salen):
                     salen.append((coords, tuple(sol[s] for s in syms)))
 
-        if not salen:
+        if not salen and not subdeterminado:
             for coords in _newton_sistema(tema, idxs, incog, valores, ecs, syms, holgura):
                 salen.append((coords, tuple(sp.Float(c) for c in coords)))
 

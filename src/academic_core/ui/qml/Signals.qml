@@ -16,6 +16,7 @@ PageFlick {
         AcText { width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 13; color: Theme.secondary; text: "Escribe el sistema como te lo den: ecuación en diferencias, h[n] o H(z). Sale todo lo que se suele preguntar, con los pasos." }
     }
     SystemInput { width: root.room }
+    SecondNote { width: root.room; second: dsys.second }
     SystemFacts { visible: dsys.view.ready; width: root.room }
     SystemResponse { visible: dsys.view.ready; width: root.room }
     MoreTools { width: root.room; area: "engineering/signals" }

@@ -2,6 +2,18 @@
 
 Historial resumido de AcademicCore. El detalle completo de commits históricos anteriores se conserva en `git log`.
 
+## 2026-12-29 — Calculadoras ADC/REBT, IA local en QML (Digital/Señales), validación Regla 11 ETSETB y correcciones QML/Física
+
+- **Enunciado → calculadora (`statement_tools.py`)**: añadidas las 5 recetas pendientes — ciclo de trabajo buck/boost sin componentes, `mos-q` por `K`, coeficiente de reflexión `Gamma_L` (`rebotes`), código digital de ADC (`calc_adc` con `vin` opcional) y nueva calculadora de caída de tensión en cable REBT (`caida-cable` en `circuit_tool_adapters_power.py` / `circuit_tool_power.py`; `tests/test_statement_tools.py`: 64/64).
+- **IA local conectada en pantallas QML de Digital y Señales**: `DigitalReader` expuesto en `LogicTableBridge` + `SecondNote` en `LogicTable.qml`, y `SignalsReader` expuesto en `DiscreteBridge` + `SecondNote` en `Signals.qml` (`LabReader` con `other` y `show()`; `tests/test_statement_ai_labs.py`: 9/9).
+- **Validación Regla 11 con exámenes oficiales resueltos**:
+  - Lógica digital avanzada (`tests/test_digital_validacion_oficial_avanzado.py`: 8/8 — scan, BIST LFSR con corrección de bucle infinito en `logic_selftest.period()`, CDC Gray, bridging wired-AND/OR, tablas de páginas x86-64/Sv32/Sv39 y FSMs concurrentes).
+  - Exámenes reales ETSETB-UPC (`tests/test_etsetb_validacion_oficial.py`: 6/6 — DD Parcial QT26 P1a CLZ4 y P2a Mealy, DD Control QT24 P1b-c BLOC con inespecificaciones, SST Parcial 1 2022 Eje 1e, SST Control 2 2020-21 Q6 y CEM Parcial 2024 P1b).
+- **Estabilidad QML y Física**:
+  - `despeje_de_formulas.py`: comprobación de rango completo del Jacobiano (`_jacobiano_pleno`) y descarte rápido de sistemas algebraicamente dependientes/subdeterminados en `_resolver_sistema_nxn` (evita soluciones espurias en sistemas singulares como `caida` sin `g` y acelera 26× la segunda lectura local).
+  - `AcScene3D.qml`: sustituidos tokens inexistentes `Theme.bad`/`Theme.ok` por `Theme.error_ink`/`Theme.success_ink`.
+  - `tests/test_qml_films.py`: helper `_raw(img)` para mantener vivo `QImage` durante `constBits().tobytes()` en PySide6 6.11 / Python 3.14.
+
 ## 2026-12-28 — Puesta a punto QML, rendimiento, demostrador formal (25 reglas), 5 servicios en «Más cálculos» e IA local en Digital y Señales
 
 - **Arranque y marco QML**: nuevo loader minimalista estilo Apple HiDPI (2×, esquinas translúcidas, sin barra de progreso ni número de versión) en `ui/startup.py` (`tests/test_product_startup.py`: 3/3); barra lateral ampliada (`74 / 88 px`) con `elide` en `Shell.qml` para evitar recortes en `Asignaturas` y `Laboratorios`.

@@ -96,6 +96,8 @@ def test_a_missing_value_is_said_by_its_name():
     ("Un convertidor boost de 5 V a 20 V, ¿qué ciclo de trabajo tiene?", "dcdc", "D", "0,75"),
     ("Una línea de transmisión de Z0 = 50 Ω terminada en una carga RL = 100 Ω. ¿Cuál es el coeficiente de reflexión?", "rebotes", "Gamma_L", "0,3333"),
     ("Un MOSFET NMOS con K = 1 mA/V², Vth = 2 V, VDD = 12 V, R1 = 200 kΩ, R2 = 100 kΩ y RD = 2 kΩ. ¿Qué corriente ID circula?", "mos-q", "ID", "4 mA"),
+    ("Un ADC de 8 bits con fondo de escala 5 V recibe una entrada de 2,5 V. ¿Qué código digital devuelve?", "adc", "codigo", "128"),
+    ("Un cable de cobre de 28 m y sección 2,5 mm² lleva 10 A a 230 V. ¿Cuál es la caída de tensión?", "caida-cable", "dU", "4 V"),
 ])
 def test_converters(text, tool, key, value):
     r, values = read(text)

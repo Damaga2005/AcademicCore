@@ -6,13 +6,14 @@ from __future__ import annotations
 import math
 from decimal import Decimal
 
-from PySide6.QtCore import Property, Signal, Slot
+from PySide6.QtCore import Property, QObject, Signal, Slot
 from PySide6.QtGui import QGuiApplication
 
 from academic_core.application import discrete_system as D
 
 from .plot import Curva, Ejes, Marcador, limites_redondos
 from .qml_devices import _Saved
+from .qml_second_reading import SignalsReader
 
 TIMES = (("h", "Impulso h[n]"), ("step", "Escalón s[n]"))
 #: Por ``role``: color, trazo y, si son puntos, la marca.
@@ -36,6 +37,16 @@ class DiscreteBridge(_Saved):
         self._time, self._view = "h", "size"
         self._found = D.Study()
         super().__init__(nav, parent)
+        self._second = SignalsReader(nav.core, self)
+        self._second.opened.connect(nav.go)
+
+    @Property(QObject, constant=True)
+    def second(self) -> SignalsReader:
+        return self._second
+
+    @Slot(str)
+    def askAi(self, text: str) -> None:  # noqa: N802
+        self._second.ask(text)
 
     def _load(self, d: dict) -> None:
         self._texts = {k: str(d[k]) for k in self._texts}
