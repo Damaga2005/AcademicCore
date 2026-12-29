@@ -125,6 +125,10 @@ def _extract_times_ns(text: str) -> dict[str, float]:
         out["V_ref"] = float(m[1].replace(",", "."))
     if m := re.search(r"(\d+)\s*bits?\s+de\s+datos", text, re.I):
         out["m_data"] = float(m[1])
+    if m := re.search(r"f_?max\s*=\s*(\d+(?:[.,]\d+)?)\s*MHz\b", text, re.I):
+        out["f_max_MHz"] = float(m[1].replace(",", "."))
+    if m := re.search(r"T_?min\s*=\s*(\d+(?:[.,]\d+)?)\s*ns\b", text, re.I):
+        out["T_min"] = float(m[1].replace(",", "."))
     return out
 
 
@@ -142,11 +146,21 @@ def _solve_digital_deductive_part(asks: str, ctx: dict[str, float], label: str, 
     if re.search(r"hamming|bits?\s+de\s+paridad", low):
         targets.append("r_hamming")
     if not targets:
+        if re.search(r"retardo\s+combinacional|t_?comb", low) and "t_comb" not in ctx:
+            targets.append("t_comb")
+        if re.search(r"n[uú]mero\s+de\s+n[uú]cleos|n_?cores", low) and "N_cores" not in ctx:
+            targets.append("N_cores")
+        if re.search(r"tensi[oó]n\s+de\s+referencia|v_?ref", low) and "V_ref" not in ctx:
+            targets.append("V_ref")
+    if not targets:
         return None
     src = f"apartado {label})" if label else "motor"
     ded = deduce(ctx, targets, _TIMING_LAWS, part_source=src)
     if ded.missing or not ded.steps:
         return None
+    for q in ded.quantities:
+        if isinstance(q.value, (int, float)):
+            ctx[q.key] = float(q.value)
     summary = "; ".join(f"{q.label} = {q.formatted()}" for q in ded.quantities if q.key in ded.reached)
     return ExamPartResult(
         label=label, asks=asks, solved=True, domain="digital",

@@ -345,6 +345,25 @@ def solve_exam(text: str, domain: str = "auto", ai_reader=None) -> ExamSolution:
     else:
         return ExamSolution(dom, (ExamPartResult("", text, False, dom, error=f"Dominio desconocido: {domain!r}"),))
 
+    # Respaldo simbólico encadenado de N apartados si quedaron apartados sin resolver (o solo eco trivial) y hay ecuaciones explícitas
+    has_trivial_echo = sol is not None and any(
+        all(st.result == "el texto canónico coincide" for st in p.steps) and p.steps
+        for p in sol.parts
+    )
+    if sol is not None and (not sol.all_solved or has_trivial_echo) and "=" in work:
+        from academic_core.application.exam_symbolic_chain import solve_exam_symbolic_chain
+        sym_sol = solve_exam_symbolic_chain(work, domain=sol.domain)
+        if sym_sol is not None and len(sym_sol.parts) == len(sol.parts):
+            if sym_sol.all_solved and (sym_sol.solved_count > sol.solved_count or has_trivial_echo):
+                sol = sym_sol
+            else:
+                merged = tuple(
+                    sp_part if (not orig.solved and sp_part.solved) else orig
+                    for orig, sp_part in zip(sol.parts, sym_sol.parts, strict=True)
+                )
+                if sum(p.solved for p in merged) > sol.solved_count:
+                    sol = ExamSolution(sol.domain, merged)
+
     if ai_reader is not None and not sol.all_solved and sol.domain in ("physics", "circuits", "digital", "signals"):
         _stem, raw_parts = split_exam_parts(work)
         rescued = tuple(

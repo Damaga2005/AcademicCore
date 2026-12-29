@@ -294,6 +294,14 @@ def _update_sampling_ctx(text: str, ctx: dict[str, float]) -> None:
         ctx["df_fm"] = float(m[1].replace(",", ".")) * _HZ_SCALE[m[2]]
     if m := re.search(r"f_?m\s*=\s*(\d+(?:[.,]\d+)?)\s*([kKM]?)[hH][zZ]\b", text, re.I):
         ctx["fm_max"] = float(m[1].replace(",", ".")) * _HZ_SCALE[m[2]]
+    # Entradas inversas para despeje bidireccional
+    if m := re.search(r"\bC\s*=\s*(\d+(?:[.,]\d+)?)\s*([kKMG]?)(?:bps|b/s)\b", text, re.I):
+        sc = {"": 1.0, "k": 1e3, "K": 1e3, "m": 1e6, "M": 1e6, "g": 1e9, "G": 1e9}[m[2]]
+        ctx["C_bps"] = float(m[1].replace(",", ".")) * sc
+    if m := re.search(r"SQNR\s*=\s*(\d+(?:[.,]\d+)?)\s*dB\b", text, re.I):
+        ctx["SQNR_dB"] = float(m[1].replace(",", "."))
+    if m := re.search(r"BW_?fm\s*=\s*(\d+(?:[.,]\d+)?)\s*([kKM]?)[hH][zZ]\b", text, re.I):
+        ctx["BW_fm"] = float(m[1].replace(",", ".")) * _HZ_SCALE[m[2]]
 
 
 def _solve_signals_extended_part(asks: str, ctx: dict[str, float], label: str, inherited: tuple[str, ...]) -> ExamPartResult | None:
@@ -311,12 +319,27 @@ def _solve_signals_extended_part(asks: str, ctx: dict[str, float], label: str, i
         targets.append("P_am")
     if re.search(r"carson|ancho\s+de\s+banda\s+fm|bw_?fm", low):
         targets.append("BW_fm")
+    if re.search(r"\bsqnr\b", low) and not re.search(r"nyquist|tasa\s+de\s+bits|alias", low):
+        targets.append("SQNR_dB")
+    # Objetivos inversos (cuando piden SNR_dB, B_Hz, N_bits, df_fm, etc. a partir de la salida)
+    if re.search(r"\bsnr\b.*db|relaci[oó]n\s+se[ñn]al[- ]?ruido", low) and "SNR_dB" not in ctx:
+        targets.append("SNR_dB")
+    if re.search(r"ancho\s+de\s+banda|\bb\b", low) and "B_Hz" not in ctx and "C_bps" in ctx:
+        targets.append("B_Hz")
+    if re.search(r"n[uú]mero\s+de\s+bits|\bn_?bits\b", low) and "N_bits" not in ctx:
+        targets.append("N_bits")
+    if re.search(r"desviaci[oó]n\s+de\s+frecuencia|Δf", low) and "df_fm" not in ctx:
+        targets.append("df_fm")
+    targets = [t for t in targets if t not in ctx]
     if not targets:
         return None
     src = f"apartado {label})" if label else "motor"
     ded = deduce(ctx, targets, _SIGNALS_LAWS, part_source=src)
     if ded.missing or not ded.steps:
         return None
+    for q in ded.quantities:
+        if isinstance(q.value, (int, float)):
+            ctx[q.key] = float(q.value)
     summary = "; ".join(f"{q.label} = {q.formatted()}" for q in ded.quantities if q.key in ded.reached)
     return ExamPartResult(
         label=label, asks=asks, solved=True, domain="signals",

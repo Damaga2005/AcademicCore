@@ -182,6 +182,17 @@ def _extract_circuit_known(text: str, existing: dict[str, float]) -> dict[str, f
         out["I_L"] = float(m[1]) * _UNIT_MULT.get(m[2], 1.0)
     if m := re.search(r"\bf\s*=\s*(\d+(?:\.\d+)?)\s*([kMG]?)Hz\b", s, re.I):
         out["f"] = float(m[1]) * _UNIT_MULT.get(m[2], 1.0)
+    # Entradas inversas (f0_rlc, P_ac, S_VA, IL_dB, P_dBm) para despeje bidireccional
+    if m := re.search(r"\bf_?0\s*=\s*(\d+(?:\.\d+)?)\s*([kMG]?)Hz\b", s, re.I):
+        out["f0_rlc"] = float(m[1]) * _UNIT_MULT.get(m[2], 1.0)
+    if m := re.search(r"\bP_?ac\s*=\s*(\d+(?:\.\d+)?)\s*([kM]?)W\b", s, re.I):
+        out["P_ac"] = float(m[1]) * _UNIT_MULT.get(m[2], 1.0)
+    if m := re.search(r"\bS\s*=\s*(\d+(?:\.\d+)?)\s*([kM]?)VA\b", s, re.I):
+        out["S_VA"] = float(m[1]) * _UNIT_MULT.get(m[2], 1.0)
+    if m := re.search(r"\bIL\s*=\s*(\d+(?:\.\d+)?)\s*dB\b", s, re.I):
+        out["IL_dB"] = float(m[1])
+    if m := re.search(r"([-+]?\d+(?:\.\d+)?)\s*dBm\b", s, re.I):
+        out["P_dBm"] = float(m[1])
     return out
 
 
@@ -236,6 +247,10 @@ def _detect_circuit_targets(asks: str) -> list[str]:
         ("S21_mag", r"\|?s_?21\|?"),
         ("IL_dB", r"p[eé]rdidas?\s+de\s+inserci[oó]n|\bil\b"),
         ("R_s_zener", r"resistencia\s+limitadora|zener"),
+        ("C", r"\bcapacidad\b|condensador\s+c\b"),
+        ("L", r"\binductancia\b|bobina\s+l\b"),
+        ("pf", r"factor\s+de\s+potencia|cos\s*\(?φ\)?"),
+        ("S11_mag", r"\|?s_?11\|?"),
     )
     for key, pat in checks:
         if re.search(pat, low):
@@ -508,7 +523,8 @@ def _solve_circuit_part(
 
     # 3) Respaldo deductivo multi-salto para cadenas de 2-5 pasos con pocos datos
     if targets:
-        ded = deduce(work_si, targets, _CIRCUIT_LAWS, part_source=src)
+        unknown_targets = [t for t in targets if t not in work_si] or targets
+        ded = deduce(work_si, unknown_targets, _CIRCUIT_LAWS, part_source=src)
         if not ded.missing and ded.steps:
             if not override:
                 for q in ded.quantities:

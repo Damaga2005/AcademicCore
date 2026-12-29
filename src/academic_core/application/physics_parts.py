@@ -263,6 +263,9 @@ def _detect_physics_targets(asks: str) -> list[str]:
         ("P_rad", r"stefan|potencia\s+radiada"),
         ("lambda_wien", r"wien|λ_?max"),
         ("T_pend", r"per[ií]odo.*p[eé]ndulo|p[eé]ndulo.*per[ií]odo"),
+        ("t", r"\btiempo\s+transcurrido|\bcu[aá]nto\s+tiempo|\bt\b(?=\s+para)"),
+        ("t_half", r"semivida|per[ií]odo\s+de\s+semidesintegraci[oó]n"),
+        ("L_pend", r"longitud\s+del\s+p[eé]ndulo"),
     )
     for key, pat in checks:
         if re.search(pat, low):
@@ -501,7 +504,8 @@ def solve_exam_physics(text: str) -> ExamSolution:
 
         # 3) Respaldo deductivo multi-salto si el motor principal no pudo con 1 solo salto
         if targets:
-            ded = deduce(local_known, targets, _PHYSICS_LAWS, part_source=src)
+            unknown_targets = [t for t in targets if t not in local_known] or targets
+            ded = deduce(local_known, unknown_targets, _PHYSICS_LAWS, part_source=src)
             if not ded.missing and ded.steps:
                 inh = tuple(accumulated) if (accumulated and not override) else ()
                 summary = "; ".join(f"{q.label} = {q.formatted()}" for q in ded.quantities if q.key in ded.reached)

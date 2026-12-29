@@ -276,26 +276,51 @@ def _update_aero_ctx(text: str, ctx: dict[str, float]) -> None:
         ctx["EIRP_dBW"] = ctx["eirp"]
     if "grx" in ctx:
         ctx["G_rx_dBi"] = ctx["grx"]
+    # Entradas inversas (Δv, Eb/N0, C/N0, Prx) para despeje bidireccional
+    if m := re.search(r"(?:Δv|dv|delta[- ]?v)\s*=\s*(\d+(?:[.,]\d+)?)\s*(km/s|m/s)\b", text, re.I):
+        val = float(m[1].replace(",", "."))
+        ctx["dv_rocket"] = val * 1000.0 if m[2].lower() == "km/s" else val
+    if m := re.search(r"E_?b/N_?0\s*=\s*([-+]?\d+(?:[.,]\d+)?)\s*dB\b", text, re.I):
+        ctx["EbN0_dB"] = float(m[1].replace(",", "."))
+    if m := re.search(r"C/N_?0\s*=\s*([-+]?\d+(?:[.,]\d+)?)\s*dBHz\b", text, re.I):
+        ctx["CN0_dBHz"] = float(m[1].replace(",", "."))
+    if m := re.search(r"P_?rx\s*=\s*([-+]?\d+(?:[.,]\d+)?)\s*dBW\b", text, re.I):
+        ctx["Prx_dBW"] = float(m[1].replace(",", "."))
 
 
 def _solve_aero_extended_part(asks: str, ctx: dict[str, float], label: str, inherited: tuple[str, ...]) -> ExamPartResult | None:
     low = asks.lower()
     targets: list[str] = []
-    if re.search(r"tsiolkovsky|cohete|impulso\s+Δv|Δv\s+de\s+tsiolkovsky", low):
+    if re.search(r"tsiolkovsky|cohete|impulso\s+Δv|Δv\s+de\s+tsiolkovsky", low) and "dv_rocket" not in ctx:
         targets.append("dv_rocket")
-    if "FSPL_dB" in ctx:
-        if re.search(r"p_?rx|potencia\s+recibida", low):
+    if "FSPL_dB" in ctx or "Prx_dBW" in ctx or "CN0_dBHz" in ctx or "EbN0_dB" in ctx:
+        if re.search(r"p_?rx|potencia\s+recibida", low) and "Prx_dBW" not in ctx:
             targets.append("Prx_dBW")
-        if re.search(r"c/n0|c/n_0", low):
+        if re.search(r"c/n0|c/n_0", low) and "CN0_dBHz" not in ctx:
             targets.append("CN0_dBHz")
-        if re.search(r"eb/n0|e_b/n_0", low):
+        if re.search(r"eb/n0|e_b/n_0", low) and "EbN0_dB" not in ctx:
             targets.append("EbN0_dB")
+    # Objetivos inversos (masa inicial m0, masa final mf, Isp, EIRP mínima, tasa Rb máxima)
+    if not targets:
+        if re.search(r"masa\s+inicial|\bm_?0\b", low) and "m0_kg" not in ctx:
+            targets.append("m0_kg")
+        if re.search(r"masa\s+final|\bm_?f\b", low) and "mf_kg" not in ctx:
+            targets.append("mf_kg")
+        if re.search(r"impulso\s+espec[ií]fico|\bi_?sp\b", low) and "Isp_s" not in ctx:
+            targets.append("Isp_s")
+        if re.search(r"\beirp\b", low) and "EIRP_dBW" not in ctx:
+            targets.append("EIRP_dBW")
+        if re.search(r"tasa\s+de\s+bits|\br_?b\b", low) and "Rb_bps" not in ctx:
+            targets.append("Rb_bps")
     if not targets:
         return None
     src = f"apartado {label})" if label else "motor"
     ded = deduce(ctx, targets, _AERO_LINK_LAWS, part_source=src)
     if ded.missing or not ded.steps:
         return None
+    for q in ded.quantities:
+        if isinstance(q.value, (int, float)):
+            ctx[q.key] = float(q.value)
     summary = "; ".join(f"{q.label} = {q.formatted()}" for q in ded.quantities if q.key in ded.reached)
     return ExamPartResult(
         label=label, asks=asks, solved=True, domain="aerospace",
