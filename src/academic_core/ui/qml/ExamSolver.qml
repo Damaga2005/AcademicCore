@@ -175,6 +175,13 @@ PageFlick {
             onClicked: examsolver.copySolutionMarkdown()
         }
         AcButton {
+            objectName: "examCleanHeadersButton"
+            kind: "ghost"
+            enabled: !root.v.busy && root.v.text !== ""
+            text: "Limpiar cabeceras"
+            onClicked: examsolver.cleanStatementHeaders()
+        }
+        AcButton {
             objectName: "examClearButton"
             kind: "ghost"
             enabled: !root.v.busy && (root.v.text !== "" || root.v.hasResult)

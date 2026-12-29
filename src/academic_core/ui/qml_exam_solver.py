@@ -8,16 +8,21 @@ from pathlib import Path
 from PySide6.QtCore import Property, QUrl, Signal, Slot
 
 from academic_core.application.exam_export import (
+    export_solution_csv,
     export_solution_docx,
     export_solution_html,
     export_solution_json,
     export_solution_latex,
     export_solution_pdf,
+    export_solution_python_script,
     solution_to_latex,
     solution_to_markdown,
+    solution_to_slides_markdown,
 )
+from academic_core.application.exam_extract import clean_pdf_math_unicode, detect_exam_language, strip_exam_headers
 from academic_core.application.exam_pdf_vision import ExamVisionResult, solve_exam_from_file
-from academic_core.application.exam_solver import ExamSolution, solve_exam
+from academic_core.application.exam_solver import ExamSolution, solve_exam, split_exam_parts
+from academic_core.application.exam_verification_tools import check_physical_bounds
 
 from .qml_bridge import Bridge
 
@@ -437,7 +442,18 @@ class ExamSolverBridge(Bridge):
             "preStepCount": sum(
                 1 for p in res.get("parts", []) for st in p.get("steps", []) if st.get("isPre")
             ),
+            "physicalOk": check_physical_bounds(self._last_solution)[0] if self._last_solution is not None else True,
+            "physicalAlerts": list(check_physical_bounds(self._last_solution)[1]) if self._last_solution is not None else [],
+            "liveStats": self._compute_live_stats(),
         }
+
+    def _compute_live_stats(self) -> str:
+        txt = (self._text or "").strip()
+        if not txt:
+            return ""
+        _, pts = split_exam_parts(txt)
+        lang = detect_exam_language(txt).upper()
+        return f"{len(pts)} apartado(s) · {len(txt)} car. · {lang}"
 
     @Slot(str)
     def setDomain(self, domain: str) -> None:
@@ -645,6 +661,12 @@ class ExamSolverBridge(Bridge):
                 export_solution_html(self._last_solution, dest_path, statement=self._text, figure_paths=figs)
             elif kind == "json":
                 export_solution_json(self._last_solution, dest_path, statement=self._text)
+            elif kind == "csv":
+                export_solution_csv(self._last_solution, dest_path)
+            elif kind == "py":
+                export_solution_python_script(self._last_solution, dest_path, statement=self._text)
+            elif kind == "slides":
+                Path(dest_path).write_text(solution_to_slides_markdown(self._last_solution, statement=self._text), encoding="utf-8")
             else:
                 return False
             self._msg = f"Exportado correctamente en {Path(dest_path).name}."
@@ -654,6 +676,44 @@ class ExamSolverBridge(Bridge):
             self._msg = f"No se pudo exportar ({kind}): {exc}"
             self.changed.emit()
             return False
+
+    @Slot()
+    def cleanStatementHeaders(self) -> None:
+        """Mejora 99: limpia cabeceras UPC/ETSETB/ATENEA y glifos Unicode fake-bold en 1 clic."""
+        cleaned = strip_exam_headers(clean_pdf_math_unicode(self._text or "")).strip()
+        if cleaned != self._text:
+            self._text = cleaned
+            self.changed.emit()
+
+    @Slot()
+    def copyCompactSummary(self) -> None:
+        """Mejora 95: copia un resumen compacto de 1 línea con los resultados de todos los apartados."""
+        from PySide6.QtGui import QGuiApplication
+
+        if self._last_solution is None:
+            return
+        chunks = [f"{(p.label + ') ') if p.label else ''}{p.summary}" for p in self._last_solution.parts if p.solved]
+        cb = QGuiApplication.clipboard()
+        if cb is not None and chunks:
+            cb.setText(" | ".join(chunks))
+
+    @Slot(int, str, result="QVariantMap")
+    def checkUserAnswer(self, part_index: int, user_value_str: str) -> dict:
+        """Mejora 94: compara la respuesta numérica del estudiante con las magnitudes resueltas del apartado."""
+        if self._last_solution is None or not (0 <= part_index < len(self._last_solution.parts)):
+            return {"ok": False, "message": "Apartado no disponible."}
+        try:
+            uval = float((user_value_str or "").strip().replace(",", "."))
+        except ValueError:
+            return {"ok": False, "message": "Introduce un número válido."}
+        part = self._last_solution.parts[part_index]
+        nums = [float(q.value) for q in part.values if isinstance(q.value, (int, float))]
+        if not nums:
+            return {"ok": False, "message": "Este apartado no tiene valores numéricos comparables."}
+        best_err = min(abs(uval - ref) / max(1e-12, abs(ref)) for ref in nums)
+        if best_err <= 0.01:
+            return {"ok": True, "message": f"✓ Coincide (error {best_err * 100:.2f} %)"}
+        return {"ok": False, "message": f"✘ Diferencia: {best_err * 100:.1f} %"}
 
     @Slot(int)
     def copyPartSummary(self, index: int) -> None:

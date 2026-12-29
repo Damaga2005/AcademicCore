@@ -515,12 +515,87 @@ def export_solution_docx(
     return dst
 
 
+def export_solution_csv(sol: ExamSolution, dest_path: str | Path) -> Path:
+    """Mejora 91: exporta todas las magnitudes verificadas a CSV UTF-8 (Excel/MATLAB/Python)."""
+    import csv
+
+    dst = Path(dest_path)
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    with dst.open("w", encoding="utf-8", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(["apartado", "clave", "magnitud", "valor", "unidad", "origen"])
+        for p in sol.parts:
+            if not p.solved:
+                continue
+            ap = p.label or "unico"
+            for q in p.values:
+                w.writerow([ap, q.key, q.label, q.value, q.unit, q.source])
+    return dst
+
+
+def export_solution_python_script(sol: ExamSolution, dest_path: str | Path, statement: str = "") -> Path:
+    """Mejora 92: genera un script Python reproducible con los resultados y pasos verificados."""
+    dst = Path(dest_path)
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    lines = [
+        "# -*- coding: utf-8 -*-",
+        f'"""Resolución reproducible exportada desde AcademicCore ({sol.domain})."""',
+        "",
+        f"STATEMENT = {statement!r}",
+        f"DOMAIN = {sol.domain!r}",
+        "RESULTS = {",
+    ]
+    for p in sol.parts:
+        if not p.solved:
+            continue
+        ap = p.label or "main"
+        vals = {q.key: q.value for q in p.values}
+        lines.append(f"    {ap!r}: {vals!r},")
+    lines.extend([
+        "}",
+        "",
+        'if __name__ == "__main__":',
+        "    for part, vals in RESULTS.items():",
+        '        print(f"Apartado {part}):", vals)',
+        "",
+    ])
+    dst.write_text("\n".join(lines), encoding="utf-8")
+    return dst
+
+
+def solution_to_slides_markdown(sol: ExamSolution, statement: str = "", title: str = "") -> str:
+    """Mejora 93: genera una presentación en diapositivas Markdown (compatible con Marp)."""
+    dom_name = _DOMAIN_TITLES.get(sol.domain, sol.domain)
+    hdr = title or f"Resolución — {dom_name}"
+    slides = [
+        f"---\nmarp: true\npaginate: true\n---\n\n# {hdr}\n\n**{sol.solved_count}/{len(sol.parts)} apartados resueltos**",
+    ]
+    if statement.strip():
+        slides.append(f"## Enunciado\n\n{statement.strip()}")
+    for p in sol.parts:
+        h = f"Apartado {p.label})" if p.label else "Resolución"
+        body = [f"## {h}"]
+        if p.asks:
+            body.append(f"> {p.asks}")
+        if p.solved:
+            body.append(f"**Resultado:** `{p.summary}`")
+            for st in p.steps[:6]:
+                body.append(f"- **{st.title}**: {st.result}")
+        else:
+            body.append(f"*No resuelto:* {p.error}")
+        slides.append("\n\n".join(body))
+    return "\n\n---\n\n".join(slides)
+
+
 __all__ = [
+    "export_solution_csv",
     "export_solution_docx",
     "export_solution_html",
     "export_solution_json",
     "export_solution_latex",
     "export_solution_pdf",
+    "export_solution_python_script",
     "solution_to_latex",
     "solution_to_markdown",
+    "solution_to_slides_markdown",
 ]

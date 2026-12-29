@@ -1,0 +1,156 @@
+# SPDX-License-Identifier: MIT
+"""Verificación exacta y fail-closed de la segunda tanda de 50 mejoras (Mejoras 51-100)."""
+
+from __future__ import annotations
+
+import math
+
+import pytest
+
+from academic_core.application.deductive_chain import deduce
+from academic_core.application.exam_export import (
+    export_solution_csv,
+    export_solution_python_script,
+    solution_to_slides_markdown,
+)
+from academic_core.application.exam_laws_wave2 import (
+    CIRCUIT_LAWS_WAVE2,
+    MIXED_LAWS_WAVE2,
+    PHYSICS_LAWS_WAVE2,
+)
+from academic_core.application.exam_solver import ExamPartResult, ExamQuantity, ExamSolution, solve_exam
+from academic_core.application.exam_verification_tools import (
+    audit_solution_report,
+    check_conservation,
+    check_physical_bounds,
+    convert_angle,
+    convert_energy,
+    convert_frequency,
+    convert_power_level,
+    convert_pressure,
+    convert_si_prefix,
+    convert_temperature,
+)
+
+
+def test_package_6_physics_wave2_51_to_60():
+    # 51-52. Relatividad especial (v = 0.6c -> γ = 1.25)
+    c0 = 299_792_458.0
+    d1 = deduce({"v": 0.6 * c0, "dt0": 4.0, "L0": 10.0, "m": 1.0}, ["gamma_rel", "dt_rel", "L_rel", "E0_rel", "Ek_rel"], PHYSICS_LAWS_WAVE2)
+    assert d1.all_known["gamma_rel"] == pytest.approx(1.25, rel=1e-6)
+    assert d1.all_known["dt_rel"] == pytest.approx(5.0, rel=1e-6)
+    assert d1.all_known["L_rel"] == pytest.approx(8.0, rel=1e-6)
+    assert d1.all_known["Ek_rel"] == pytest.approx(0.25 * c0 * c0, rel=1e-6)
+
+    # 53-55. Fluidos (Bernoulli), Arquímedes, Gravitación
+    d2 = deduce(
+        {"v1": 2.0, "A1": 4.0, "A2": 2.0, "P1": 100_000.0, "rho_f": 1000.0, "V_sub": 0.1, "M_planet": 5.972e24, "R_planet": 6.371e6},
+        ["v2", "P2", "E_buoy", "v_esc"],
+        PHYSICS_LAWS_WAVE2,
+    )
+    assert d2.all_known["v2"] == pytest.approx(4.0, rel=1e-6)
+    assert d2.all_known["P2"] == pytest.approx(94_000.0, rel=1e-6)
+    assert d2.all_known["v_esc"] == pytest.approx(11186.0, rel=1e-2)
+
+    # 56-60. Guía TE10, fibra óptica NA/V, efecto piel, Stefan-Boltzmann/Wien, péndulo
+    d3 = deduce(
+        {"a_wg": 0.02286, "eps_r": 1.0, "n1_core": 1.5, "n2_clad": 1.48, "a_core": 4e-6, "lambda_m": 1.55e-6, "f": 1e6, "sigma_cond": 5.8e7, "eps_rad": 1.0, "A_m2": 1.0, "T_K": 1000.0, "L_pend": 9.80665 / (4.0 * math.pi * math.pi)},
+        ["fc_wg", "NA_fiber", "V_fiber", "delta_skin", "P_rad", "lambda_wien", "T_pend"],
+        PHYSICS_LAWS_WAVE2,
+    )
+    assert not d3.missing
+    assert d3.all_known["fc_wg"] == pytest.approx(6.557e9, rel=1e-2)
+    assert d3.all_known["T_pend"] == pytest.approx(1.0, rel=1e-5)
+
+
+def test_package_7_circuits_wave2_61_to_70():
+    # 61-64. AC potencia, trifásica, Buck, Boost
+    d1 = deduce(
+        {"V_rms": 230.0, "I_rms": 10.0, "pf": 0.8, "V_line": 400.0, "I_line": 10.0, "V_in": 12.0, "V_out": 5.0},
+        ["S_VA", "P_ac", "Q_var", "P_3ph", "D_buck"],
+        CIRCUIT_LAWS_WAVE2,
+    )
+    assert d1.all_known["S_VA"] == pytest.approx(2300.0)
+    assert d1.all_known["P_ac"] == pytest.approx(1840.0)
+    assert d1.all_known["Q_var"] == pytest.approx(1380.0, rel=1e-5)
+    assert d1.all_known["D_buck"] == pytest.approx(5.0 / 12.0, rel=1e-6)
+
+    # 64b-70. Boost, ruido térmico, Friis, S21/IL, Neper->dB, 555, Zener
+    d2 = deduce(
+        {"V_in": 12.0, "V_out": 24.0, "T_K": 300.0, "R": 1000.0, "B_Hz": 1e6, "F1": 2.0, "F2": 10.0, "G1": 10.0, "S11_mag": 0.6, "alpha_Np": 1.0, "RA": 1000.0, "RB": 1000.0, "C": 1e-6, "V_Z": 5.1, "I_Z": 0.01, "I_L": 0.02},
+        ["D_boost", "v_noise", "F_tot", "NF_tot_dB", "S21_mag", "IL_dB", "alpha_dB", "f_555", "R_s_zener"],
+        CIRCUIT_LAWS_WAVE2,
+    )
+    assert not d2.missing
+    assert d2.all_known["D_boost"] == pytest.approx(0.5, rel=1e-6)
+    assert d2.all_known["F_tot"] == pytest.approx(2.9, rel=1e-6)
+    assert d2.all_known["S21_mag"] == pytest.approx(0.8, rel=1e-6)
+    assert d2.all_known["R_s_zener"] == pytest.approx(230.0, rel=1e-6)
+
+
+def test_package_8_mixed_wave2_71_to_80():
+    d = deduce(
+        {"sigma": 10.0, "n_samp": 100.0, "p_bin": 0.5, "r_rate": 0.1, "p_par": 0.8, "N_cores": 4.0, "V_ref": 5.12, "N_bits": 8.0, "m_data": 4.0, "df_norm": 0.1, "P_c": 100.0, "m_am": 1.0, "df_fm": 75e3, "fm_max": 15e3, "r_p": 7000.0, "r_a": 14000.0, "mu_km3": 398600.4418, "r_km": 7000.0},
+        ["se_mean", "ME_95", "H_bin", "t_double", "S_amdahl", "LSB_V", "r_hamming", "N_fir", "tau_g", "P_am", "BW_fm", "a_orb", "e_orb", "v_visviva"],
+        MIXED_LAWS_WAVE2,
+    )
+    assert not d.missing
+    assert d.all_known["se_mean"] == pytest.approx(1.0)
+    assert d.all_known["H_bin"] == pytest.approx(1.0)
+    assert d.all_known["S_amdahl"] == pytest.approx(2.5, rel=1e-6)
+    assert d.all_known["r_hamming"] == pytest.approx(3.0)
+    assert d.all_known["P_am"] == pytest.approx(150.0)
+    assert d.all_known["BW_fm"] == pytest.approx(180e3)
+    assert d.all_known["a_orb"] == pytest.approx(10500.0)
+    assert d.all_known["e_orb"] == pytest.approx(1.0 / 3.0, rel=1e-6)
+
+
+def test_packages_9_and_10_converters_bounds_exports_and_bridge(tmp_path):
+    # 81-87. Conversores universales SI
+    assert convert_si_prefix(1.5, "k", "m") == pytest.approx(1.5e6)
+    assert convert_angle(180.0, "deg", "rad") == pytest.approx(math.pi)
+    assert convert_temperature(100.0, "C", "F") == pytest.approx(212.0)
+    with pytest.raises(ValueError):
+        convert_temperature(-300.0, "C", "K")
+    assert convert_pressure(1.0, "atm", "Pa") == pytest.approx(101325.0)
+    assert convert_energy(1.0, "Wh", "J") == pytest.approx(3600.0)
+    assert convert_frequency(60.0, "rpm", "Hz") == pytest.approx(1.0)
+    assert convert_power_level(30.0, "dBm", "W") == pytest.approx(1.0)
+
+    # 88-90. Plausibilidad física fail-closed, conservación y auditoría
+    bad_sol = ExamSolution("physics", (ExamPartResult("a", "v?", True, "physics", "v = 5e8 m/s", (ExamQuantity("v", "v", 5e8, "m/s"),)),))
+    ok_b, alerts_b = check_physical_bounds(bad_sol)
+    assert ok_b is False and len(alerts_b) == 1
+    ok_c, err_c = check_conservation(100.0, 80.0, 20.0)
+    assert ok_c is True and err_c == pytest.approx(0.0)
+    rep = audit_solution_report(bad_sol)
+    assert rep.physically_plausible is False and rep.solved_count == 1
+
+    # 91-93. Exportación CSV, Python script y Diapositivas Marp
+    sol = solve_exam("NETLIST:\nV1 1 0 12\nR1 1 2 1k\nR2 2 0 2k\n\na) Calcula las tensiones en los nodos.", "circuits")
+    p_csv = export_solution_csv(sol, tmp_path / "res.csv")
+    p_py = export_solution_python_script(sol, tmp_path / "res.py", statement="Divisor")
+    slides = solution_to_slides_markdown(sol, statement="Divisor")
+    assert "apartado,clave,magnitud" in p_csv.read_text(encoding="utf-8")
+    assert "RESULTS = {" in p_py.read_text(encoding="utf-8")
+    assert "marp: true" in slides
+
+    # 94-99. ExamSolverBridge: checkUserAnswer, cleanStatementHeaders, liveStats, exportToPath("csv"/"py"/"slides")
+    pytest.importorskip("PySide6")
+    from PySide6.QtWidgets import QApplication
+    from academic_core.ui.qml_exam_solver import ExamSolverBridge
+
+    _app = QApplication.instance() or QApplication([])
+    b = ExamSolverBridge()
+    b.setText("UNIVERSITAT POLITÈCNICA DE CATALUNYA\nETSETB\nCalculeu la freqüència.")
+    b.cleanStatementHeaders()
+    assert "UNIVERSITAT" not in b.view["text"]
+    assert "CA" in b.view["liveStats"]
+    b._apply_solution(sol)
+    assert b.view["physicalOk"] is True
+    chk_ok = b.checkUserAnswer(0, "8.01")
+    chk_bad = b.checkUserAnswer(0, "3.0")
+    assert chk_ok["ok"] is True and chk_bad["ok"] is False
+    assert b.exportToPath("csv", str(tmp_path / "b.csv")) is True
+    assert b.exportToPath("py", str(tmp_path / "b.py")) is True
+    assert b.exportToPath("slides", str(tmp_path / "b.md")) is True
