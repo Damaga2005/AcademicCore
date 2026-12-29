@@ -308,8 +308,8 @@ def _next_auto_component(net: str, kind: str) -> str:
 
 
 def _validate_netlist_live(net: str) -> tuple[bool, str]:
-    """Valida en tiempo real la netlist SPICE: sintaxis, masa 0, cortocircuitos y nodos abiertos."""
-    from academic_core.application.circuit_exam_solver import _SPICE_LINE_RE
+    """Valida en tiempo real la netlist SPICE (2, 3 y 4 terminales): sintaxis, masa 0, cortos y nodos abiertos."""
+    from academic_core.application.circuit_exam_solver import parse_spice_line
 
     raw_lines = [ln.strip() for ln in (net or "").splitlines() if ln.strip()]
     if not raw_lines:
@@ -321,22 +321,21 @@ def _validate_netlist_live(net: str) -> tuple[bool, str]:
     short_idx: list[tuple[int, str]] = []
     valid = 0
     for i, ln in enumerate(raw_lines, start=1):
-        m = _SPICE_LINE_RE.match(ln)
-        if not m:
+        parsed = parse_spice_line(ln)
+        if parsed is None:
             bad_idx.append(i)
         else:
             valid += 1
-            ref_u = m[1].upper()
+            ref_u, nodes, _val = parsed
             seen_refs[ref_u] = seen_refs.get(ref_u, 0) + 1
             if seen_refs[ref_u] == 2:
                 dup_refs.append(ref_u)
-            n1, n2 = m[2], m[3]
-            if n1 == n2:
-                short_idx.append((i, n1))
-            deg[n1] = deg.get(n1, 0) + 1
-            deg[n2] = deg.get(n2, 0) + 1
+            if len(nodes) == 2 and nodes[0] == nodes[1]:
+                short_idx.append((i, nodes[0]))
+            for nd in nodes:
+                deg[nd] = deg.get(nd, 0) + 1
     if bad_idx:
-        return False, f"⚠ Línea {bad_idx[0]} no válida (formato: R1 1 2 1k)"
+        return False, f"⚠ Línea {bad_idx[0]} no válida (formato: R1 1 2 1k o Q1 2 1 0 NPN)"
     if dup_refs:
         return False, f"⚠ Referencia duplicada: {dup_refs[0]}"
     if short_idx:
@@ -524,19 +523,19 @@ class ExamSolverBridge(Bridge):
     @Slot()
     def formatNetlist(self) -> None:
         """Normaliza mayúsculas, espacios y ordena fuentes (V/I) -> pasivos (R/C/L) -> activos (D/Q/M/U)."""
-        from academic_core.application.circuit_exam_solver import _SPICE_LINE_RE
+        from academic_core.application.circuit_exam_solver import parse_spice_line
 
         lines = [ln.strip() for ln in (self._netlist or "").splitlines() if ln.strip()]
         if not lines:
             return
-        order = {"V": 0, "I": 1, "E": 2, "F": 2, "G": 2, "H": 2, "R": 3, "C": 4, "L": 5, "D": 6, "Q": 7, "M": 8, "U": 9}
+        order = {"V": 0, "I": 1, "E": 2, "F": 2, "G": 2, "H": 2, "T": 2, "R": 3, "C": 4, "L": 5, "D": 6, "Q": 7, "M": 8, "U": 9}
         parsed: list[tuple[int, str, str]] = []
         other: list[str] = []
         for ln in lines:
-            m = _SPICE_LINE_RE.match(ln)
-            if m:
-                ref = m[1].upper()
-                fmt = f"{ref} {m[2]} {m[3]} {m[4].strip()}"
+            p = parse_spice_line(ln)
+            if p is not None:
+                ref, nodes, val = p
+                fmt = f"{ref} {' '.join(nodes)} {val.strip()}"
                 parsed.append((order.get(ref[0], 10), ref, fmt))
             else:
                 other.append(ln)
@@ -547,6 +546,68 @@ class ExamSolverBridge(Bridge):
             self._netlist_redo.clear()
             self._netlist = formatted
             self.changed.emit()
+
+    @Slot()
+    def pasteClipboard(self) -> None:
+        """Pega una captura de pantalla del portapapeles (Win+Shift+S) o texto de enunciado."""
+        import tempfile
+        from PySide6.QtGui import QGuiApplication
+
+        cb = QGuiApplication.clipboard()
+        if cb is None:
+            return
+        img = cb.image()
+        if not img.isNull():
+            out_dir = Path(tempfile.gettempdir()) / "academiccore_exam_crops"
+            out_dir.mkdir(parents=True, exist_ok=True)
+            dst = out_dir / "clipboard_capture.png"
+            if img.save(str(dst), "PNG"):
+                self.solveFile(str(dst), self._domain)
+                return
+        txt = (cb.text() or "").strip()
+        if txt:
+            self._text = txt
+            self.changed.emit()
+
+    @Slot(str)
+    def handleDropUrl(self, url_str: str) -> None:
+        """Acepta un PDF o imagen arrastrado sobre la pantalla."""
+        local = QUrl(url_str).toLocalFile() if url_str.startswith("file:") else url_str
+        if local and Path(local).is_file():
+            self.solveFile(local, self._domain)
+
+    @Slot(result=str)
+    def solutionMarkdown(self) -> str:
+        """Exporta la resolución paso a paso actual a Markdown limpio."""
+        res = self._result
+        if not res:
+            return ""
+        out = [f"# Resolución ({res.get('detectedDomain', '')}) — {res.get('solvedCount', 0)}/{res.get('totalCount', 0)} apartados\n"]
+        for p in res.get("parts", []):
+            out.append(f"## {p.get('heading', 'Apartado')}")
+            if p.get("asks"):
+                out.append(f"> {p['asks']}\n")
+            if p.get("solved"):
+                out.append(f"**Resultado:** {p.get('summary', '')}\n")
+                for st in p.get("steps", []):
+                    tag = " *(cálculo previo)*" if st.get("isPre") else ""
+                    line = f"- **{st.get('title', '')}**{tag}: {st.get('result', '')}"
+                    if st.get("formula"):
+                        line += f" (`{st['formula']}`)"
+                    out.append(line)
+                out.append("")
+            else:
+                out.append(f"*No resuelto:* {p.get('error', '')}\n")
+        return "\n".join(out).strip()
+
+    @Slot()
+    def copySolutionMarkdown(self) -> None:
+        from PySide6.QtGui import QGuiApplication
+
+        md = self.solutionMarkdown()
+        cb = QGuiApplication.clipboard()
+        if cb is not None and md:
+            cb.setText(md)
 
     @Slot()
     def toggleFigureEditor(self) -> None:

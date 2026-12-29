@@ -94,6 +94,11 @@ def test_exam_solver_editable_netlist_re_solves_circuit(qapp):
     bridge.redoNetlist()
     assert bridge.view["netlist"] == "V1 1 0 12\nR1 1 2 1k\nR2 2 0 2k"
 
+    # Dispositivos de 3 y 4 terminales (BJT, MOSFET, VCVS) validan en verde
+    bridge.setNetlist("V1 1 0 12\nR1 1 2 1k\nQ1 2 1 0 NPN\nE1 3 0 2 0 10\nR2 3 0 1k")
+    assert bridge.view["netlistOk"] is True
+    assert "5 comp." in bridge.view["netlistStatus"]
+
     # Plantilla rápida de 1 clic ("divider") + autonumerado (+ R -> R3) + Deshacer + Rotar 90° + Doble zoom
     bridge.insertNetlistSnippet("divider")
     assert bridge.view["netlistOk"] is True
@@ -120,10 +125,12 @@ def test_exam_solver_editable_netlist_re_solves_circuit(qapp):
     assert "8 V" in v["parts"][0]["summary"]
     assert "4 mA" in v["parts"][1]["summary"]
 
-    # Botón rápido de consulta ("Thévenin") sobre la misma netlist
+    # Botón rápido de consulta ("Thévenin") sobre la misma netlist + exportación Markdown
     bridge.reSolveWithAsk("Calcula el equivalente de Thévenin.")
     _wait_done(bridge)
     assert bridge.view["allSolved"] is True
+    md = bridge.solutionMarkdown()
+    assert "# Resolución" in md and "**Resultado:**" in md
 
     # Editor guiado adaptable en los otros 5 laboratorios (Digital, Señales, Física, Matemáticas, Aero)
     for dom, chip_id, ask_idx in (

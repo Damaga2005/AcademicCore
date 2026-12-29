@@ -483,9 +483,25 @@ def _solve_circuit_part(
 
 
 _SPICE_LINE_RE = re.compile(
-    r"^\s*([RVLICDMQEXGFH]\w*)\s+([A-Za-z0-9_]+)\s+([A-Za-z0-9_]+)\s+([^\s;#]+(?:\s+[^\s;#]+)?)\s*$",
+    r"^\s*([RVLICDMQEXGFHUSTZ]\w*)\s+([A-Za-z0-9_]+)\s+([A-Za-z0-9_]+)(?:\s+([A-Za-z0-9_]+))?(?:\s+([A-Za-z0-9_]+))?\s+([^\s;#]+)\s*$",
     re.I,
 )
+
+
+def parse_spice_line(line: str) -> tuple[str, tuple[str, ...], str] | None:
+    """Analiza una línea SPICE de 2, 3 o 4 terminales -> (ref, nodos, valor/modelo) o None."""
+    toks = line.strip().split()
+    if len(toks) < 4:
+        return None
+    ref = toks[0]
+    if not re.fullmatch(r"[RVLICDMQEXGFHUSTZ]\w*", ref, re.I):
+        return None
+    lead = ref[0].upper()
+    if lead in ("Q", "M", "U") and len(toks) >= 5:
+        return ref.upper(), (toks[1], toks[2], toks[3]), " ".join(toks[4:])
+    if lead in ("E", "F", "G", "H", "T") and len(toks) >= 6:
+        return ref.upper(), (toks[1], toks[2], toks[3], toks[4]), " ".join(toks[5:])
+    return ref.upper(), (toks[1], toks[2]), " ".join(toks[3:])
 
 
 def _extract_netlist(text: str) -> str:

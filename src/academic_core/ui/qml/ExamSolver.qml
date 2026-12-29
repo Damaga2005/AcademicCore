@@ -59,14 +59,23 @@ PageFlick {
         }
     }
 
-    // Caja del enunciado
+    // Caja del enunciado (acepta arrastrar y soltar PDFs o capturas)
     Rectangle {
         width: root.room
         height: Math.max(124, inputArea.contentHeight + 28)
         radius: 12
         color: Theme.card
-        border.width: 1
-        border.color: inputArea.activeFocus ? Theme.accent : Theme.hairline
+        border.width: dropArea.containsDrag ? 2 : 1
+        border.color: dropArea.containsDrag || inputArea.activeFocus ? Theme.accent : Theme.hairline
+        DropArea {
+            id: dropArea
+            anchors.fill: parent
+            onDropped: drop => {
+                if (drop.hasUrls && drop.urls.length > 0) {
+                    examsolver.handleDropUrl(drop.urls[0].toString())
+                }
+            }
+        }
         TextArea {
             id: inputArea
             objectName: "examStatementInput"
@@ -104,11 +113,25 @@ PageFlick {
             onClicked: examsolver.pickAndSolveFile()
         }
         AcButton {
+            objectName: "examPasteClipboardButton"
+            kind: "ghost"
+            enabled: !root.v.busy
+            text: "Pegar captura"
+            onClicked: examsolver.pasteClipboard()
+        }
+        AcButton {
             objectName: "examToggleEditorButton"
             kind: "ghost"
             enabled: !root.v.busy
             text: root.v.hasFigureEditor ? "Ocultar editor" : "Editor de figura"
             onClicked: examsolver.toggleFigureEditor()
+        }
+        AcButton {
+            objectName: "examCopyMarkdownButton"
+            visible: root.v.hasResult && !root.v.busy
+            kind: "ghost"
+            text: "Copiar Markdown"
+            onClicked: examsolver.copySolutionMarkdown()
         }
         AcButton {
             objectName: "examClearButton"
