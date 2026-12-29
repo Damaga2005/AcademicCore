@@ -33,6 +33,16 @@ _TIMING_LAWS: tuple[Law, ...] = (
         lambda s: s["T_clk"] - s["t_cq"] - s["t_setup"] - s["t_skew"] if (s["T_clk"] - s["t_cq"] - s["t_setup"] - s["t_skew"]) > 0 else None),
     Law("max_levels", "Número máximo de niveles lógicos", ("t_comb_max", "t_gate"), "max_levels", "Niveles máx.", "niveles", "N_max = floor(t_comb_max / t_gate)",
         lambda s: float(math.floor(s["t_comb_max"] / s["t_gate"])) if s["t_gate"] > 0 else None),
+    # CMOS potencia dinámica y retardo Elmore (DD)
+    Law("p_dyn_cmos", "Potencia dinámica CMOS", ("alpha", "C_L_f", "VDD", "f_clk_hz"), "P_dyn_W", "P_din", "W", "P_din = α · C_L · V_DD² · f",
+        lambda s: s["alpha"] * s["C_L_f"] * (s["VDD"] ** 2) * s["f_clk_hz"] if s["VDD"] > 0 and s["f_clk_hz"] > 0 else None),
+    Law("tp_elmore", "Retardo de propagación RC (Elmore)", ("R_eq_ohm", "C_L_f"), "tp_ns", "t_p", "ns", "t_p = ln(2) · R_eq · C_L",
+        lambda s: math.log(2.0) * s["R_eq_ohm"] * s["C_L_f"] * 1e9 if s["R_eq_ohm"] > 0 and s["C_L_f"] > 0 else None),
+    # Capacidad de memoria (DD / Sistemes Incrustats)
+    Law("mem_words", "Número de palabras direccionables", ("n_addr",), "n_words", "Palabras", "", "N = 2^(n_dir)",
+        lambda s: float(2 ** int(round(s["n_addr"]))) if 1 <= s["n_addr"] <= 48 else None),
+    Law("mem_bytes", "Capacidad de memoria en bytes", ("n_words", "n_data"), "cap_bytes", "Capacidad", "B", "Cap = (2^n_dir · n_datos) / 8",
+        lambda s: s["n_words"] * s["n_data"] / 8.0 if s["n_data"] > 0 else None),
 )
 _CLK_MHZ_RE = re.compile(r"(\d+(?:[.,]\d+)?)\s*([GM])Hz\b", re.I)
 _GATE_NS_RE = re.compile(r"(?:puertas?\s+de\s+retardo|retardo\s+por\s+(?:puerta|nivel)|t_?gate\s*=)\s*(\d+(?:[.,]\d+)?)\s*(ps|ns)", re.I)
@@ -255,7 +265,7 @@ def solve_exam_digital(text: str) -> ExamSolution:
         if res is None:
             # Respaldo: statement_logic -> logic_calcs
             for cand in (p.asks, p.text):
-                entries = list(SL.entries(cand))
+                entries = list(SL.digital(cand))
                 if not entries:
                     continue
                 target = entries[0].target

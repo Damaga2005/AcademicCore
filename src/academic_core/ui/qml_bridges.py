@@ -434,5 +434,5 @@ class BridgePool:
             return FilmsBridge(nav, _LazySources(self, FILMS), w)
         if name == "examsolver":
             from .qml_exam_solver import ExamSolverBridge
-            return ExamSolverBridge(w)
+            return ExamSolverBridge(nav.core, w)
         raise KeyError(f"Puente QML desconocido: {name}")

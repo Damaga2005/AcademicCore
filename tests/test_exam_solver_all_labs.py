@@ -305,6 +305,61 @@ def test_deep_multihop_minimal_data_all_six_labs():
     assert va_b["EbN0_dB"] == pytest.approx(va_b["CN0_dBHz"] - 60.0, abs=1e-6)
 
 
+def test_etsetb_eafo_mosfet_dft_and_ai_rescue():
+    # EAFO: onda plana en medio acuoso n = 1.73 a f = 85 MHz con <S> = 83 mW/m²
+    sol_eafo = solve_exam(
+        "Una onda plana uniforme a 85 MHz se propaga en agua con índice de refracción n = 1.73 y densidad de potencia 83 mW/m². "
+        "a) Calcula la velocidad de fase, longitud de onda, impedancia intrínseca y amplitud del campo eléctrico. "
+        "b) Si incide hacia aire con n2 = 1.0, calcula el ángulo crítico de reflexión total y el ángulo de Brewster.",
+        "physics",
+    )
+    assert sol_eafo.all_solved is True
+    va = {q.key: q.value for q in sol_eafo.parts[0].values}
+    assert va["v_luz"] == pytest.approx(299_792_458.0 / 1.73, rel=1e-3)
+    assert va["eta_medio"] == pytest.approx(376.7303 / 1.73, rel=1e-3)
+    assert va["E0"] == pytest.approx(math.sqrt(2.0 * (376.7303 / 1.73) * 0.083), rel=1e-3)
+    vb = {q.key: q.value for q in sol_eafo.parts[1].values}
+    assert vb["theta_c"] == pytest.approx(math.degrees(math.asin(1.0 / 1.73)), rel=1e-3)
+    assert vb["theta_B"] == pytest.approx(math.degrees(math.atan(1.0 / 1.73)), rel=1e-3)
+
+    # AC MOSFET: K = 0.4 mA/V², VT = 1 V, VGS = 3 V, RD = 10 kΩ, RL = 2.5 kΩ -> ID, gm, Av_carga
+    sol_mos = solve_exam(
+        "Un MOSFET tiene K = 0.4 mA/V², VT = 1 V, VGS = 3 V, RD = 10 kΩ y RL = 2.5 kΩ. "
+        "Calcula la corriente de drenador ID, la transconductancia gm y la ganancia con carga.",
+        "circuits",
+    )
+    assert sol_mos.all_solved is True
+    vm = {q.key: q.value for q in sol_mos.parts[0].values}
+    # ID = 0.5*0.4e-3*(3-1)^2 = 0.8 mA; gm = 0.4e-3*2 = 0.8 mS; RD||RL = 2 kΩ -> Av_carga = -1.6
+    assert vm["ID"] == pytest.approx(0.8e-3, rel=1e-3)
+    assert vm["gm"] == pytest.approx(0.8e-3, rel=1e-3)
+    assert vm["Av_carga"] == pytest.approx(-1.6, rel=1e-3)
+
+    # SST Control 2 (2020-21): N = 2000, f_m = 1 MHz, pico en k_a = 397 -> Δf, F_k, f_k
+    sol_dft = solve_exam(
+        "Se calcula una DFT con N = 2000 a frecuencia de muestreo 1 MHz y aparece un pico en k_a = 397. "
+        "Calcula la resolución en frecuencia, la frecuencia normalizada y la frecuencia analógica en Hz.",
+        "signals",
+    )
+    assert sol_dft.all_solved is True
+    vd = {q.key: q.value for q in sol_dft.parts[0].values}
+    assert vd["df_hz"] == pytest.approx(500.0)
+    assert vd["F_norm"] == pytest.approx(0.1985)
+    assert vd["f_k_hz"] == pytest.approx(198500.0)
+
+    # Respaldo opcional con IA local (stub determinista de Ollama) para un enunciado no cubierto por reglas
+    class _StubAI:
+        def ready(self) -> str:
+            return "qwen2.5:1.5b"
+
+        def choose(self, system: str, message: str, schema: dict) -> dict:
+            return {"operacion": "logic_table", "enunciado_canonico": "F = A'·B + A·C"}
+
+    sol_ai = solve_exam("Quiero analizar la expresión rara que no dice tabla ni minimiza: A'·B + A·C", "digital", ai_reader=_StubAI())
+    assert sol_ai.all_solved is True
+    assert any("IA local" in st.source for st in sol_ai.parts[0].steps)
+
+
 def test_fail_closed_when_unsolvable():
     sol = solve_exam("Calcula el color del caballo blanco de Santiago.", "circuits")
     assert sol.all_solved is False

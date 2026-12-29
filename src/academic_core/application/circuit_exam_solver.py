@@ -62,6 +62,32 @@ _CIRCUIT_LAWS: tuple[Law, ...] = (
         lambda s: (abs(s["Gamma_L"]) ** 2) * s["P_inc"] if s["P_inc"] >= 0 else None),
     Law("P_trans_rf", "Potencia transmitida a la carga", ("Gamma_L", "P_inc"), "P_trans", "P_trans", "W", "P_trans = (1 − |Γ_L|²) · P_inc",
         lambda s: (1.0 - abs(s["Gamma_L"]) ** 2) * s["P_inc"] if s["P_inc"] >= 0 else None),
+    # Resistividad / Pouillet (CEM Parcial 2024 P1b)
+    Law("R_pouillet", "Resistencia de un conductor (ley de Pouillet)", ("rho", "L_cond", "A_sec"), "R", "R", "Ω", "R = ρ · ℓ / A",
+        lambda s: s["rho"] * s["L_cond"] / s["A_sec"] if s["A_sec"] > 0 else None),
+    Law("L_pouillet", "Longitud de hilo necesaria (ley de Pouillet)", ("R", "A_sec", "rho"), "L_cond", "ℓ", "m", "ℓ = R · A / ρ",
+        lambda s: s["R"] * s["A_sec"] / s["rho"] if s["rho"] > 0 else None),
+    # Transitorios RC / RL de 1.er orden (AC)
+    Law("tau_rc", "Constante de tiempo RC", ("R", "C"), "tau", "τ", "s", "τ = R · C",
+        lambda s: s["R"] * s["C"] if s["R"] > 0 and s["C"] > 0 else None),
+    Law("fc_rc", "Frecuencia de corte RC", ("tau",), "fc", "f_c", "Hz", "f_c = 1 / (2π·τ)",
+        lambda s: 1.0 / (2.0 * math.pi * s["tau"]) if s["tau"] > 0 else None),
+    Law("tau_rl", "Constante de tiempo RL", ("R", "L"), "tau", "τ", "s", "τ = L / R",
+        lambda s: s["L"] / s["R"] if s["R"] > 0 and s["L"] > 0 else None),
+    # MOSFET saturación y pequeña señal (AC)
+    Law("id_mos", "Corriente de drenador en saturación (MOSFET)", ("K_mos", "Vgs", "Vt"), "ID", "I_D", "A", "I_D = (K/2)·(V_GS − V_T)²",
+        lambda s: 0.5 * s["K_mos"] * (s["Vgs"] - s["Vt"]) ** 2 if s["Vgs"] > s["Vt"] else 0.0),
+    Law("gm_mos", "Transconductancia g_m (MOSFET)", ("K_mos", "Vgs", "Vt"), "gm", "g_m", "S", "g_m = K·(V_GS − V_T)",
+        lambda s: s["K_mos"] * (s["Vgs"] - s["Vt"]) if s["Vgs"] > s["Vt"] else 0.0),
+    Law("av_mos_vac", "Ganancia en pequeña señal sin carga (fuente común)", ("gm", "RD"), "Av", "A_v", "", "A_v = −g_m · R_D",
+        lambda s: -s["gm"] * s["RD"]),
+    Law("av_mos_carga", "Ganancia en pequeña señal con carga R_L", ("gm", "RD", "RL"), "Av_carga", "A_v (con R_L)", "", "A_v = −g_m · (R_D ‖ R_L)",
+        lambda s: -s["gm"] * (s["RD"] * s["RL"] / (s["RD"] + s["RL"])) if (s["RD"] + s["RL"]) > 0 else None),
+    # Amplificador operacional ideal (Circuits Analògics)
+    Law("av_opamp_inv", "Ganancia de AO inversor", ("R1", "R2"), "Av_inv", "A_v (inv)", "", "A_v = −R_2 / R_1",
+        lambda s: -s["R2"] / s["R1"] if s["R1"] > 0 else None),
+    Law("av_opamp_noinv", "Ganancia de AO no inversor", ("R1", "R2"), "Av_noinv", "A_v (no inv)", "", "A_v = 1 + R_2 / R_1",
+        lambda s: 1.0 + s["R2"] / s["R1"] if s["R1"] > 0 else None),
 )
 
 _UNIT_MULT = {"p": 1e-12, "n": 1e-9, "u": 1e-6, "µ": 1e-6, "μ": 1e-6, "m": 1e-3, "": 1.0, "k": 1e3, "M": 1e6, "G": 1e9}
@@ -96,6 +122,18 @@ def _extract_circuit_known(text: str, existing: dict[str, float]) -> dict[str, f
         u = m[2].lower()
         sc = 60.0 if u.startswith("min") else 3600.0 if u.startswith("h") else 1.0
         out["t"] = float(m[1]) * sc
+    if m := re.search(r"\bR_?D\s*=\s*(\d+(?:\.\d+)?)\s*([pnuµμmkMG]?)[Ωω]", s, re.I):
+        out["RD"] = float(m[1]) * _UNIT_MULT.get(m[2], 1.0)
+    if m := re.search(r"\bK'?\s*=\s*(\d+(?:\.\d+)?)\s*([mµμu]?)A/V[²2]", s, re.I):
+        out["K_mos"] = float(m[1]) * _UNIT_MULT.get(m[2], 1.0)
+    if m := re.search(r"\bV_?(?:GS|gs)\s*=\s*(\d+(?:\.\d+)?)\s*V\b", s):
+        out["Vgs"] = float(m[1])
+    if m := re.search(r"\bV_?(?:T|th|t)\s*=\s*(\d+(?:\.\d+)?)\s*V\b", s):
+        out["Vt"] = float(m[1])
+    if m := re.search(r"\bC\s*=\s*(\d+(?:\.\d+)?)\s*([pnuµμmkMG]?)F\b", s):
+        out["C"] = float(m[1]) * _UNIT_MULT.get(m[2], 1.0)
+    if m := re.search(r"\bL\s*=\s*(\d+(?:\.\d+)?)\s*([pnuµμmkMG]?)H\b", s):
+        out["L"] = float(m[1]) * _UNIT_MULT.get(m[2], 1.0)
     return out
 
 
@@ -110,7 +148,7 @@ def _detect_circuit_targets(asks: str) -> list[str]:
         ("P_L", r"p_?l\b|potencia\s+en\s+(?:la\s+)?carga"),
         ("P_max", r"m[aá]xima\s+potencia"),
         ("V", r"\btensi[oó]n\b|\bvoltaje\b"),
-        ("I", r"\bcorriente\b|\bintensidad\b"),
+        ("I", r"\bcorriente\b(?!\s+(?:de\s+drenador|en\s+(?:la\s+)?carga))|\bintensidad\b"),
         ("R", r"\bresistencia\b"),
         ("P", r"\bpotencia\b(?!\s+(?:incidente|reflejada|transmitida|en\s+la\s+carga|m[aá]xima))"),
         ("E_Wh", r"\bwh\b|vatios[- ]?hora"),
@@ -120,6 +158,11 @@ def _detect_circuit_targets(asks: str) -> list[str]:
         ("RL_dB", r"p[eé]rdidas?\s+de\s+retorno|return\s+loss"),
         ("P_ref", r"potencia\s+reflejada|p_?ref"),
         ("P_trans", r"potencia\s+transmitida|p_?trans|potencia\s+entregada\s+a\s+la\s+carga"),
+        ("tau", r"constante\s+de\s+tiempo|\btau\b|τ"),
+        ("ID", r"\bi_?d\b|corriente\s+de\s+drenador"),
+        ("gm", r"\bg_?m\b|transconductancia"),
+        ("Av_carga", r"ganancia\s+con\s+carga|a_?v.*carga"),
+        ("Av", r"\ba_?v\b|ganancia\s+(?:de\s+tensi[oó]n|en\s+peque[ñn]a\s+se[ñn]al)"),
     )
     for key, pat in checks:
         if re.search(pat, low):

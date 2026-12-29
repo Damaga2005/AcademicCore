@@ -68,6 +68,29 @@ _PHYSICS_LAWS: tuple[Law, ...] = (
         lambda s: s["P_elec"] * s["t"] if s["t"] >= 0 else None),
     Law("E_elec_Wh", "Energía eléctrica en Wh", ("E_elec",), "E_Wh", "E (Wh)", "Wh", "E_Wh = E_eléc / 3600",
         lambda s: s["E_elec"] / 3600.0),
+    # Electromagnetismo y Fotónica (EAFO / Física II)
+    Law("v_luz_medio", "Velocidad de fase en el medio dieléctrico", ("n",), "v_luz", "v", "m/s", "v = c / n",
+        lambda s: 299_792_458.0 / s["n"] if s["n"] >= 1.0 else None),
+    Law("lambda_medio", "Longitud de onda en el medio", ("v_luz", "f_hz"), "lambda_m", "λ", "m", "λ = v / f",
+        lambda s: s["v_luz"] / s["f_hz"] if s["f_hz"] > 0 else None),
+    Law("lambda_vacio", "Longitud de onda en el vacío", ("f_hz",), "lambda_0", "λ_0", "m", "λ_0 = c / f",
+        lambda s: 299_792_458.0 / s["f_hz"] if s["f_hz"] > 0 else None),
+    Law("k_onda", "Constante de fase / número de onda k", ("lambda_m",), "k_rad_m", "k", "rad/m", "k = 2π / λ",
+        lambda s: 2.0 * math.pi / s["lambda_m"] if s["lambda_m"] > 0 else None),
+    Law("eta_medio", "Impedancia intrínseca del medio", ("n",), "eta_medio", "η", "Ω", "η = η_0 / n",
+        lambda s: 376.730313668 / s["n"] if s["n"] >= 1.0 else None),
+    Law("brewster", "Ángulo de Brewster", ("n1", "n2"), "theta_B", "θ_B", "°", "θ_B = arctan(n_2 / n_1)",
+        lambda s: math.degrees(math.atan(s["n2"] / s["n1"])) if s["n1"] > 0 and s["n2"] > 0 else None),
+    Law("critico", "Ángulo crítico de reflexión total", ("n1", "n2"), "theta_c", "θ_c", "°", "θ_c = arcsin(n_2 / n_1)",
+        lambda s: math.degrees(math.asin(s["n2"] / s["n1"])) if s["n1"] > s["n2"] > 0 else None),
+    Law("S_onda", "Densidad de potencia media (Poynting)", ("E0", "eta_medio"), "S_media", "⟨S⟩", "W/m²", "⟨S⟩ = E_0² / (2·η)",
+        lambda s: (s["E0"] ** 2) / (2.0 * s["eta_medio"]) if s["eta_medio"] > 0 else None),
+    Law("E0_from_S", "Amplitud de campo eléctrico desde ⟨S⟩", ("S_media", "eta_medio"), "E0", "E_0", "V/m", "E_0 = √(2·η·⟨S⟩)",
+        lambda s: math.sqrt(2.0 * s["eta_medio"] * s["S_media"]) if s["eta_medio"] > 0 and s["S_media"] >= 0 else None),
+    Law("H0_from_E0", "Amplitud de campo magnético H_0", ("E0", "eta_medio"), "H0", "H_0", "A/m", "H_0 = E_0 / η",
+        lambda s: s["E0"] / s["eta_medio"] if s["eta_medio"] > 0 else None),
+    Law("E_foton", "Energía del fotón", ("f_hz",), "E_foton_eV", "E_fotón", "eV", "E = h·f / q_e",
+        lambda s: (6.62607015e-34 * s["f_hz"]) / 1.602176634e-19 if s["f_hz"] > 0 else None),
 )
 
 _PHYS_NUM = r"(\d+(?:[.,]\d+)?)"
@@ -105,6 +128,23 @@ def _extract_physics_known(text: str, existing: dict[str, float]) -> dict[str, f
     if m := re.search(rf"(?:rendimiento|eficiencia|η)\s*(?:es\s+del|de|=)?\s*{_PHYS_NUM}\s*(%?)", s, re.I):
         val = float(m[1])
         out["eta"] = val / 100.0 if (m[2] == "%" or val > 1.0) else val
+    # Parámetros EM / Óptica (EAFO)
+    if m := re.search(rf"{_PHYS_NUM}\s*([kMGT])Hz\b", s, re.I):
+        sc = {"k": 1e3, "m": 1e6, "g": 1e9, "t": 1e12}[m[2].lower()]
+        out["f_hz"] = float(m[1]) * sc
+    elif m := re.search(rf"{_PHYS_NUM}\s*Hz\b", s, re.I):
+        out["f_hz"] = float(m[1])
+    if m := re.search(rf"\bn_?1\s*=\s*{_PHYS_NUM}", s, re.I):
+        out["n1"] = float(m[1])
+    if m := re.search(rf"\bn_?2\s*=\s*{_PHYS_NUM}", s, re.I):
+        out["n2"] = float(m[1])
+    if m := re.search(rf"(?:[ií]ndice\s+de\s+refracci[oó]n[^.\d]{{0,20}}|\bn\s*=\s*){_PHYS_NUM}", s, re.I):
+        out["n"] = float(m[1])
+        out.setdefault("n1", float(m[1]))
+    if m := re.search(rf"{_PHYS_NUM}\s*(m)?W/m[²2]\b", s, re.I):
+        out["S_media"] = float(m[1]) * (1e-3 if m[2] else 1.0)
+    if m := re.search(rf"{_PHYS_NUM}\s*V/m\b", s, re.I):
+        out["E0"] = float(m[1])
     return out
 
 
@@ -114,7 +154,8 @@ def _detect_physics_targets(asks: str) -> list[str]:
     checks = (
         ("E_p", r"energ[ií]a\s+potencial|trabajo\s+de\s+elevaci[oó]n"),
         ("E_k", r"energ[ií]a\s+cin[eé]tica"),
-        ("v", r"velocidad"),
+        ("v", r"velocidad(?!\s+(?:de\s+fase|de\s+la\s+luz|de\s+propagaci[oó]n))"),
+        ("v_luz", r"velocidad\s+(?:de\s+fase|de\s+la\s+luz|de\s+propagaci[oó]n)"),
         ("t", r"cu[aá]nto\s+tarda|tiempo\s+(?:de\s+ca[ií]da|que\s+tarda)"),
         ("h", r"altura"),
         ("p_lin", r"momento\s+lineal|cantidad\s+de\s+movimiento"),
@@ -124,6 +165,15 @@ def _detect_physics_targets(asks: str) -> list[str]:
         ("R", r"resistencia"),
         ("E_Wh", r"\bwh\b|vatios[- ]?hora"),
         ("E_elec", r"energ[ií]a\s+el[eé]ctrica"),
+        ("lambda_m", r"longitud\s+de\s+onda"),
+        ("k_rad_m", r"n[uú]mero\s+de\s+onda|constante\s+de\s+fase|\bk\b"),
+        ("eta_medio", r"impedancia\s+intr[ií]nseca"),
+        ("theta_B", r"brewster"),
+        ("theta_c", r"[aá]ngulo\s+cr[ií]tico|reflexi[oó]n\s+total"),
+        ("E0", r"campo\s+el[eé]ctrico|\be_?0\b"),
+        ("H0", r"campo\s+magn[eé]tico|\bh_?0\b"),
+        ("S_media", r"densidad\s+de\s+potencia|poynting"),
+        ("E_foton_eV", r"energ[ií]a\s+del\s+fot[oó]n"),
     )
     for key, pat in checks:
         if re.search(pat, low):
@@ -285,7 +335,7 @@ def solve_exam_physics(text: str) -> ExamSolution:
         #    probar primero el motor deductivo encadenado si resuelve todos los objetivos pedidos.
         src = f"apartado {p.label})" if p.label else "motor"
         ded_res: ExamPartResult | None = None
-        if targets and any(t in ("P_util", "P_elec", "I", "E_elec", "E_Wh", "p_lin") for t in targets):
+        if targets and any(t in ("P_util", "P_elec", "I", "E_elec", "E_Wh", "p_lin", "v_luz", "lambda_m", "k_rad_m", "eta_medio", "theta_B", "theta_c", "E0", "H0", "S_media", "E_foton_eV") for t in targets):
             ded = deduce(local_known, targets, _PHYSICS_LAWS, part_source=src)
             if not ded.missing and ded.steps:
                 inh = tuple(accumulated) if (accumulated and not override) else ()

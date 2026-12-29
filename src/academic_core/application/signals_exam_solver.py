@@ -37,8 +37,17 @@ _SIGNALS_LAWS: tuple[Law, ...] = (
         lambda s: s["R_b_bps"] / math.log2(1.0 + s["SNR_lin"]) if s["SNR_lin"] > 0 else None),
     Law("shannon_C", "Capacidad de canal de Shannon", ("B_chan_hz", "SNR_lin"), "C_bps", "Capacidad C", "bps", "C = B · log2(1 + SNR)",
         lambda s: s["B_chan_hz"] * math.log2(1.0 + s["SNR_lin"]) if s["B_chan_hz"] > 0 and s["SNR_lin"] > 0 else None),
+    # Análisis espectral DFT (SST Control 2)
+    Law("dft_df", "Resolución en frecuencia de la DFT", ("f_m_hz", "N_dft"), "df_hz", "Δf", "Hz", "Δf = f_m / N",
+        lambda s: s["f_m_hz"] / s["N_dft"] if s["N_dft"] > 0 and s["f_m_hz"] > 0 else None),
+    Law("dft_F_norm", "Frecuencia digital normalizada del índice k", ("k_bin", "N_dft"), "F_norm", "F_k", "", "F_k = k / N",
+        lambda s: s["k_bin"] / s["N_dft"] if s["N_dft"] > 0 else None),
+    Law("dft_f_analog", "Frecuencia analógica correspondiente al pico k", ("F_norm", "f_m_hz"), "f_k_hz", "f_k", "Hz", "f_k = F_k · f_m",
+        lambda s: s["F_norm"] * s["f_m_hz"] if s["f_m_hz"] > 0 else None),
 )
 _SNR_DB_RE = re.compile(r"\bSNR\s*(?:de|=)?\s*([-+]?\d+(?:[.,]\d+)?)\s*dB\b", re.I)
+_NDFT_RE = re.compile(r"\bN\s*=\s*(\d+)\b")
+_KBIN_RE = re.compile(r"\bk_?[a-z0-9]?\s*=\s*(\d+)\b")
 
 _SYS_RE = re.compile(r"((?:y\[n\]|h\[n\]|H\(z\))\s*=\s*(?:\.(?=\d)|[^.;?\n])+)")
 _INP_RE = re.compile(r"(x\[n\]\s*=\s*(?:\.(?=\d)|[^.;?\n])+)")
@@ -130,12 +139,12 @@ def _solve_discrete_part(asks: str, sys_expr: str, label: str, inherited: tuple[
 
 def _solve_sampling_part(asks: str, ctx: dict[str, float], label: str, inherited: tuple[str, ...]) -> ExamPartResult | None:
     low = asks.lower()
-    if not re.search(r"nyquist|muestre|alias|bit ?rate|tasa de bits|bits por segundo|bps|frecuencia m[ií]nima|sqnr|cuantific|shannon|capacidad|ancho de banda m[ií]nimo", low):
+    if not re.search(r"nyquist|muestre|alias|bit ?rate|tasa de bits|bits por segundo|bps|frecuencia m[ií]nima|sqnr|cuantific|shannon|capacidad|ancho de banda m[ií]nimo|resoluci[oó]n|dft|frecuencia\s+(?:normalizada|anal[oó]gica)|pico", low):
         return None
 
-    # Si pide SQNR, Shannon o varias magnitudes encadenadas (Nyquist + SQNR + tasa de bits + B_min), usar el motor deductivo
+    # Si pide SQNR, Shannon, DFT o varias magnitudes encadenadas, usar el motor deductivo
     targets: list[str] = []
-    if re.search(r"nyquist|frecuencia\s+(?:de\s+muestreo|m[ií]nima)", low):
+    if re.search(r"nyquist|frecuencia\s+m[ií]nima", low):
         targets.append("f_nyq_hz")
     if re.search(r"sqnr|cuantific", low):
         targets.append("SQNR_dB")
@@ -145,8 +154,14 @@ def _solve_sampling_part(asks: str, ctx: dict[str, float], label: str, inherited
         targets.append("B_min_hz")
     if re.search(r"capacidad", low):
         targets.append("C_bps")
+    if re.search(r"resoluci[oó]n", low):
+        targets.append("df_hz")
+    if re.search(r"frecuencia\s+normalizada", low):
+        targets.append("F_norm")
+    if re.search(r"frecuencia\s+anal[oó]gica|en\s+hz\b", low) and "k_bin" in ctx:
+        targets.append("f_k_hz")
 
-    if targets and (len(targets) >= 2 or any(t in ("SQNR_dB", "B_min_hz", "C_bps") for t in targets)) and not re.search(r"alias|solap", low):
+    if targets and (len(targets) >= 2 or any(t in ("SQNR_dB", "B_min_hz", "C_bps", "df_hz", "F_norm", "f_k_hz") for t in targets)) and not re.search(r"alias|solap", low):
         known = dict(ctx)
         known.setdefault("channels", 1.0)
         src = f"apartado {label})" if label else "motor"
@@ -254,6 +269,10 @@ def _update_sampling_ctx(text: str, ctx: dict[str, float]) -> None:
             ctx["channels"] = 2.0 if "est" in cm[2].lower() else 1.0
     if sm := _SNR_DB_RE.search(text):
         ctx["SNR_dB"] = float(sm[1].replace(",", "."))
+    if nm := _NDFT_RE.search(text):
+        ctx["N_dft"] = float(nm[1])
+    if km := _KBIN_RE.search(text):
+        ctx["k_bin"] = float(km[1])
 
 
 def solve_exam_signals(text: str) -> ExamSolution:

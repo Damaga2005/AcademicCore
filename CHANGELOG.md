@@ -6,6 +6,8 @@ Historial resumido de AcademicCore. El detalle completo de commits históricos a
 
 - **Resolución tipo examen (cálculos previos + apartados encadenados `a) -> b) -> c)`) en los 6 laboratorios**:
   - Motor deductivo general `application/deductive_chain.py` (encadenamiento hacia adelante con poda mínima del árbol de pasos: deduce automáticamente 3, 4, 5 y hasta 6 cálculos previos desde pocos datos iniciales y resuelve múltiples objetivos en un mismo apartado, *fail-closed* si falta algún dato).
+  - Ampliación de leyes ETSETB: ondas planas/óptica/fotónica (EAFO: `v`, `λ`, `k`, `η`, `θ_B`, `θ_c`, `⟨S⟩`, `E_0`, `H_0`, `E_fotón`), Pouillet/RC-RL/MOSFET/op-amp (AC/CEM), CMOS Elmore/potencia/memorias (DD) y análisis espectral DFT (SST: `Δf`, `F_k`, `f_k`).
+  - Respaldo opcional con Ollama local en `exam_solver.py` y `ExamSolverBridge` (`LocalReader.TRIED` ampliado con `qwen2.5:3b`/`qwen2.5:1.5b`/`qwen2.5:7b`; `engines/ai.py` optimizado con `num_ctx=2048` y `think=False` solo en modelos razonadores; corrección `SL.digital` en `logic_exam_solver.py`).
   - Núcleo común `application/exam_solver.py` (`ExamStep`, `ExamQuantity`, `ExamPartResult`, `ExamSolution`, `solve_exam(text, domain="auto")`, soporte de hipótesis locales *override* y comportamiento *fail-closed* por apartado).
   - **Física** (`application/physics_parts.py`): `solve_exam_physics` con deducción multi-paso entre temas (puentes cinemática/energía/Ohm/ondas) y encadenado de apartados.
   - **Matemáticas** (`application/math_exam_solver.py`): `solve_exam_math` con pasos previos en recta tangente/normal (`f(x0) -> f'(x) -> m -> recta`), extremos y clasificación (`f' -> raíces -> f''`) e integrales encadenadas por contexto simbólico.

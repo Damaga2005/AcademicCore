@@ -105,32 +105,100 @@ def has_local_override(asks: str) -> bool:
     return bool(_OVERRIDE_RE.search(asks))
 
 
-def solve_exam(text: str, domain: str = "auto") -> ExamSolution:
+def _ai_rescue_part(part: ExamPartResult, full_text: str, domain: str, ai_reader) -> ExamPartResult:
+    """Si un apartado falló por reglas y hay IA local (Ollama) lista, intenta leerlo y pasarlo al motor real (fail-closed)."""
+    if part.solved or ai_reader is None:
+        return part
+    try:
+        model = ai_reader.ready()
+    except Exception:  # noqa: BLE001
+        return part
+    if not model:
+        return part
+
+    src = f"IA local ({model}) → motor"
+    try:
+        if domain == "physics":
+            from academic_core.application import physics_desk as P
+            from academic_core.application import statement_ai as SA
+            got = SA.agreed(ai_reader.choose, full_text)
+            if got is not None:
+                solved = P.solve(got.op, got.entry, got.case)
+                qs = tuple(
+                    ExamQuantity(r.key, r.name, r.value, r.unit, source=src)
+                    for r in solved.rows if r.value is not None and not r.given
+                )
+                if qs:
+                    steps = tuple(
+                        ExamStep(title=str(st.get("title", "Paso")), result=str(st.get("after", "")), source=src)
+                        for st in solved.steps
+                    ) or (ExamStep(title=got.op, result="; ".join(f"{q.label} = {q.formatted()}" for q in qs[:4]), source=src),)
+                    return ExamPartResult(
+                        label=part.label, asks=part.asks, solved=True, domain=domain,
+                        summary="; ".join(f"{q.label} = {q.formatted()}" for q in qs[:4]),
+                        values=qs, steps=steps, inherited=part.inherited,
+                    )
+        elif domain == "circuits":
+            from academic_core.application import circuit_tools as CT
+            from academic_core.application import statement_ai_tools as SAT
+            got = SAT.agreed(ai_reader.choose, full_text)
+            if got is not None:
+                out = CT.run(got.tool, got.texts)
+                if not out.error and out.values:
+                    qs = tuple(ExamQuantity(v["key"], v["name"], v["value"].replace("\u202f", " "), source=src) for v in out.values)
+                    steps = (ExamStep(title=got.title, formula=out.formula, result="; ".join(f"{q.label} = {q.formatted()}" for q in qs[:4]), source=src),)
+                    return ExamPartResult(
+                        label=part.label, asks=part.asks, solved=True, domain=domain,
+                        summary="; ".join(f"{q.label} = {q.formatted()}" for q in qs[:4]),
+                        values=qs, steps=steps, inherited=part.inherited,
+                    )
+        elif domain in ("digital", "signals"):
+            from academic_core.application import statement_ai_labs as SAL
+            got = SAL.agreed(ai_reader.choose, full_text, domain)
+            if got is not None:
+                # Re-resolver el enunciado canónico validado a través del motor determinista del laboratorio
+                prompt_canon = f"Minimiza SOP de {got.canonical}" if got.op == "logic_table" else got.canonical
+                sub = solve_exam(prompt_canon, domain)
+                if sub.parts and sub.parts[0].solved:
+                    p0 = sub.parts[0]
+                    pre = ExamStep(title=f"Interpretación verificada ({got.title})", result=got.canonical, source=src)
+                    return ExamPartResult(
+                        label=part.label, asks=part.asks, solved=True, domain=domain,
+                        summary=p0.summary, values=p0.values, steps=(pre, *p0.steps), inherited=part.inherited,
+                    )
+    except Exception:  # noqa: BLE001
+        return part
+    return part
+
+
+def solve_exam(text: str, domain: str = "auto", ai_reader=None) -> ExamSolution:
     """Resuelve un enunciado completo (con cálculos previos y apartados encadenados) en el motor indicado.
 
     ``domain`` puede ser: ``"physics"``, ``"maths"``, ``"circuits"``, ``"digital"``,
-    ``"signals"``, ``"aerospace"`` o ``"auto"``.
+    ``"signals"``, ``"aerospace"`` o ``"auto"``. Si ``ai_reader`` (p. ej. Ollama ``LocalReader``)
+    se proporciona, se usa solo como respaldo fail-closed para apartados que las reglas no entiendan.
     """
     dom = domain.strip().lower()
+    sol: ExamSolution | None = None
     if dom in ("physics", "fisica", "física"):
         from academic_core.application.physics_parts import solve_exam_physics
-        return solve_exam_physics(text)
-    if dom in ("maths", "math", "matematicas", "matemáticas"):
+        sol = solve_exam_physics(text)
+    elif dom in ("maths", "math", "matematicas", "matemáticas"):
         from academic_core.application.math_exam_solver import solve_exam_math
-        return solve_exam_math(text)
-    if dom in ("circuits", "circuitos"):
+        sol = solve_exam_math(text)
+    elif dom in ("circuits", "circuitos"):
         from academic_core.application.circuit_exam_solver import solve_exam_circuits
-        return solve_exam_circuits(text)
-    if dom in ("digital", "logic", "logica", "lógica"):
+        sol = solve_exam_circuits(text)
+    elif dom in ("digital", "logic", "logica", "lógica"):
         from academic_core.application.logic_exam_solver import solve_exam_digital
-        return solve_exam_digital(text)
-    if dom in ("signals", "senales", "señales"):
+        sol = solve_exam_digital(text)
+    elif dom in ("signals", "senales", "señales"):
         from academic_core.application.signals_exam_solver import solve_exam_signals
-        return solve_exam_signals(text)
-    if dom in ("aerospace", "aero", "aeroespacial", "orbital"):
+        sol = solve_exam_signals(text)
+    elif dom in ("aerospace", "aero", "aeroespacial", "orbital"):
         from academic_core.application.aero_exam_solver import solve_exam_aero
-        return solve_exam_aero(text)
-    if dom == "auto":
+        sol = solve_exam_aero(text)
+    elif dom == "auto":
         # Detección conservadora por palabras clave específicas de dominio, probando el más específico primero
         low = text.lower()
         order: list[str] = []
@@ -149,13 +217,23 @@ def solve_exam(text: str, domain: str = "auto") -> ExamSolution:
                 order.append(fallback)
         best: ExamSolution | None = None
         for cand in order:
-            sol = solve_exam(text, cand)
-            if sol.all_solved:
-                return sol
-            if best is None or sol.solved_count > best.solved_count:
-                best = sol
-        return best or ExamSolution("auto", ())
-    return ExamSolution(dom, (ExamPartResult("", text, False, dom, error=f"Dominio desconocido: {domain!r}"),))
+            cand_sol = solve_exam(text, cand, ai_reader=None)
+            if cand_sol.all_solved:
+                return cand_sol
+            if best is None or cand_sol.solved_count > best.solved_count:
+                best = cand_sol
+        sol = best or ExamSolution("auto", ())
+    else:
+        return ExamSolution(dom, (ExamPartResult("", text, False, dom, error=f"Dominio desconocido: {domain!r}"),))
+
+    if ai_reader is not None and not sol.all_solved and sol.domain in ("physics", "circuits", "digital", "signals"):
+        _stem, raw_parts = split_exam_parts(text)
+        rescued = tuple(
+            _ai_rescue_part(p, raw_parts[i].text if i < len(raw_parts) else text, sol.domain, ai_reader)
+            for i, p in enumerate(sol.parts)
+        )
+        return ExamSolution(sol.domain, rescued)
+    return sol
 
 
 __all__ = [

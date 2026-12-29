@@ -130,8 +130,9 @@ class ExamSolverBridge(Bridge):
 
     changed = Signal()
 
-    def __init__(self, parent=None) -> None:
+    def __init__(self, core=None, parent=None) -> None:
         super().__init__(parent)
+        self._core = core
         self._text = ""
         self._domain = "auto"
         self._result: dict | None = None
@@ -197,7 +198,8 @@ class ExamSolverBridge(Bridge):
             return
         self._msg = ""
         self.changed.emit()
-        self.run_long(self._apply_solution, solve_exam, clean, self._domain)
+        reader = getattr(self._core, "statement_reader", None)
+        self.run_long(self._apply_solution, solve_exam, clean, self._domain, reader)
 
     def _apply_solution(self, sol: ExamSolution) -> None:
         self._result = _serialize(sol)

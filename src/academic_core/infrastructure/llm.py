@@ -115,7 +115,7 @@ class LocalReader:
     """El modelo de Ollama que elige entre opciones cerradas (``application.statement_ai``). Sin Ollama, ``ready()`` es ``""`` y nadie llama a nada."""
 
     #: los probados leyendo enunciados, del que mejor lo hizo al que peor (docs/ux/LECTURA_CON_IA.md)
-    TRIED = ("qwen3:4b",)
+    TRIED = ("qwen3:4b", "qwen2.5:3b", "qwen2.5:1.5b", "qwen2.5:7b")
 
     def __init__(self, host: str = "http://127.0.0.1:11434", model: str = ""):
         host = host.strip().rstrip("/") or "127.0.0.1:11434"
