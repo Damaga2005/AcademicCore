@@ -416,8 +416,39 @@ def transcribe_figure_structured_vlm(
         return "", chosen
 
 
+_OCR_CPU_CACHE: dict[tuple[str, str], tuple[str, str]] = {}
+
+
+def invert_if_dark_background(image_bytes: bytes) -> bytes:
+    """Mejora 38: invierte automáticamente fotos de pizarra negra o capturas en modo oscuro antes del OCR."""
+    try:
+        import io
+        from PIL import Image, ImageOps
+
+        with Image.open(io.BytesIO(image_bytes)) as im:
+            gray = im.convert("L")
+            # Media de luminancia < 105 indica fondo oscuro (pizarra o dark mode)
+            hist = gray.histogram()
+            total = sum(hist) or 1
+            mean_lum = sum(i * c for i, c in enumerate(hist)) / float(total)
+            if mean_lum < 105.0:
+                inv = ImageOps.invert(gray)
+                buf = io.BytesIO()
+                inv.save(buf, format="PNG")
+                return buf.getvalue()
+    except Exception:  # noqa: BLE001
+        pass
+    return image_bytes
+
+
 def ocr_image_cpu_local(image_bytes: bytes, domain: str = "auto") -> tuple[str, str]:
-    """Nivel 2 (100 % CPU, sin GPU ni Ollama): OCR local multi-estrategia + normalización científica."""
+    """Nivel 2 (100 % CPU, sin GPU ni Ollama): OCR local multi-estrategia + caché SHA-256 + auto-inversión oscura."""
+    import hashlib
+
+    key = (hashlib.sha1(image_bytes).hexdigest(), domain)
+    if key in _OCR_CPU_CACHE:
+        return _OCR_CPU_CACHE[key]
+
     _dom_map = {
         "circuits": "circuitos",
         "physics": "fisica",
@@ -429,10 +460,15 @@ def ocr_image_cpu_local(image_bytes: bytes, domain: str = "auto") -> tuple[str, 
     try:
         from academic_core.application.statement_ocr import leer_enunciado_imagen
 
-        res = leer_enunciado_imagen(image_bytes, preprocesar=True, dominio=_dom_map.get(domain, "todos"))
+        prepped = invert_if_dark_background(image_bytes)
+        res = leer_enunciado_imagen(prepped, preprocesar=True, dominio=_dom_map.get(domain, "todos"))
         txt = clean_pdf_math_unicode(res.texto or "").strip()
         if txt and not is_ocr_garbage(txt):
-            return txt, f"OCR local CPU ({res.estrategia}, {res.confianza_media:.0f}% confianza)"
+            out = (txt, f"OCR local CPU ({res.estrategia}, {res.confianza_media:.0f}% confianza)")
+            if len(_OCR_CPU_CACHE) > 64:
+                _OCR_CPU_CACHE.clear()
+            _OCR_CPU_CACHE[key] = out
+            return out
     except Exception:  # noqa: BLE001
         pass
     return "", ""

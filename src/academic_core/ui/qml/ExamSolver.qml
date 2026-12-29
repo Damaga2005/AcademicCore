@@ -11,6 +11,19 @@ PageFlick {
     readonly property real room: width - 14
     readonly property var v: examsolver.view
 
+    Shortcut {
+        sequence: "Ctrl+Return"
+        onActivated: if (!root.v.busy) examsolver.solve(inputArea.text, root.v.domain)
+    }
+    Shortcut {
+        sequence: "Ctrl+Shift+V"
+        onActivated: if (!root.v.busy) examsolver.pasteClipboard()
+    }
+    Shortcut {
+        sequence: "Ctrl+L"
+        onActivated: if (!root.v.busy) examsolver.clear()
+    }
+
     Column {
         width: root.room
         spacing: 6
@@ -181,7 +194,7 @@ PageFlick {
                 font.pixelSize: 12
                 font.weight: Font.Medium
                 color: root.v.allSolved ? Theme.success_ink : Theme.warning_ink
-                text: root.v.solvedCount + " / " + root.v.totalCount + " apartados · " + root.v.detectedDomain
+                text: root.v.solvedCount + " / " + root.v.totalCount + " apartados · " + root.v.detectedDomain + (root.v.elapsedMs > 0 ? " · " + root.v.elapsedMs + " ms" : "")
             }
         }
     }

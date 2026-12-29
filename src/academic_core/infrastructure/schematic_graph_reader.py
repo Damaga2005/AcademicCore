@@ -105,6 +105,19 @@ class SchematicGraphResult:
     def ok(self) -> bool:
         return bool(self.netlist) and len(self.components) >= 2 and self.node_count >= 2
 
+    @property
+    def independent_meshes(self) -> int:
+        """Mejora 37: número de mallas independientes M = B - N + 1 (fórmula topológica de Euler)."""
+        if self.node_count < 2 or not self.components:
+            return 0
+        return max(0, len(self.components) - self.node_count + 1)
+
+    def to_spice_deck(self, title: str = "Esquema AcademicCore") -> str:
+        """Mejora 36: genera un fichero SPICE completo con cabecera, análisis .op y .end."""
+        if not self.netlist:
+            return ""
+        return f"* {title}\n{self.netlist.strip()}\n.op\n.end\n"
+
 
 def find_onnx_schematic_model() -> Path | None:
     """Localiza un modelo ONNX YOLOv8 de símbolos de esquemas si el usuario lo ha instalado."""

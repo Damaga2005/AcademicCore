@@ -9,6 +9,8 @@ from PySide6.QtCore import Property, QUrl, Signal, Slot
 
 from academic_core.application.exam_export import (
     export_solution_docx,
+    export_solution_html,
+    export_solution_json,
     export_solution_latex,
     export_solution_pdf,
     solution_to_latex,
@@ -372,6 +374,7 @@ class ExamSolverBridge(Bridge):
         self._last_solution: ExamSolution | None = None
         self._msg = ""
         self._figure_crops: list[str] = []
+        self._figure_crop_paths_raw: list[str] = []
         self._figure_overlays: list[str] = []
         self._crop_index = 0
         self._show_overlay = False
@@ -382,6 +385,8 @@ class ExamSolverBridge(Bridge):
         self._netlist_redo: list[str] = []
         self._editor_open = False
         self._recent: list[dict] = []
+        self._elapsed_ms = 0
+        self._solve_t0 = 0.0
 
     @Property("QVariantMap", notify=changed)
     def view(self) -> dict:
@@ -428,6 +433,10 @@ class ExamSolverBridge(Bridge):
             "editorAsks": spec["asks"],
             "hasFigureEditor": bool(self._editor_open or self._figure_crops or self._netlist),
             "recent": [{"title": r["title"], "domain": r["domain"], "solved": r["solved"]} for r in self._recent],
+            "elapsedMs": self._elapsed_ms,
+            "preStepCount": sum(
+                1 for p in res.get("parts", []) for st in p.get("steps", []) if st.get("isPre")
+            ),
         }
 
     @Slot(str)
@@ -620,17 +629,22 @@ class ExamSolverBridge(Bridge):
 
     @Slot(str, str, result=bool)
     def exportToPath(self, fmt: str, dest_path: str) -> bool:
-        """Exporta la resolución actual a ``.tex``, ``.pdf`` o ``.docx`` en ``dest_path``."""
+        """Exporta la resolución actual a ``.tex``, ``.pdf``, ``.docx``, ``.html`` o ``.json``."""
         if self._last_solution is None or not dest_path:
             return False
         kind = (fmt or "").strip().lower()
+        figs = tuple(self._figure_crop_paths_raw)
         try:
             if kind == "tex":
-                export_solution_latex(self._last_solution, dest_path, statement=self._text)
+                export_solution_latex(self._last_solution, dest_path, statement=self._text, figure_paths=figs)
             elif kind == "pdf":
-                export_solution_pdf(self._last_solution, dest_path, statement=self._text)
+                export_solution_pdf(self._last_solution, dest_path, statement=self._text, figure_paths=figs)
             elif kind == "docx":
-                export_solution_docx(self._last_solution, dest_path, statement=self._text)
+                export_solution_docx(self._last_solution, dest_path, statement=self._text, figure_paths=figs)
+            elif kind == "html":
+                export_solution_html(self._last_solution, dest_path, statement=self._text, figure_paths=figs)
+            elif kind == "json":
+                export_solution_json(self._last_solution, dest_path, statement=self._text)
             else:
                 return False
             self._msg = f"Exportado correctamente en {Path(dest_path).name}."
@@ -640,6 +654,22 @@ class ExamSolverBridge(Bridge):
             self._msg = f"No se pudo exportar ({kind}): {exc}"
             self.changed.emit()
             return False
+
+    @Slot(int)
+    def copyPartSummary(self, index: int) -> None:
+        """Mejora 49: copia al portapapeles el resultado y pasos de un apartado concreto."""
+        from PySide6.QtGui import QGuiApplication
+
+        parts = (self._result or {}).get("parts", [])
+        if not (0 <= index < len(parts)):
+            return
+        p = parts[index]
+        lines = [f"{p.get('heading', '')}: {p.get('summary', '')}"]
+        for st in p.get("steps", []):
+            lines.append(f"  - {st.get('title', '')}: {st.get('result', '')}")
+        cb = QGuiApplication.clipboard()
+        if cb is not None:
+            cb.setText("\n".join(lines))
 
     @Slot(str)
     def exportSolution(self, fmt: str) -> None:
@@ -747,6 +777,8 @@ class ExamSolverBridge(Bridge):
             self.changed.emit()
             return
         self._msg = ""
+        import time as _t
+        self._solve_t0 = _t.monotonic()
         self.changed.emit()
         reader = getattr(self._core, "statement_reader", None)
         self.run_long(self._apply_solution, solve_exam, clean, self._domain, reader)
@@ -778,6 +810,7 @@ class ExamSolverBridge(Bridge):
     def _apply_vision_result(self, res: ExamVisionResult) -> None:
         if res.extracted_text:
             self._text = res.extracted_text
+        self._figure_crop_paths_raw = list(res.figure_crop_paths)
         self._figure_crops = [QUrl.fromLocalFile(str(Path(p).resolve())).toString() for p in res.figure_crop_paths]
         self._figure_overlays = [QUrl.fromLocalFile(str(Path(p).resolve())).toString() for p in res.figure_overlay_paths]
         self._crop_index = 0
@@ -797,6 +830,8 @@ class ExamSolverBridge(Bridge):
         self.changed.emit()
 
     def _apply_solution(self, sol: ExamSolution) -> None:
+        import time as _t
+        self._elapsed_ms = int(round((_t.monotonic() - self._solve_t0) * 1000.0)) if self._solve_t0 > 0 else 0
         self._last_solution = sol
         self._result = _serialize(sol)
         self._record_recent(sol)

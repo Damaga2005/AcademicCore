@@ -141,18 +141,36 @@ def solution_to_markdown(sol: ExamSolution, statement: str = "", title: str = ""
     return "\n".join(lines).strip()
 
 
-def solution_to_latex(sol: ExamSolution, statement: str = "", title: str = "") -> str:
-    """Genera un documento LaTeX completo y compilable (``pdflatex``/``xelatex``/Overleaf)."""
+def _collect_verified_quantities(sol: ExamSolution) -> list[tuple[str, str, str]]:
+    """Mejora 44: recopila todas las magnitudes verificadas para la tabla resumen."""
+    rows: list[tuple[str, str, str]] = []
+    for p in sol.parts:
+        if not p.solved:
+            continue
+        origin = f"Apartado {p.label})" if p.label else "Resolución"
+        for q in p.values:
+            rows.append((q.label, q.formatted(), q.source or origin))
+    return rows
+
+
+def solution_to_latex(
+    sol: ExamSolution,
+    statement: str = "",
+    title: str = "",
+    figure_paths: tuple[str, ...] | list[str] = (),
+) -> str:
+    """Genera un documento LaTeX completo y compilable (con figuras opcionales y tabla resumen)."""
     dom_name = _DOMAIN_TITLES.get(sol.domain, sol.domain)
     doc_title = _tex_escape(title or f"Resolución de examen — {dom_name}")
     today = datetime.now().strftime("%d/%m/%Y")
+    valid_figs = [Path(fp) for fp in figure_paths if fp and Path(fp).is_file()]
 
     out: list[str] = [
         r"\documentclass[11pt,a4paper]{article}",
         r"\usepackage[utf8]{inputenc}",
         r"\usepackage[T1]{fontenc}",
         r"\usepackage[spanish]{babel}",
-        r"\usepackage{amsmath,amssymb,booktabs}",
+        r"\usepackage{amsmath,amssymb,booktabs,graphicx}",
         r"\usepackage[margin=2.2cm]{geometry}",
         r"\usepackage{xcolor}",
         r"\definecolor{accent}{HTML}{2563EB}",
@@ -176,6 +194,13 @@ def solution_to_latex(sol: ExamSolution, statement: str = "", title: str = "") -
             _tex_escape(statement.strip()),
             "",
         ])
+
+    if valid_figs:
+        out.append(r"\section*{Figura detectada}")
+        for fp in valid_figs[:2]:
+            posix = fp.as_posix()
+            out.append(f"\\begin{{center}}\\includegraphics[width=0.72\\linewidth]{{{posix}}}\\end{{center}}")
+        out.append("")
 
     for p in sol.parts:
         heading = f"Apartado {p.label})" if p.label else "Resolución"
@@ -205,24 +230,45 @@ def solution_to_latex(sol: ExamSolution, statement: str = "", title: str = "") -
             out.append(f"\\textbf{{No resuelto:}} {_tex_escape(p.error)}")
         out.append("")
 
+    qrows = _collect_verified_quantities(sol)
+    if qrows:
+        out.extend([
+            r"\section*{Resumen de magnitudes verificadas}",
+            r"\begin{tabular}{lll}",
+            r"\toprule",
+            r"\textbf{Magnitud} & \textbf{Valor} & \textbf{Origen} \\",
+            r"\midrule",
+        ])
+        for lbl, val, org in qrows[:24]:
+            out.append(f"{_tex_escape(lbl)} & {_tex_escape(val)} & {_tex_escape(org)} \\\\")
+        out.extend([r"\bottomrule", r"\end{tabular}", ""])
+
     out.append(r"\end{document}")
     return "\n".join(out)
 
 
-def export_solution_latex(sol: ExamSolution, dest_path: str | Path, statement: str = "", title: str = "") -> Path:
+def export_solution_latex(
+    sol: ExamSolution,
+    dest_path: str | Path,
+    statement: str = "",
+    title: str = "",
+    figure_paths: tuple[str, ...] | list[str] = (),
+) -> Path:
     """Guarda la resolución en un fichero ``.tex`` UTF-8."""
     dst = Path(dest_path)
     dst.parent.mkdir(parents=True, exist_ok=True)
-    dst.write_text(solution_to_latex(sol, statement=statement, title=title), encoding="utf-8")
+    dst.write_text(solution_to_latex(sol, statement=statement, title=title, figure_paths=figure_paths), encoding="utf-8")
     return dst
 
 
-def export_solution_pdf(sol: ExamSolution, dest_path: str | Path, statement: str = "", title: str = "") -> Path:
-    """Genera un PDF A4 maquetado directamente sin requerir compilador LaTeX externo (PyMuPDF Story)."""
-    import fitz
+def _build_solution_html(
+    sol: ExamSolution,
+    statement: str = "",
+    title: str = "",
+    figure_paths: tuple[str, ...] | list[str] = (),
+) -> tuple[str, str]:
+    import base64
 
-    dst = Path(dest_path)
-    dst.parent.mkdir(parents=True, exist_ok=True)
     dom_name = _DOMAIN_TITLES.get(sol.domain, sol.domain)
     doc_title = html.escape(title or f"Resolución de examen — {dom_name}")
     today = datetime.now().strftime("%d/%m/%Y")
@@ -234,6 +280,12 @@ def export_solution_pdf(sol: ExamSolution, dest_path: str | Path, statement: str
     ]
     if statement.strip():
         blocks.append(f"<h2>Enunciado</h2><p class='stmt'>{html.escape(statement.strip()).replace(chr(10), '<br/>')}</p>")
+
+    for fp in figure_paths[:2]:
+        p_img = Path(fp)
+        if p_img.is_file():
+            b64 = base64.b64encode(p_img.read_bytes()).decode("ascii")
+            blocks.append(f"<div class='fig'><img src='data:image/png;base64,{b64}' style='max-width:420px;max-height:220px;'/></div>")
 
     for p in sol.parts:
         heading = f"Apartado {p.label})" if p.label else "Resolución"
@@ -260,12 +312,25 @@ def export_solution_pdf(sol: ExamSolution, dest_path: str | Path, statement: str
         else:
             blocks.append(f"<div class='errbox'><b>No resuelto:</b> {html.escape(p.error)}</div>")
 
+    qrows = _collect_verified_quantities(sol)
+    if qrows:
+        trs = "".join(
+            f"<tr><td>{html.escape(lbl)}</td><td><b>{html.escape(val)}</b></td><td>{html.escape(org)}</td></tr>"
+            for lbl, val, org in qrows[:24]
+        )
+        blocks.append(
+            "<h2>Resumen de magnitudes verificadas</h2>"
+            "<table><thead><tr><th>Magnitud</th><th>Valor</th><th>Origen</th></tr></thead>"
+            f"<tbody>{trs}</tbody></table>"
+        )
+
     css = """
-    body { font-family: sans-serif; font-size: 10.5pt; color: #111827; line-height: 1.45; }
+    body { font-family: sans-serif; font-size: 10.5pt; color: #111827; line-height: 1.45; max-width: 780px; margin: 0 auto; }
     h1 { font-size: 16pt; color: #0f172a; margin-bottom: 4pt; }
     h2 { font-size: 12.5pt; color: #1d4ed8; margin-top: 14pt; margin-bottom: 4pt; }
     .meta { font-size: 9pt; color: #475569; margin-top: 0; }
     .stmt { background: #f8fafc; padding: 8pt; border-left: 3pt solid #94a3b8; }
+    .fig { text-align: center; margin: 8pt 0; }
     .asks { font-style: italic; color: #334155; margin-top: 2pt; }
     .inh { font-size: 9pt; color: #64748b; }
     .resbox { background: #eff6ff; border-left: 3pt solid #2563eb; padding: 7pt 9pt; margin: 6pt 0; }
@@ -274,8 +339,76 @@ def export_solution_pdf(sol: ExamSolution, dest_path: str | Path, statement: str
     code { font-family: monospace; background: #f1f5f9; padding: 1pt 3pt; }
     ol { margin-top: 4pt; padding-left: 18pt; }
     li { margin-bottom: 4pt; }
+    table { width: 100%; border-collapse: collapse; margin-top: 6pt; font-size: 9.5pt; }
+    th, td { border: 1px solid #cbd5e1; padding: 4pt 6pt; text-align: left; }
+    th { background: #f1f5f9; }
     """
-    story = fitz.Story(html="<html><body>" + "\n".join(blocks) + "</body></html>", user_css=css)
+    return "<html><head><meta charset='utf-8'/></head><body>" + "\n".join(blocks) + "</body></html>", css
+
+
+def export_solution_html(
+    sol: ExamSolution,
+    dest_path: str | Path,
+    statement: str = "",
+    title: str = "",
+    figure_paths: tuple[str, ...] | list[str] = (),
+) -> Path:
+    """Mejora 45: genera un HTML autónomo imprimible con figuras incrustadas y tabla resumen."""
+    dst = Path(dest_path)
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    body_html, css = _build_solution_html(sol, statement=statement, title=title, figure_paths=figure_paths)
+    full = body_html.replace("</head>", f"<style>{css}</style></head>")
+    dst.write_text(full, encoding="utf-8")
+    return dst
+
+
+def export_solution_json(sol: ExamSolution, dest_path: str | Path, statement: str = "", title: str = "") -> Path:
+    """Mejora 46: exporta un JSON trazable completo para auditoría y verificación Regla 11."""
+    import json
+
+    dst = Path(dest_path)
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "schema": "academiccore-exam-solution/1",
+        "exported_at": datetime.now().isoformat(timespec="seconds"),
+        "title": title or f"Resolución ({sol.domain})",
+        "domain": sol.domain,
+        "statement": statement,
+        "all_solved": sol.all_solved,
+        "solved_count": sol.solved_count,
+        "total_count": len(sol.parts),
+        "parts": [
+            {
+                "label": p.label,
+                "asks": p.asks,
+                "solved": p.solved,
+                "summary": p.summary,
+                "error": p.error,
+                "inherited": list(p.inherited),
+                "values": [{"key": q.key, "label": q.label, "value": q.value, "unit": q.unit, "source": q.source} for q in p.values],
+                "steps": [{"title": st.title, "formula": st.formula, "substitution": st.substitution, "result": st.result, "source": st.source} for st in p.steps],
+            }
+            for p in sol.parts
+        ],
+    }
+    dst.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    return dst
+
+
+def export_solution_pdf(
+    sol: ExamSolution,
+    dest_path: str | Path,
+    statement: str = "",
+    title: str = "",
+    figure_paths: tuple[str, ...] | list[str] = (),
+) -> Path:
+    """Genera un PDF A4 maquetado directamente (con figuras recortadas y tabla resumen, PyMuPDF Story)."""
+    import fitz
+
+    dst = Path(dest_path)
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    body_html, css = _build_solution_html(sol, statement=statement, title=title, figure_paths=figure_paths)
+    story = fitz.Story(html=body_html, user_css=css)
     writer = fitz.DocumentWriter(str(dst))
     mediabox = fitz.paper_rect("a4")
     where = mediabox + (48, 48, -48, -48)
@@ -289,10 +422,16 @@ def export_solution_pdf(sol: ExamSolution, dest_path: str | Path, statement: str
     return dst
 
 
-def export_solution_docx(sol: ExamSolution, dest_path: str | Path, statement: str = "", title: str = "") -> Path:
-    """Genera un documento Word (.docx) maquetado con bloques de resultado y paso a paso."""
+def export_solution_docx(
+    sol: ExamSolution,
+    dest_path: str | Path,
+    statement: str = "",
+    title: str = "",
+    figure_paths: tuple[str, ...] | list[str] = (),
+) -> Path:
+    """Genera un documento Word (.docx) maquetado con figuras incrustadas, paso a paso y tabla resumen."""
     from docx import Document
-    from docx.shared import Pt, RGBColor
+    from docx.shared import Inches, Pt, RGBColor
 
     dst = Path(dest_path)
     dst.parent.mkdir(parents=True, exist_ok=True)
@@ -313,6 +452,13 @@ def export_solution_docx(sol: ExamSolution, dest_path: str | Path, statement: st
         doc.add_heading("Enunciado", level=1)
         doc.add_paragraph(statement.strip())
 
+    for fp in figure_paths[:2]:
+        if Path(fp).is_file():
+            try:
+                doc.add_picture(str(fp), width=Inches(4.6))
+            except Exception:  # noqa: BLE001
+                pass
+
     for p in sol.parts:
         heading = f"Apartado {p.label})" if p.label else "Resolución"
         doc.add_heading(heading, level=1)
@@ -332,7 +478,7 @@ def export_solution_docx(sol: ExamSolution, dest_path: str | Path, statement: st
             r1.font.color.rgb = RGBColor(0x1D, 0x4E, 0xD8)
             r2 = pr.add_run(p.summary)
             r2.bold = True
-            for idx, st in enumerate(p.steps, start=1):
+            for st in p.steps:
                 ps = doc.add_paragraph(style="List Number")
                 rt = ps.add_run(st.title)
                 rt.bold = True
@@ -355,12 +501,24 @@ def export_solution_docx(sol: ExamSolution, dest_path: str | Path, statement: st
             re_ = pe.add_run(f"No resuelto: {p.error}")
             re_.font.color.rgb = RGBColor(0xDC, 0x26, 0x26)
 
+    qrows = _collect_verified_quantities(sol)
+    if qrows:
+        doc.add_heading("Resumen de magnitudes verificadas", level=1)
+        tbl = doc.add_table(rows=1, cols=3)
+        hdr = tbl.rows[0].cells
+        hdr[0].text, hdr[1].text, hdr[2].text = "Magnitud", "Valor", "Origen"
+        for lbl, val, org in qrows[:24]:
+            row = tbl.add_row().cells
+            row[0].text, row[1].text, row[2].text = lbl, val, org
+
     doc.save(str(dst))
     return dst
 
 
 __all__ = [
     "export_solution_docx",
+    "export_solution_html",
+    "export_solution_json",
     "export_solution_latex",
     "export_solution_pdf",
     "solution_to_latex",
