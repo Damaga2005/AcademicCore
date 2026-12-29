@@ -26,8 +26,9 @@ from academic_core.infrastructure import vision as _vision
 
 _DEFAULT_ONNX_CLASSES = (
     "resistor", "capacitor", "inductor", "voltage_source", "current_source",
-    "ground", "diode", "opamp", "mosfet", "bjt",
-    "and", "or", "not", "nand", "nor", "xor",
+    "ground", "diode", "led", "zener", "opamp", "mosfet", "bjt",
+    "transformer", "switch", "vcvs", "vccs", "cccs", "ccvs",
+    "and", "or", "not", "nand", "nor", "xor", "xnor", "flipflop", "mux",
 )
 
 _CLASS_PREFIX = {
@@ -37,11 +38,46 @@ _CLASS_PREFIX = {
     "voltage_source": "V",
     "current_source": "I",
     "diode": "D",
+    "led": "D",
+    "zener": "D",
+    "opamp": "U",
+    "mosfet": "M",
+    "bjt": "Q",
+    "transformer": "T",
+    "switch": "S",
+    "vcvs": "E",
+    "cccs": "F",
+    "vccs": "G",
+    "ccvs": "H",
 }
 
 _LABEL_VAL_RE = re.compile(
-    r"(?i)(?:\b([RCLVI])\s*(\d*)\s*[=:]?\s*)?(\d+(?:[.,]\d+)?)\s*(k|M|m|u|µ|μ|n|p)?\s*(Ω|Ω|ohm|V|A|F|H)\b"
+    r"(?i)(?:\b([RCLVIDQMUSTEFGHZ])\s*(\d*)\s*[=:]?\s*)?(\d+(?:[.,]\d+)?)\s*(k|M|m|u|µ|μ|n|p)?\s*(Ω|Ω|ohm|V|A|F|H|Hz|S|W)\b"
 )
+
+# Catálogo de materiales conductores, semiconductores y dieléctricos habituales en ETSETB (AC, CEM, DE, EAFO)
+_MATERIAL_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"(?i)\b(?:cobre|coure|copper|Cu)\b"), "Cobre (Cu: ρ=1.68e-8 Ω·m, γ=56 m/(Ω·mm²))"),
+    (re.compile(r"(?i)\b(?:aluminio|alumini|aluminum|Al)\b"), "Aluminio (Al: ρ=2.82e-8 Ω·m, γ=35 m/(Ω·mm²))"),
+    (re.compile(r"(?i)\b(?:plata|silver|Ag)\b"), "Plata (Ag: ρ=1.59e-8 Ω·m)"),
+    (re.compile(r"(?i)\b(?:oro|or|gold|Au)\b"), "Oro (Au: ρ=2.44e-8 Ω·m)"),
+    (re.compile(r"(?i)\b(?:silicio|silici|silicon|\bSi\b)\b"), "Silicio (Si: V_γ=0.7 V, E_g=1.12 eV, ε_r=11.7)"),
+    (re.compile(r"(?i)\b(?:germanio|germani|germanium|\bGe\b)\b"), "Germanio (Ge: V_γ=0.3 V, E_g=0.67 eV, ε_r=16)"),
+    (re.compile(r"(?i)\b(?:GaAs|arseniuro\s+de\s+galio)\b"), "GaAs (E_g=1.42 eV, ε_r=12.9)"),
+    (re.compile(r"(?i)\b(?:SiO2|dióxido\s+de\s+silicio|òxid\s+de\s+silici)\b"), "SiO2 (ε_r=3.9)"),
+    (re.compile(r"(?i)\b(?:FR4|FR-4)\b"), "FR4 (ε_r=4.4)"),
+    (re.compile(r"(?i)\b(?:vidrio|vidre|glass)\b"), "Vidrio (n≈1.5)"),
+    (re.compile(r"(?i)\b(?:agua|aigua|water)\b"), "Agua (n≈1.33)"),
+)
+
+
+def extract_materials_from_text(text: str) -> tuple[str, ...]:
+    """Detecta materiales conductores, semiconductores y dieléctricos citados en una figura o enunciado."""
+    found: list[str] = []
+    for pat, desc in _MATERIAL_PATTERNS:
+        if pat.search(text):
+            found.append(desc)
+    return tuple(found)
 
 
 @dataclass(frozen=True)
@@ -63,6 +99,7 @@ class SchematicGraphResult:
     onnx_model: str
     warnings: tuple[str, ...] = ()
     annotated_png: bytes = b""
+    materials: tuple[str, ...] = ()
 
     @property
     def ok(self) -> bool:
@@ -215,6 +252,10 @@ def _guess_kind_from_geometry(patch_bin, cv2) -> str:
     perim = float(cv2.arcLength(cnt, True))
     if area < 40 or perim <= 0:
         return ""
+    # Triángulo (diodo / amplificador operacional) por aproximación poligonal
+    approx = cv2.approxPolyDP(cnt, 0.06 * perim, True)
+    if len(approx) == 3 and area >= 80:
+        return "U" if area >= 450 else "D"
     circ = 4.0 * 3.14159265 * area / (perim * perim)
     _, _, bw, bh = cv2.boundingRect(cnt)
     aspect = max(bw, bh) / max(1.0, float(min(bw, bh)))
@@ -472,6 +513,7 @@ def trace_schematic_graph(image_bytes: bytes, *, annotate: bool = True) -> Schem
 __all__ = [
     "DetectedComponent",
     "SchematicGraphResult",
+    "extract_materials_from_text",
     "find_onnx_schematic_model",
     "trace_schematic_graph",
 ]

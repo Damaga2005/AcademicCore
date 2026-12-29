@@ -161,3 +161,11 @@ def test_schematic_graph_reader_wire_nets_and_overlay():
     res = trace_schematic_graph(buf_sch.getvalue(), annotate=True)
     assert res.node_count >= 3
     assert len(res.annotated_png) > 100
+
+    # 3. Detección de materiales conductores, semiconductores y dieléctricos
+    from academic_core.infrastructure.schematic_graph_reader import extract_materials_from_text
+    mats = extract_materials_from_text("Un cable de cobre conectado a un diodo de silicio sobre sustrato SiO2 y GaAs.")
+    assert any("Cobre" in m for m in mats)
+    assert any("Silicio" in m for m in mats)
+    assert any("SiO2" in m for m in mats)
+    assert any("GaAs" in m for m in mats)

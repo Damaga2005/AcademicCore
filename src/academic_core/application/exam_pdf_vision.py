@@ -185,11 +185,21 @@ def extract_figures_deterministic(image_bytes: bytes, domain: str) -> tuple[str,
                     notes.append(f"Esquema trazado ({tag}: {len(sg.components)} comp., {sg.node_count} nodos).")
             except Exception:  # noqa: BLE001
                 pass
+        # Detectar materiales (Cu, Al, Si, Ge, GaAs, SiO2, FR4...) en el texto OCR de la figura
+        try:
+            from academic_core.infrastructure.schematic_graph_reader import extract_materials_from_text
+            txt_mat, _ = ocr_image_cpu_local(image_bytes, "circuits")
+            mats = extract_materials_from_text(txt_mat) if txt_mat else ()
+            if mats:
+                snippets.append("Materiales detectados: " + "; ".join(mats) + ".")
+                notes.append(f"Materiales detectados: {len(mats)}.")
+        except Exception:  # noqa: BLE001
+            pass
 
     if dom in ("physics", "auto") and not snippets:
         try:
-            from academic_core.infrastructure.physics_foto_figura import leer_figura_imagen
-            fig = leer_figura_imagen(image_bytes)
+            from academic_core.application.physics_photo import leer_figura_fisica
+            fig = leer_figura_fisica(image_bytes)
             txt = getattr(fig, "enunciado", "") or getattr(fig, "resumen", "")
             if txt:
                 snippets.append(str(txt))
@@ -200,8 +210,8 @@ def extract_figures_deterministic(image_bytes: bytes, domain: str) -> tuple[str,
 
     if dom in ("maths", "auto") and not snippets:
         try:
-            from academic_core.infrastructure.math_foto_figura import leer_figura_imagen as leer_math
-            mfig = leer_math(image_bytes)
+            from academic_core.application.math_photo import leer_figura_matematica
+            mfig = leer_figura_matematica(image_bytes)
             txt = getattr(mfig, "enunciado", "") or getattr(mfig, "resumen", "")
             if txt:
                 snippets.append(str(txt))
@@ -212,7 +222,7 @@ def extract_figures_deterministic(image_bytes: bytes, domain: str) -> tuple[str,
 
     if dom in ("signals", "auto") and not snippets:
         try:
-            from academic_core.infrastructure.signals_foto_figura import leer_senal_imagen
+            from academic_core.application.signals_photo import leer_senal_imagen
             sfig = leer_senal_imagen(image_bytes)
             txt = getattr(sfig, "resumen", "")
             if txt:
@@ -223,21 +233,51 @@ def extract_figures_deterministic(image_bytes: bytes, domain: str) -> tuple[str,
                 notes.append(f"Lector determinista de Señales no concluyente: {exc}")
 
     if dom in ("digital", "auto") and not snippets:
+        # Probar los 6 lectores deterministas de Lógica Digital: esquema, tabla, Karnaugh, expresión, cronograma y FSM
         try:
-            from academic_core.application.table_ocr import leer_tabla_imagen
-            tbl = leer_tabla_imagen(image_bytes)
-            sigma = getattr(tbl, "sigma", "") or getattr(tbl, "resumen", "")
-            if sigma:
-                snippets.append(f"Tabla de verdad detectada: {sigma}")
-                notes.append("Tabla de verdad digital leída por visión determinista.")
-        except Exception as exc:  # noqa: BLE001
-            if dom == "digital":
-                notes.append(f"Lector determinista de Lógica digital no concluyente: {exc}")
+            from academic_core.application import digital_lectura_imagen as DLI
+            for tag, fn_name in (
+                ("esquema digital", "leer_esquema"),
+                ("tabla de verdad", "leer_tabla"),
+                ("mapa de Karnaugh", "leer_karnaugh"),
+                ("expresión booleana", "leer_expresion"),
+                ("cronograma", "leer_cronograma"),
+                ("diagrama de estados FSM", "leer_diagrama_estados"),
+            ):
+                if snippets:
+                    break
+                try:
+                    borrador = getattr(DLI, fn_name)(image_bytes)
+                    txt_d = getattr(borrador, "texto", "") or ""
+                    if not txt_d and hasattr(borrador, "lectura"):
+                        lec = borrador.lectura
+                        txt_d = getattr(lec, "expresion", "") or getattr(lec, "texto", "") or ""
+                    if txt_d and str(txt_d).strip():
+                        snippets.append(f"{tag.capitalize()} detectado: {str(txt_d).strip()}")
+                        notes.append(f"Figura digital leída ({tag}).")
+                except Exception:  # noqa: BLE001
+                    continue
+        except Exception:  # noqa: BLE001
+            pass
+        if not snippets:
+            try:
+                from academic_core.application.table_ocr import leer_tabla_imagen
+                tbl = leer_tabla_imagen(image_bytes)
+                sigma = getattr(tbl, "sigma", "") or getattr(tbl, "resumen", "")
+                if sigma:
+                    snippets.append(f"Tabla de verdad detectada: {sigma}")
+                    notes.append("Tabla de verdad digital leída por OCR.")
+            except Exception as exc:  # noqa: BLE001
+                if dom == "digital":
+                    notes.append(f"Lectores deterministas de Lógica digital no concluyentes: {exc}")
 
     if dom == "aerospace" and not snippets:
         try:
             txt_a, note_a = ocr_image_cpu_local(image_bytes, "aerospace")
-            if txt_a and any(k in txt_a.lower() for k in ("km", "ghz", "mhz", "db", "eirp", "órbita", "orbita", "elev")):
+            if txt_a and any(
+                k in txt_a.lower()
+                for k in ("km", "ghz", "mhz", "db", "eirp", "g/t", "isp", "mach", "reynolds", "órbita", "orbita", "elev", "hohmann", "fspl")
+            ):
                 snippets.append(txt_a)
                 notes.append(f"Diagrama aeroespacial leído ({note_a}).")
         except Exception:  # noqa: BLE001

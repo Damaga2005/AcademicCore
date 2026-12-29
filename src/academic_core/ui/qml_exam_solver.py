@@ -135,6 +135,10 @@ _NETLIST_TEMPLATES: dict[str, str] = {
     "C": "C1 2 0 10u",
     "L": "L1 1 2 10m",
     "I": "I1 0 1 10m",
+    "D": "D1 1 2 Si",
+    "Q": "Q1 2 1 0 NPN",
+    "M": "M1 2 1 0 NMOS",
+    "U": "U1 1 2 3 OPAMP",
     "divider": "V1 1 0 12\nR1 1 2 1k\nR2 2 0 2k",
     "rc": "V1 1 0 10\nR1 1 2 1k\nC1 2 0 100n",
     "rlc": "V1 1 0 10\nR1 1 2 100\nL1 2 3 10m\nC1 3 0 1u",
@@ -168,7 +172,8 @@ _LAB_EDITOR_SPEC: dict[str, dict] = {
         "placeholder": "Netlist SPICE (ej.\nV1 1 0 12\nR1 1 2 1k\nR2 2 0 2k)",
         "chips": [
             {"id": "V", "label": "+ V"}, {"id": "R", "label": "+ R"}, {"id": "C", "label": "+ C"},
-            {"id": "L", "label": "+ L"}, {"id": "divider", "label": "Divisor"}, {"id": "rc", "label": "RC"},
+            {"id": "L", "label": "+ L"}, {"id": "D", "label": "+ D"}, {"id": "Q", "label": "+ BJT"},
+            {"id": "M", "label": "+ MOS"}, {"id": "divider", "label": "Divisor"}, {"id": "rc", "label": "RC"},
             {"id": "rlc", "label": "RLC"}, {"id": "wheatstone", "label": "Puente"},
         ],
         "asks": [
@@ -295,7 +300,10 @@ def _next_auto_component(net: str, kind: str) -> str:
 
     nums = [int(m[1]) for m in _re.finditer(rf"(?im)^\s*{kind}(\d+)\b", net or "")]
     nxt = (max(nums) + 1) if nums else 1
-    defaults = {"V": "1 0 12", "R": "1 2 1k", "C": "2 0 10u", "L": "1 2 10m", "I": "0 1 10m"}
+    defaults = {
+        "V": "1 0 12", "R": "1 2 1k", "C": "2 0 10u", "L": "1 2 10m", "I": "0 1 10m",
+        "D": "1 2 Si", "Q": "2 1 0 NPN", "M": "2 1 0 NMOS", "U": "1 2 3 OPAMP",
+    }
     return f"{kind}{nxt} {defaults.get(kind, '1 0 1k')}"
 
 
@@ -509,14 +517,14 @@ class ExamSolverBridge(Bridge):
 
     @Slot(str)
     def insertNetlistSnippet(self, kind: str) -> None:
-        if kind in ("V", "R", "C", "L", "I"):
+        if kind in ("V", "R", "C", "L", "I", "D", "Q", "M", "U"):
             snippet = _next_auto_component(self._netlist, kind)
         else:
             snippet = _NETLIST_TEMPLATES.get(kind, "")
         if not snippet:
             return
         self._netlist_history.append(self._netlist)
-        if kind not in ("V", "R", "C", "L", "I") or not self._netlist.strip():
+        if kind not in ("V", "R", "C", "L", "I", "D", "Q", "M", "U") or not self._netlist.strip():
             self._netlist = snippet
         else:
             self._netlist = f"{self._netlist.rstrip()}\n{snippet}"
