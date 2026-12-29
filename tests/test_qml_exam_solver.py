@@ -62,7 +62,7 @@ def test_exam_solver_opens_from_labs_banner_and_fails_closed(screen):
     assert v["parts"][0]["error"] != ""
 
 
-def test_exam_solver_editable_netlist_re_solves_circuit(qapp):
+def test_exam_solver_editable_netlist_re_solves_circuit(qapp, tmp_path):
     from academic_core.ui.qml_exam_solver import ExamSolverBridge
 
     bridge = ExamSolverBridge()
@@ -125,12 +125,33 @@ def test_exam_solver_editable_netlist_re_solves_circuit(qapp):
     assert "8 V" in v["parts"][0]["summary"]
     assert "4 mA" in v["parts"][1]["summary"]
 
-    # Botón rápido de consulta ("Thévenin") sobre la misma netlist + exportación Markdown
+    # Botón rápido de consulta ("Thévenin") sobre la misma netlist + exportación LaTeX, PDF, Word (.docx) y Markdown
     bridge.reSolveWithAsk("Calcula el equivalente de Thévenin.")
     _wait_done(bridge)
     assert bridge.view["allSolved"] is True
     md = bridge.solutionMarkdown()
     assert "# Resolución" in md and "**Resultado:**" in md
+    tex = bridge.solutionLatex()
+    assert r"\documentclass" in tex and r"\begin{document}" in tex and r"\end{document}" in tex
+
+    p_tex = tmp_path / "examen.tex"
+    p_pdf = tmp_path / "examen.pdf"
+    p_docx = tmp_path / "examen.docx"
+    assert bridge.exportToPath("tex", str(p_tex)) is True and p_tex.exists()
+    assert bridge.exportToPath("pdf", str(p_pdf)) is True and p_pdf.stat().st_size > 500
+    assert bridge.exportToPath("docx", str(p_docx)) is True and p_docx.stat().st_size > 1000
+
+    import fitz
+    from docx import Document
+    with fitz.open(str(p_pdf)) as pdf_doc:
+        assert len(pdf_doc) >= 1 and "Resultado" in pdf_doc[0].get_text("text")
+    word_doc = Document(str(p_docx))
+    assert any("Resultado" in p.text for p in word_doc.paragraphs)
+
+    # Historial rápido de la sesión
+    assert len(bridge.view["recent"]) >= 1
+    bridge.restoreRecent(0)
+    assert bridge.view["hasResult"] is True
 
     # Editor guiado adaptable en los otros 5 laboratorios (Digital, Señales, Física, Matemáticas, Aero)
     for dom, chip_id, ask_idx in (

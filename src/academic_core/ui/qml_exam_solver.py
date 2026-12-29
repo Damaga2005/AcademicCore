@@ -7,6 +7,13 @@ from pathlib import Path
 
 from PySide6.QtCore import Property, QUrl, Signal, Slot
 
+from academic_core.application.exam_export import (
+    export_solution_docx,
+    export_solution_latex,
+    export_solution_pdf,
+    solution_to_latex,
+    solution_to_markdown,
+)
 from academic_core.application.exam_pdf_vision import ExamVisionResult, solve_exam_from_file
 from academic_core.application.exam_solver import ExamSolution, solve_exam
 
@@ -362,6 +369,7 @@ class ExamSolverBridge(Bridge):
         self._text = ""
         self._domain = "auto"
         self._result: dict | None = None
+        self._last_solution: ExamSolution | None = None
         self._msg = ""
         self._figure_crops: list[str] = []
         self._figure_overlays: list[str] = []
@@ -373,6 +381,7 @@ class ExamSolverBridge(Bridge):
         self._netlist_history: list[str] = []
         self._netlist_redo: list[str] = []
         self._editor_open = False
+        self._recent: list[dict] = []
 
     @Property("QVariantMap", notify=changed)
     def view(self) -> dict:
@@ -418,6 +427,7 @@ class ExamSolverBridge(Bridge):
             "editorChips": spec["chips"],
             "editorAsks": spec["asks"],
             "hasFigureEditor": bool(self._editor_open or self._figure_crops or self._netlist),
+            "recent": [{"title": r["title"], "domain": r["domain"], "solved": r["solved"]} for r in self._recent],
         }
 
     @Slot(str)
@@ -579,26 +589,16 @@ class ExamSolverBridge(Bridge):
     @Slot(result=str)
     def solutionMarkdown(self) -> str:
         """Exporta la resolución paso a paso actual a Markdown limpio."""
-        res = self._result
-        if not res:
+        if self._last_solution is None:
             return ""
-        out = [f"# Resolución ({res.get('detectedDomain', '')}) — {res.get('solvedCount', 0)}/{res.get('totalCount', 0)} apartados\n"]
-        for p in res.get("parts", []):
-            out.append(f"## {p.get('heading', 'Apartado')}")
-            if p.get("asks"):
-                out.append(f"> {p['asks']}\n")
-            if p.get("solved"):
-                out.append(f"**Resultado:** {p.get('summary', '')}\n")
-                for st in p.get("steps", []):
-                    tag = " *(cálculo previo)*" if st.get("isPre") else ""
-                    line = f"- **{st.get('title', '')}**{tag}: {st.get('result', '')}"
-                    if st.get("formula"):
-                        line += f" (`{st['formula']}`)"
-                    out.append(line)
-                out.append("")
-            else:
-                out.append(f"*No resuelto:* {p.get('error', '')}\n")
-        return "\n".join(out).strip()
+        return solution_to_markdown(self._last_solution, statement=self._text)
+
+    @Slot(result=str)
+    def solutionLatex(self) -> str:
+        """Exporta la resolución paso a paso actual a LaTeX completo."""
+        if self._last_solution is None:
+            return ""
+        return solution_to_latex(self._last_solution, statement=self._text)
 
     @Slot()
     def copySolutionMarkdown(self) -> None:
@@ -608,6 +608,83 @@ class ExamSolverBridge(Bridge):
         cb = QGuiApplication.clipboard()
         if cb is not None and md:
             cb.setText(md)
+
+    @Slot()
+    def copySolutionLatex(self) -> None:
+        from PySide6.QtGui import QGuiApplication
+
+        tex = self.solutionLatex()
+        cb = QGuiApplication.clipboard()
+        if cb is not None and tex:
+            cb.setText(tex)
+
+    @Slot(str, str, result=bool)
+    def exportToPath(self, fmt: str, dest_path: str) -> bool:
+        """Exporta la resolución actual a ``.tex``, ``.pdf`` o ``.docx`` en ``dest_path``."""
+        if self._last_solution is None or not dest_path:
+            return False
+        kind = (fmt or "").strip().lower()
+        try:
+            if kind == "tex":
+                export_solution_latex(self._last_solution, dest_path, statement=self._text)
+            elif kind == "pdf":
+                export_solution_pdf(self._last_solution, dest_path, statement=self._text)
+            elif kind == "docx":
+                export_solution_docx(self._last_solution, dest_path, statement=self._text)
+            else:
+                return False
+            self._msg = f"Exportado correctamente en {Path(dest_path).name}."
+            self.changed.emit()
+            return True
+        except Exception as exc:  # noqa: BLE001
+            self._msg = f"No se pudo exportar ({kind}): {exc}"
+            self.changed.emit()
+            return False
+
+    @Slot(str)
+    def exportSolution(self, fmt: str) -> None:
+        """Abre un diálogo nativo Guardar como... para exportar a LaTeX (.tex), PDF (.pdf) o Word (.docx)."""
+        if self._last_solution is None:
+            return
+        from PySide6.QtWidgets import QFileDialog
+
+        filters = {
+            "tex": ("Guardar resolución en LaTeX", "resolucion_examen.tex", "LaTeX (*.tex)"),
+            "pdf": ("Guardar resolución en PDF", "resolucion_examen.pdf", "PDF (*.pdf)"),
+            "docx": ("Guardar resolución en Word", "resolucion_examen.docx", "Word (*.docx)"),
+        }
+        title, default_name, flt = filters.get(fmt.lower(), filters["pdf"])
+        path, _ = QFileDialog.getSaveFileName(None, title, default_name, flt)
+        if path:
+            self.exportToPath(fmt, path)
+
+    @Slot(int)
+    def restoreRecent(self, index: int) -> None:
+        """Restaura una resolución reciente de la sesión actual en 1 clic."""
+        if 0 <= index < len(self._recent):
+            item = self._recent[index]
+            self._text = item["text"]
+            self._domain = item["domain"]
+            self._last_solution = item["solution"]
+            self._result = _serialize(item["solution"])
+            self._msg = ""
+            self.changed.emit()
+
+    def _record_recent(self, sol: ExamSolution) -> None:
+        if not self._text.strip() or not sol.parts:
+            return
+        short = self._text.strip().splitlines()[0][:36]
+        if len(self._text.strip()) > 36:
+            short += "…"
+        entry = {
+            "title": short,
+            "text": self._text,
+            "domain": sol.domain,
+            "solved": f"{sol.solved_count}/{len(sol.parts)}",
+            "solution": sol,
+        }
+        self._recent = [r for r in self._recent if r["text"] != self._text][:7]
+        self._recent.insert(0, entry)
 
     @Slot()
     def toggleFigureEditor(self) -> None:
@@ -707,7 +784,10 @@ class ExamSolverBridge(Bridge):
         self._show_overlay = bool(self._figure_overlays)
         self._zoom = 1.0
         self._netlist = res.extracted_netlist or ""
+        self._last_solution = res.solution if res.solution.parts else None
         self._result = _serialize(res.solution) if res.solution.parts else None
+        if res.solution.parts:
+            self._record_recent(res.solution)
         notes = list(res.warnings)
         if res.used_vlm:
             notes.insert(0, f"Transcrito con modelo de visión local ({res.vlm_model}) y resuelto por el motor.")
@@ -717,7 +797,9 @@ class ExamSolverBridge(Bridge):
         self.changed.emit()
 
     def _apply_solution(self, sol: ExamSolution) -> None:
+        self._last_solution = sol
         self._result = _serialize(sol)
+        self._record_recent(sol)
         self.changed.emit()
 
     def _failed(self, exc: Exception) -> None:

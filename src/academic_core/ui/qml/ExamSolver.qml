@@ -127,10 +127,38 @@ PageFlick {
             onClicked: examsolver.toggleFigureEditor()
         }
         AcButton {
+            objectName: "examCopyLatexButton"
+            visible: root.v.hasResult && !root.v.busy
+            kind: "ghost"
+            text: "Copiar LaTeX"
+            onClicked: examsolver.copySolutionLatex()
+        }
+        AcButton {
+            objectName: "examExportTexButton"
+            visible: root.v.hasResult && !root.v.busy
+            kind: "ghost"
+            text: "Exportar .tex"
+            onClicked: examsolver.exportSolution("tex")
+        }
+        AcButton {
+            objectName: "examExportPdfButton"
+            visible: root.v.hasResult && !root.v.busy
+            kind: "ghost"
+            text: "Exportar PDF"
+            onClicked: examsolver.exportSolution("pdf")
+        }
+        AcButton {
+            objectName: "examExportDocxButton"
+            visible: root.v.hasResult && !root.v.busy
+            kind: "ghost"
+            text: "Exportar Word"
+            onClicked: examsolver.exportSolution("docx")
+        }
+        AcButton {
             objectName: "examCopyMarkdownButton"
             visible: root.v.hasResult && !root.v.busy
             kind: "ghost"
-            text: "Copiar Markdown"
+            text: "Markdown"
             onClicked: examsolver.copySolutionMarkdown()
         }
         AcButton {
@@ -154,6 +182,31 @@ PageFlick {
                 font.weight: Font.Medium
                 color: root.v.allSolved ? Theme.success_ink : Theme.warning_ink
                 text: root.v.solvedCount + " / " + root.v.totalCount + " apartados · " + root.v.detectedDomain
+            }
+        }
+    }
+
+    // Historial rápido de resoluciones recientes en esta sesión
+    Flow {
+        visible: root.v.recent.length > 0
+        width: root.room
+        spacing: 6
+        AcText {
+            text: "Recientes:"
+            font.pixelSize: 12
+            color: Theme.secondary
+            height: 26
+            verticalAlignment: Text.AlignVCenter
+        }
+        Repeater {
+            model: root.v.recent
+            AcButton {
+                required property var modelData
+                required property int index
+                small: true
+                kind: "ghost"
+                text: modelData.title + " (" + modelData.solved + ")"
+                onClicked: examsolver.restoreRecent(index)
             }
         }
     }
