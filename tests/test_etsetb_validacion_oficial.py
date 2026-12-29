@@ -66,6 +66,24 @@ CATALOGO_ETSETB = (
         "motor": "application.circuit_tools.run('caida-cable', ...) / ley de Pouillet R=ρ·L/A",
         "oficial": "ℓ = 16 cm para ρ = 25 µΩ·cm, A = 4×10⁻⁶ cm², R = 100 Ω",
     },
+    {
+        "id": "ETSETB-PPE-ExtraJul2025-Bayes",
+        "fuente": "ETSETB Probabilitat i Processos Estocàstics (230914), Bayes / Probabilidad Total",
+        "motor": "application.exam_solver.solve_exam(..., 'maths')",
+        "oficial": "P(A) = 0.068 y P(F|A) = 19/68 ≈ 0.279412 para P(F)=0.02, P(A|F)=0.95, P(A|Fc)=0.05",
+    },
+    {
+        "id": "ETSETB-SST-2020Q1-DFT-Unicode",
+        "fuente": "ETSETB Senyals i Sistemes (230913), Control 2 (2020-21 Q1), DFT con glifos Unicode",
+        "motor": "application.exam_solver.solve_exam(..., 'signals')",
+        "oficial": "Δf = fs/N = 5 Hz y f_k = k·Δf = 1985 Hz para fs = 10 kHz, N = 2000, k = 397",
+    },
+    {
+        "id": "ETSETB-EAFO-OndaPlana-CAT",
+        "fuente": "ETSETB Electromagnetisme Aplicat i Fotònica (230912), Onda plana en medi dielèctric (català)",
+        "motor": "application.exam_solver.solve_exam(..., 'physics')",
+        "oficial": "v = c/n = 1.9986e8 m/s, λ = v/f = 0.19986 m, η = η0/n = 251.15 Ω, θ_B = arctan(1/1.5) = 33.69°",
+    },
 )
 
 
@@ -178,3 +196,53 @@ def test_cem_2024_parcial_p1b_resistivity_pouillet():
     vals = {v["key"]: v["value"] for v in out.values}
     assert vals["dU"] == "4 V"
     assert vals["R_linea"] == "400 mΩ"
+
+
+def test_ppe_etsetb_total_probability_and_bayes_exam_solver():
+    """Regla 11 (PPE): resolución encadenada a)->b) por el motor de examen desde el enunciado."""
+    from academic_core.application.exam_solver import solve_exam
+
+    sol = solve_exam(
+        "Un sistema de detecció té P(F) = 0.02, P(A|F) = 0.95 i P(A|Fc) = 0.05. "
+        "a) Calculeu la probabilitat total P(A). "
+        "b) Calculeu la probabilitat a posteriori P(F|A) per Bayes.",
+        "maths",
+    )
+    assert sol.all_solved is True
+    assert math.isclose(sol.parts[0].values[0].value, 0.068, rel_tol=1e-6)
+    assert math.isclose(sol.parts[1].values[-1].value, 19.0 / 68.0, rel_tol=1e-6)
+
+
+def test_sst_etsetb_dft_catalan_unicode_exam_solver():
+    """Regla 11 (SST): resolución encadenada a)->b) con glifos matemáticos PDF fake-bold en catalán."""
+    from academic_core.application.exam_solver import solve_exam
+
+    sol = solve_exam(
+        "Sigui \U0001d465\U0001d465[\U0001d45b\U0001d45b] amb freqüència de mostratge \U0001d453\U0001d453\U0001d45a\U0001d45a = 10 kHz i \U0001d441\U0001d441 = 2000 mostres. "
+        "a) Calculeu la resolució en freqüència de la DFT. "
+        "b) Calculeu la freqüència analògica corresponent al bin k = 397.",
+        "signals",
+    )
+    assert sol.all_solved is True
+    assert math.isclose(sol.parts[0].values[0].value, 5.0, rel_tol=1e-6)
+    assert math.isclose(sol.parts[1].values[-1].value, 1985.0, rel_tol=1e-6)
+
+
+def test_eafo_etsetb_plane_wave_catalan_exam_solver():
+    """Regla 11 (EAFO): onda plana en medio dieléctrico (catalán) encadenando v, λ, η y ángulo de Brewster."""
+    from academic_core.application.exam_solver import solve_exam
+
+    sol = solve_exam(
+        "Una ona plana de freqüència 1 GHz es propaga en un medi amb índex de refracció n = 1.5. "
+        "a) Calculeu la velocitat de fase i la longitud d'ona. "
+        "b) Calculeu la impedància intrínseca i, si incideix cap a aire amb n2 = 1.0, l'angle de Brewster.",
+        "physics",
+    )
+    assert sol.all_solved is True
+    va = {q.key: q.value for q in sol.parts[0].values}
+    vb = {q.key: q.value for q in sol.parts[1].values}
+    c0 = 299_792_458.0
+    assert math.isclose(va["v_luz"], c0 / 1.5, rel_tol=1e-3)
+    assert math.isclose(va["lambda_m"], (c0 / 1.5) / 1e9, rel_tol=1e-3)
+    assert math.isclose(vb["eta_medio"], 376.730313668 / 1.5, rel_tol=1e-3)
+    assert math.isclose(vb["theta_B"], math.degrees(math.atan(1.0 / 1.5)), rel_tol=1e-3)

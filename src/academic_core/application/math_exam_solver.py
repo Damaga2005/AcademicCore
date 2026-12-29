@@ -7,10 +7,12 @@ Todas las cuentas pasan por el motor real de Matemáticas (``application.math_so
 
 from __future__ import annotations
 
+import math
 import re
 
 from academic_core.application import math_detect as MD
 from academic_core.application import math_solver as MS
+from academic_core.application.deductive_chain import Law, deduce
 from academic_core.application.exam_solver import (
     ExamPartResult,
     ExamQuantity,
@@ -20,6 +22,33 @@ from academic_core.application.exam_solver import (
 )
 from academic_core.errors import AcademicCoreError
 
+# Leyes deductivas de Probabilidad y Estadística (PPE)
+_PROB_LAWS: tuple[Law, ...] = (
+    Law("prob_total", "Teorema de la probabilidad total", ("P_A", "P_B_A", "P_B_nA"), "P_B", "P(B)", "",
+        "P(B) = P(B|A)·P(A) + P(B|¬A)·(1 − P(A))",
+        lambda s: s["P_B_A"] * s["P_A"] + s["P_B_nA"] * (1.0 - s["P_A"]) if all(0.0 <= s[k] <= 1.0 for k in ("P_A", "P_B_A", "P_B_nA")) else None),
+    Law("bayes", "Teorema de Bayes", ("P_A", "P_B_A", "P_B"), "P_A_B", "P(A|B)", "",
+        "P(A|B) = P(B|A)·P(A) / P(B)",
+        lambda s: (s["P_B_A"] * s["P_A"]) / s["P_B"] if s["P_B"] > 0 else None),
+    Law("binom_mean", "Esperanza de la Binomial B(n, p)", ("n_bin", "p_bin"), "E_X", "E[X]", "",
+        "E[X] = n · p",
+        lambda s: s["n_bin"] * s["p_bin"] if s["n_bin"] >= 1 and 0.0 <= s["p_bin"] <= 1.0 else None),
+    Law("binom_var", "Varianza de la Binomial B(n, p)", ("n_bin", "p_bin"), "Var_X", "Var(X)", "",
+        "Var(X) = n · p · (1 − p)",
+        lambda s: s["n_bin"] * s["p_bin"] * (1.0 - s["p_bin"]) if s["n_bin"] >= 1 and 0.0 <= s["p_bin"] <= 1.0 else None),
+    Law("sigma_from_var", "Desviación típica σ", ("Var_X",), "sigma_X", "σ", "",
+        "σ = √Var(X)",
+        lambda s: math.sqrt(s["Var_X"]) if s["Var_X"] >= 0 else None),
+    Law("binom_pmf", "Probabilidad exacta P(X = k) en Binomial", ("n_bin", "p_bin", "k_bin"), "P_X_k", "P(X=k)", "",
+        "P(X = k) = C(n, k)·p^k·(1 − p)^(n − k)",
+        lambda s: math.comb(int(round(s["n_bin"])), int(round(s["k_bin"]))) * (s["p_bin"] ** int(round(s["k_bin"]))) * ((1.0 - s["p_bin"]) ** (int(round(s["n_bin"])) - int(round(s["k_bin"]))))
+        if 0 <= int(round(s["k_bin"])) <= int(round(s["n_bin"])) and 0.0 <= s["p_bin"] <= 1.0 else None),
+    Law("poisson_pmf", "Probabilidad exacta P(X = k) en Poisson(λ)", ("lam_p", "k_p"), "P_pois_k", "P(X=k)", "",
+        "P(X = k) = e^(−λ)·λ^k / k!",
+        lambda s: math.exp(-s["lam_p"]) * (s["lam_p"] ** int(round(s["k_p"]))) / math.factorial(int(round(s["k_p"])))
+        if s["lam_p"] > 0 and 0 <= int(round(s["k_p"])) <= 100 else None),
+)
+
 _FUNC_RE = re.compile(r"\b([fgh])\s*\(\s*([a-zA-Z])\s*\)\s*=\s*([^,.;?\n]+)")
 _AT_X_RE = re.compile(r"(?i)\ben\s+([a-zA-Z])\s*=\s*([-+]?\d+(?:[.,]\d+)?(?:/\d+)?)")
 _BOUNDS_RE = re.compile(
@@ -27,6 +56,68 @@ _BOUNDS_RE = re.compile(
 )
 _MAT_RE = re.compile(r"\b([A-Z])\s*=\s*(\[\[.+?\]\])")
 _VEC_RE = re.compile(r"\b([a-z])\s*=\s*(\[[^\[\]]+\])")
+
+
+def _extract_prob_known(text: str, base: dict[str, float]) -> dict[str, float]:
+    """Extrae probabilidades P(A), P(B|A), P(B|Ac/¬A) con cualquier letra de suceso, y parámetros Binomial/Poisson."""
+    out = dict(base)
+    # 1) Condicional complementaria: P(X|Yc), P(X|Y'), P(X|¬Y), P(X|no Y)
+    if m := re.search(
+        r"(?i)\bP\s*\(\s*([A-Za-z]\w*)\s*\|\s*(?:(?:¬|no\s+)([A-Za-z]\w*)|([A-Za-z]\w*)(?:c|'|̅))\s*\)\s*=\s*([0-9]+(?:[.,][0-9]+)?)\s*(%)?",
+        text,
+    ):
+        val = float(m[4].replace(",", "."))
+        if m[5] == "%" or val > 1.0:
+            val /= 100.0
+        out["P_B_nA"] = val
+        ev_b = m[1]
+        ev_a = m[2] or m[3]
+        # Buscar P(ev_b | ev_a) y P(ev_a) con esas mismas letras
+        if m2 := re.search(rf"(?i)\bP\s*\(\s*{re.escape(ev_b)}\s*\|\s*{re.escape(ev_a)}\s*\)\s*=\s*([0-9]+(?:[.,][0-9]+)?)\s*(%)?", text):
+            v2 = float(m2[1].replace(",", "."))
+            if m2[2] == "%" or v2 > 1.0:
+                v2 /= 100.0
+            out["P_B_A"] = v2
+        if m3 := re.search(rf"(?i)\bP\s*\(\s*{re.escape(ev_a)}\s*\)\s*=\s*([0-9]+(?:[.,][0-9]+)?)\s*(%)?", text):
+            v3 = float(m3[1].replace(",", "."))
+            if m3[2] == "%" or v3 > 1.0:
+                v3 /= 100.0
+            out["P_A"] = v3
+
+    # 2) Binomial B(n, p) o explícito n = ..., p = ..., k = ...
+    if mb := re.search(r"(?i)\bB(?:inomial)?\s*\(\s*(\d+)\s*[,;]\s*([0-9]+(?:[.,][0-9]+)?)\s*\)", text):
+        out["n_bin"] = float(mb[1])
+        out["p_bin"] = float(mb[2].replace(",", "."))
+    if mk := re.search(r"(?i)\bP\s*\(\s*X\s*=\s*(\d+)\s*\)", text):
+        out["k_bin"] = float(mk[1])
+        out["k_p"] = float(mk[1])
+    if mp := re.search(r"(?i)\bPois(?:son)?\s*\(\s*(?:[λlambda]+\s*=\s*)?([0-9]+(?:[.,][0-9]+)?)\s*\)", text):
+        out["lam_p"] = float(mp[1].replace(",", "."))
+    elif ml := re.search(r"(?i)(?:λ|lambda)\s*=\s*([0-9]+(?:[.,][0-9]+)?)", text):
+        if "poisson" in text.lower():
+            out["lam_p"] = float(ml[1].replace(",", "."))
+    return out
+
+
+def _detect_prob_targets(asks: str) -> list[str]:
+    low = asks.lower()
+    targets: list[str] = []
+    if re.search(r"\bbayes\b|a\s+posteriori|\bp\s*\(\s*[a-z]\w*\s*\|\s*[a-z]\w*\s*\)", low):
+        targets.append("P_A_B")
+    elif re.search(r"probabilidad\s+total|\bp\s*\(\s*[a-z]\w*\s*\)", low):
+        targets.append("P_B")
+    if re.search(r"\besperanza\b|\bmedia\b|\bvalor\s+esperado\b|\be\s*\[\s*x\s*\]", low):
+        targets.append("E_X")
+    if re.search(r"\bvarianza\b|\bvar\s*\(\s*x\s*\)", low):
+        targets.append("Var_X")
+    if re.search(r"desviaci[oó]n\s+t[ií]pica|\bsigma\b|σ", low):
+        targets.append("sigma_X")
+    if re.search(r"\bp\s*\(\s*x\s*=\s*\d+\s*\)", low):
+        if "poisson" in low:
+            targets.append("P_pois_k")
+        else:
+            targets.append("P_X_k")
+    return targets
 
 
 def _clean_num(s: str) -> str:
@@ -296,9 +387,64 @@ def _solve_matrix_chain(asks: str, ctx: dict[str, str], label: str, inherited: t
     )
 
 
+def _solve_prob_chain(asks: str, full_text: str, label: str, inherited: tuple[str, ...]) -> ExamPartResult | None:
+    low = asks.lower()
+    if not re.search(r"bayes|probabilidad\s+total|binomial|poisson|esperanza|varianza|desviaci[oó]n|p\(a\|b\)|p\(b\)|p\(x\s*=\s*\d+\)", low):
+        return None
+    s = full_text.replace(",", ".")
+    known: dict[str, float] = {}
+    if m := re.search(r"P\(A\)\s*=\s*(\d+(?:\.\d+)?)", s, re.I):
+        known["P_A"] = float(m[1])
+    if m := re.search(r"P\(B\|A\)\s*=\s*(\d+(?:\.\d+)?)", s, re.I):
+        known["P_B_A"] = float(m[1])
+    if m := re.search(r"P\(B\|[¬!~]A\)\s*=\s*(\d+(?:\.\d+)?)", s, re.I):
+        known["P_B_nA"] = float(m[1])
+    if m := re.search(r"\bB\(\s*(\d+)\s*,\s*(\d+(?:\.\d+)?)\s*\)", s):
+        known["n_bin"], known["p_bin"] = float(m[1]), float(m[2])
+    else:
+        if m := re.search(r"\bn\s*=\s*(\d+)\b", s):
+            known["n_bin"] = float(m[1])
+        if m := re.search(r"\bp\s*=\s*(\d+(?:\.\d+)?)\b", s):
+            known["p_bin"] = float(m[1])
+    if m := re.search(r"\b(?:P\(X\s*=\s*(\d+)\)|k\s*=\s*(\d+))\b", asks, re.I):
+        kval = float(m[1] or m[2])
+        known["k_bin"] = kval
+        known["k_p"] = kval
+    if m := re.search(r"(?:λ|lambda)\s*=\s*(\d+(?:\.\d+)?)", s, re.I):
+        known["lam_p"] = float(m[1])
+
+    targets: list[str] = []
+    if re.search(r"probabilidad\s+total|\bp\(b\)", low):
+        targets.append("P_B")
+    if re.search(r"bayes|\bp\(a\|b\)", low):
+        targets.append("P_A_B")
+    if re.search(r"esperanza|media", low):
+        targets.append("E_X")
+    if re.search(r"varianza", low):
+        targets.append("Var_X")
+    if re.search(r"desviaci[oó]n", low):
+        targets.append("sigma_X")
+    if re.search(r"p\(x\s*=\s*\d+\)", low):
+        targets.append("P_pois_k" if "lam_p" in known and "n_bin" not in known else "P_X_k")
+    if not targets:
+        return None
+    src = f"apartado {label})" if label else "motor"
+    ded = deduce(known, targets, _PROB_LAWS, part_source=src)
+    if ded.missing or not ded.steps:
+        return None
+    summary = "; ".join(f"{q.label} = {q.formatted()}" for q in ded.quantities if q.key in ded.reached)
+    return ExamPartResult(
+        label=label, asks=asks, solved=True, domain="maths",
+        summary=summary, values=ded.quantities, steps=ded.steps, inherited=inherited,
+    )
+
+
 def _solve_math_part(asks: str, full_text: str, ctx: dict[str, str], label: str) -> ExamPartResult:
     low = asks.lower()
     inherited: list[str] = []
+
+    if (pres := _solve_prob_chain(asks, full_text, label, tuple(inherited))) is not None:
+        return pres
 
     if mm := _MAT_RE.search(asks):
         ctx[f"mat_{mm[1]}"] = mm[2].strip()
@@ -508,8 +654,35 @@ def solve_exam_math(text: str) -> ExamSolution:
     if vm := _VEC_RE.search(stem or text):
         ctx[f"vec_{vm[1]}"] = vm[2].strip()
 
-    results = tuple(_solve_math_part(p.asks, p.text, ctx, p.label) for p in found_parts)
-    return ExamSolution("maths", results)
+    prob_known = _extract_prob_known(stem or text, {})
+    prob_inherited: list[str] = []
+    results: list[ExamPartResult] = []
+    for p in found_parts:
+        local_prob = _extract_prob_known(p.asks, prob_known)
+        prob_targets = _detect_prob_targets(p.asks)
+        if prob_targets and any(k in local_prob for k in ("P_A", "n_bin", "lam_p")):
+            # Ajustar target P_X_k vs P_pois_k según los datos disponibles
+            adj_targets = [
+                ("P_pois_k" if t == "P_X_k" and "lam_p" in local_prob and "n_bin" not in local_prob else t)
+                for t in prob_targets
+            ]
+            src = f"apartado {p.label})" if p.label else "motor"
+            ded = deduce(local_prob, adj_targets, _PROB_LAWS, part_source=src)
+            if not ded.missing and ded.steps:
+                inh = tuple(prob_inherited)
+                summary = "; ".join(f"{q.label} = {q.formatted()}" for q in ded.quantities if q.key in ded.reached)
+                for q in ded.quantities:
+                    if isinstance(q.value, (int, float)):
+                        prob_known[q.key] = float(q.value)
+                    if q.key in ded.reached:
+                        prob_inherited.append(f"{q.label} = {q.formatted()}")
+                results.append(ExamPartResult(
+                    label=p.label, asks=p.asks, solved=True, domain="maths",
+                    summary=summary, values=ded.quantities, steps=ded.steps, inherited=inh,
+                ))
+                continue
+        results.append(_solve_math_part(p.asks, p.text, ctx, p.label))
+    return ExamSolution("maths", tuple(results))
 
 
 __all__ = ["solve_exam_math"]

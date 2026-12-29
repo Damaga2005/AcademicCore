@@ -257,10 +257,35 @@ def enrich_text(base: str, previous_items: list[str]) -> str:
     return f"{base} Datos anteriores: {'; '.join(previous_items)}." if previous_items else base
 
 
-def _solve_single_physics(text: str, accumulated: list[str], override: bool) -> tuple[D.Reading | None, P.Solved | None, tuple[str, ...], list[ExamStep]]:
+def _is_clean_physics_prompt(asks: str, full_text: str) -> bool:
+    """Falla cerrado en ruido OCR, volcados tipo test con varias preguntas mezcladas o fragmentos sin pregunta."""
+    from academic_core.application.exam_extract import is_ocr_garbage
+
+    if sum(1 for c in asks if c.isalpha()) < 8:
+        return False
+    if is_ocr_garbage(full_text):
+        return False
+    low = full_text.lower()
+    if re.search(r"\btest\s*[.:]\s*selec", low):
+        return False
+    # Volcado de varios problemas o examen completo sin separar (> 1500 chars o >= 14 números) -> evitar falsos positivos y bloqueos SymPy
+    if len(full_text) > 1500:
+        return False
+    if len(re.findall(r"\d+(?:[.,]\d+)?", full_text)) >= 14 and len(full_text) > 700:
+        return False
+    return True
+
+
+def _solve_single_physics(text: str, accumulated: list[str], override: bool, asks: str = "") -> tuple[D.Reading | None, P.Solved | None, tuple[str, ...], list[ExamStep]]:
     """Resuelve un apartado de Física con herencia de apartados previos y 1 nivel de cálculo previo entre temas."""
     inherited: tuple[str, ...] = ()
     pre_steps: list[ExamStep] = []
+    if not _is_clean_physics_prompt(asks or text, text):
+        return None, None, inherited, pre_steps
+    # Sin magnitudes físicas con unidad en el texto ni datos físicos conocidos/heredados, fallar cerrado
+    # (evita falsos positivos en ecuaciones diferenciales o texto puramente conceptual)
+    if not any(a.unit for a in D.amounts(text)) and not accumulated and not _extract_physics_known(text, {}):
+        return None, None, inherited, pre_steps
 
     guesses = D.detect(text)
     if accumulated and not override and (not guesses or (guesses[0].missing and not guesses[0].back)):
@@ -324,6 +349,12 @@ def solve_exam_physics(text: str) -> ExamSolution:
     results: list[ExamPartResult] = []
     for p in found_parts:
         override = has_local_override(p.asks)
+        if not _is_clean_physics_prompt(p.asks, p.text):
+            results.append(ExamPartResult(
+                label=p.label, asks=p.asks, solved=False, domain="physics",
+                error="Enunciado no resoluble con seguridad (ruido OCR, tipo test o sin datos físicos limpios).",
+            ))
+            continue
         local_known = _extract_physics_known(p.asks, {} if override else known_si)
         if override:
             # Mantener constantes/datos del enunciado base que el override no reescribe
@@ -357,7 +388,7 @@ def solve_exam_physics(text: str) -> ExamSolution:
             continue
 
         # 2) Motor simbólico-numérico principal de Física (despeje_de_formulas + puentes)
-        reading, solved, inherited, pre_steps = _solve_single_physics(p.text, accumulated, override)
+        reading, solved, inherited, pre_steps = _solve_single_physics(p.text, accumulated, override, asks=p.asks)
         if solved is not None:
             qs = tuple(_quantities_from_solved(solved, source=src))
             steps = tuple(pre_steps + _steps_from_solved(solved, source=src))

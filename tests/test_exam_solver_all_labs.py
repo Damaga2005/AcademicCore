@@ -431,8 +431,66 @@ def test_catalan_support_all_six_labs_and_exam_extractor():
     assert "ATENEA" not in probs[0].text and "Resposta del professor" not in probs[1].text
 
 
-def test_fail_closed_when_unsolvable():
+def test_ppe_probability_chains_and_pdf_unicode_cleanup():
+    from academic_core.application.exam_extract import clean_pdf_math_unicode
+
+    # 1. PPE: Probabilidad total + Bayes con letras de suceso arbitrarias (F y A)
+    sol_b = solve_exam(
+        "Un detector de humo tiene P(F) = 0.02, P(A|F) = 0.95 y P(A|Fc) = 0.05. "
+        "a) Calcule la probabilidad total P(A). "
+        "b) Calcule la probabilidad a posteriori P(F|A) por Bayes.",
+        "maths",
+    )
+    assert sol_b.all_solved is True
+    assert sol_b.parts[0].values[0].value == pytest.approx(0.068, rel=1e-6)
+    assert sol_b.parts[1].values[-1].value == pytest.approx(0.019 / 0.068, rel=1e-6)
+
+    # 2. PPE: Binomial B(10, 0.3) -> E[X], σ, P(X=3) y Poisson(4) -> P(X=2)
+    sol_bin = solve_exam(
+        "Sea X ~ B(10, 0.3). "
+        "a) Calcula la esperanza y la desviación típica. "
+        "b) Calcula P(X = 3).",
+        "maths",
+    )
+    assert sol_bin.all_solved is True
+    va = {q.key: q.value for q in sol_bin.parts[0].values}
+    vb = {q.key: q.value for q in sol_bin.parts[1].values}
+    assert va["E_X"] == pytest.approx(3.0, rel=1e-6)
+    assert va["sigma_X"] == pytest.approx(math.sqrt(2.1), rel=1e-6)
+    assert vb["P_X_k"] == pytest.approx(120.0 * (0.3 ** 3) * (0.7 ** 7), rel=1e-6)
+
+    sol_pois = solve_exam("Sea X ~ Poisson(4). Calcula P(X = 2).", "maths")
+    assert sol_pois.all_solved is True
+    assert sol_pois.parts[0].values[0].value == pytest.approx(math.exp(-4.0) * 16.0 / 2.0, rel=1e-6)
+
+    # 3. Limpieza de glifos matemáticos Unicode fake-bold en PDF (SST)
+    raw = "Sigui \U0001d465\U0001d465[\U0001d45b\U0001d45b] amb \U0001d453\U0001d453\U0001d45a\U0001d45a = 10 kHz, \U0001d441\U0001d441 = 2000 i \U0001d458\U0001d458 = 397."
+    assert clean_pdf_math_unicode(raw) == "Sigui x[n] amb fm = 10 kHz, N = 2000 i k = 397."
+    sol_dft = solve_exam(
+        raw + " a) Calculeu la resolució en freqüència de la DFT. b) Calculeu la freqüència analògica del bin k = 397.",
+        "signals",
+    )
+    assert sol_dft.all_solved is True
+    assert sol_dft.parts[0].values[0].value == pytest.approx(5.0, rel=1e-6)
+    assert sol_dft.parts[1].values[-1].value == pytest.approx(1985.0, rel=1e-6)
+
+
+def test_fail_closed_when_unsolvable_or_noisy():
     sol = solve_exam("Calcula el color del caballo blanco de Santiago.", "circuits")
     assert sol.all_solved is False
     assert sol.parts[0].solved is False
     assert sol.parts[0].error != ""
+
+    # Regresión de falsos positivos detectados en auditoría real de PDFs:
+    # 1) Ecuación diferencial pura sin magnitudes físicas NO debe producir temperatura en Física
+    sol_ode = solve_exam("Resuelve la ecuación x3dy + (yx2 + x)dx = 0", "physics")
+    assert sol_ode.solved_count == 0
+
+    # 2) Ruido OCR de página escaneada NO debe producir números ficticios
+    sol_ocr = solve_exam("➔ 'k • ( '\"- E(z) ) -jl(c = (jx -jy)e-1 z = J >( - e_ • • •", "physics")
+    assert sol_ocr.solved_count == 0
+
+    # 3) Opciones tipo test ("a) 0 b) 1 c) 2 d) 3") NO deben dividirse en sub-apartados ficticios
+    from academic_core.application.exam_solver import split_exam_parts
+    _stem, pts = split_exam_parts("Test. Selecciona la opción correcta: a) 0 b) 1 c) 2 d) 3")
+    assert len(pts) == 1

@@ -125,8 +125,10 @@ _CATALAN_RULES: tuple[tuple[re.Pattern[str], str], ...] = tuple(
 
 
 def normalize_catalan(text: str) -> str:
-    """Normaliza vocabulario técnico de exámenes en catalán (ETSETB/UPC) al castellano de los motores."""
-    out = text
+    """Limpia glifos matemáticos PDF y normaliza vocabulario técnico catalán (ETSETB/UPC) al castellano de los motores."""
+    from academic_core.application.exam_extract import clean_pdf_math_unicode
+
+    out = clean_pdf_math_unicode(text)
     for pat, repl in _CATALAN_RULES:
         out = pat.sub(repl, out)
     return out
@@ -204,6 +206,10 @@ def split_exam_parts(text: str) -> tuple[str, tuple[Part, ...]]:
     clean = re.sub(r"\s+", " ", text).strip()
     found = parts(clean)
     if found:
+        # Evitar confundir opciones de tipo test ("a) 0  b) 1  c) 2  d) 3") con apartados de un ejercicio
+        short_choices = sum(1 for p in found if sum(1 for c in p.asks if c.isalpha()) < 6)
+        if short_choices >= max(1, len(found) // 2):
+            return "", (Part("", clean, clean),)
         # Extraer el prefijo común anterior al primer apartado
         first_asks = found[0].asks
         idx = found[0].text.find(first_asks)
