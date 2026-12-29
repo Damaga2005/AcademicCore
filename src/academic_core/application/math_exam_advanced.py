@@ -298,10 +298,12 @@ def solve_advanced_math_part(
                 except Exception:  # noqa: BLE001
                     pass
 
-            # 5d) Superficies cerradas estándar por Teorema de la Divergencia (Gauss): esfera de radio R o cubo de lado L
+            # 5d) Superficies cerradas estándar por Teorema de la Divergencia (Gauss): esfera, cubo, cilindro, cono
             sph_m = re.search(r"esfera\s+de\s+radio\s+(?:R\s*=\s*)?(\d+(?:[.,]\d+)?)", full_text, re.I)
             cube_m = re.search(r"cubo\s+de\s+lado\s+(?:L\s*=\s*)?(\d+(?:[.,]\d+)?)", full_text, re.I)
-            if (sph_m or cube_m) and re.search(r"superficie|flujo|gauss", low):
+            cyl_m = re.search(r"cilindro\s+de\s+radio\s+(?:R\s*=\s*)?(\d+(?:[.,]\d+)?)\s+y\s+altura\s+(?:H\s*=\s*)?(\d+(?:[.,]\d+)?)", full_text, re.I)
+            cone_m = re.search(r"cono\s+de\s+radio\s+(?:R\s*=\s*)?(\d+(?:[.,]\d+)?)\s+y\s+altura\s+(?:H\s*=\s*)?(\d+(?:[.,]\d+)?)", full_text, re.I)
+            if (sph_m or cube_m or cyl_m or cone_m) and re.search(r"superficie|flujo|gauss", low):
                 try:
                     fx, fy, fz = _sym(ctx["vf_x"]), _sym(ctx["vf_y"]), _sym(ctx["vf_z"])
                     div_f = sp.simplify(sp.diff(fx, x) + sp.diff(fy, y) + sp.diff(fz, z))
@@ -311,6 +313,18 @@ def solve_advanced_math_part(
                         div_sph = div_f.subs({x: rr * sp.sin(phi) * sp.cos(th), y: rr * sp.sin(phi) * sp.sin(th), z: rr * sp.cos(phi)})
                         val_sp = sp.simplify(sp.integrate(div_sph * rr ** 2 * sp.sin(phi), (rr, 0, rad), (phi, 0, sp.pi), (th, 0, 2 * sp.pi)))
                         vol_desc = f"esfera R = {rad}"
+                    elif cyl_m:
+                        rad, h_cyl = sp.sympify(cyl_m[1].replace(",", ".")), sp.sympify(cyl_m[2].replace(",", "."))
+                        rr, th = sp.symbols("rr th", real=True, positive=True)
+                        div_cyl = div_f.subs({x: rr * sp.cos(th), y: rr * sp.sin(th)})
+                        val_sp = sp.simplify(sp.integrate(div_cyl * rr, (rr, 0, rad), (th, 0, 2 * sp.pi), (z, 0, h_cyl)))
+                        vol_desc = f"cilindro R = {rad}, H = {h_cyl}"
+                    elif cone_m:
+                        rad, h_con = sp.sympify(cone_m[1].replace(",", ".")), sp.sympify(cone_m[2].replace(",", "."))
+                        rr, th = sp.symbols("rr th", real=True, positive=True)
+                        div_con = div_f.subs({x: rr * sp.cos(th), y: rr * sp.sin(th)})
+                        val_sp = sp.simplify(sp.integrate(div_con * rr, (rr, 0, rad * (1 - z / h_con)), (th, 0, 2 * sp.pi), (z, 0, h_con)))
+                        vol_desc = f"cono R = {rad}, H = {h_con}"
                     else:
                         side = sp.sympify(cube_m[1].replace(",", "."))
                         val_sp = sp.simplify(sp.integrate(div_f, (x, 0, side), (y, 0, side), (z, 0, side)))
@@ -326,6 +340,36 @@ def solve_advanced_math_part(
                         summary=f"Φ = {val_sp}",
                         values=(ExamQuantity("flux_S", "Flujo ∬_S F·dS", val_num, source=src),),
                         steps=steps_g, inherited=inherited,
+                    )
+                except Exception:  # noqa: BLE001
+                    pass
+
+            # 5e) Superficie explícita z = g(x, y) sobre rectángulo [x0, x1] x [y0, y1]
+            zg_m = re.search(
+                r"superficie\s+z\s*=\s*([^\n,;]+?)\s+sobre\s*\[\s*([^,\]]+)\s*,\s*([^\]]+)\s*\]\s*[x×\*]\s*\[\s*([^,\]]+)\s*,\s*([^\]]+)\s*\]",
+                full_text,
+                re.I,
+            )
+            if zg_m and re.search(r"superficie|flujo", low):
+                try:
+                    g_xy = _sym(zg_m[1])
+                    fx, fy, fz = _sym(ctx["vf_x"]), _sym(ctx["vf_y"]), _sym(ctx["vf_z"])
+                    sub_z = {z: g_xy}
+                    integrand = sp.simplify(
+                        -fx.subs(sub_z) * sp.diff(g_xy, x) - fy.subs(sub_z) * sp.diff(g_xy, y) + fz.subs(sub_z)
+                    )
+                    val_sp = sp.simplify(sp.integrate(integrand, (x, _sym(zg_m[2]), _sym(zg_m[3])), (y, _sym(zg_m[4]), _sym(zg_m[5]))))
+                    val_num = float(val_sp.evalf()) if val_sp.is_number else str(val_sp)
+                    ctx["flux_S"] = str(val_sp)
+                    steps_z = (
+                        ExamStep(title="Normal hacia arriba (−g_x, −g_y, 1)", formula=f"z = {g_xy}", result=f"Integrando = {integrand}", source="cálculo previo"),
+                        ExamStep(title="Flujo sobre superficie explícita", formula="∬_D F·(−g_x, −g_y, 1) dx dy", result=f"Φ = {val_sp}", source=src),
+                    )
+                    return ExamPartResult(
+                        label=label, asks=asks, solved=True, domain="maths",
+                        summary=f"Φ = {val_sp}",
+                        values=(ExamQuantity("flux_S", "Flujo ∬_S F·dS", val_num, source=src),),
+                        steps=steps_z, inherited=inherited,
                     )
                 except Exception:  # noqa: BLE001
                     pass

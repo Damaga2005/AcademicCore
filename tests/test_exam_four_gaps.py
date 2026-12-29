@@ -187,3 +187,75 @@ def test_circuits_multiswitch_2nd_order_rlc_topology_change():
     assert _val(s_rlc_sw.by_label("a"), "i_0.001") == pytest.approx(i1_ref, rel=1e-4)
     assert _val(s_rlc_sw.by_label("b"), "v_0.002") == pytest.approx(v2_ref, rel=1e-4)
     assert _val(s_rlc_sw.by_label("b"), "i_0.002") == pytest.approx(i2_ref, rel=1e-4)
+
+
+def test_math_cylinder_cone_and_explicit_graph_surface():
+    # 1) Cilindro R=2, H=5 con F=(x, y, z) -> div=3 -> Φ = 3 * π·2²·5 = 60π
+    s_cyl = solve_exam(
+        "Dado F(x, y, z) = (x, y, z), calcula el flujo de superficie saliente por Gauss a través de un cilindro de radio 2 y altura 5.",
+        "maths",
+    )
+    assert s_cyl.all_solved
+    assert _val(s_cyl.parts[0], "flux_S") == pytest.approx(60.0 * math.pi, rel=1e-5)
+
+    # 2) Cono R=3, H=4 con F=(x, y, z) -> div=3 -> Φ = 3 * (1/3)π·3²·4 = 36π
+    s_cone = solve_exam(
+        "Dado F(x, y, z) = (x, y, z), calcula el flujo de superficie saliente por Gauss a través de un cono de radio 3 y altura 4.",
+        "maths",
+    )
+    assert s_cone.all_solved
+    assert _val(s_cone.parts[0], "flux_S") == pytest.approx(36.0 * math.pi, rel=1e-5)
+
+    # 3) Superficie explícita z = x + y sobre [0, 2] x [0, 3] con F = (0, 0, z) -> ∬ (x + y) dx dy = 15
+    s_g = solve_exam(
+        "Dado F(x, y, z) = (0, 0, z) y la superficie z = x + y sobre [0, 2] x [0, 3], calcula el flujo de superficie.",
+        "maths",
+    )
+    assert s_g.all_solved
+    assert _val(s_g.parts[0], "flux_S") == pytest.approx(15.0, rel=1e-6)
+
+
+def test_digital_parity_divisibility_and_spanish_prose_fsm():
+    # 1) Comprobador de divisibilidad por 3 en flujo binario (3 estados R0, R1, R2; "110" = 6 -> divisible!)
+    s_div3 = solve_exam(
+        "Diseña una FSM que indique si un número binario es divisible por 3. "
+        "a) Indica estados y biestables mínimos. "
+        "b) Simula la FSM para la entrada 110.",
+        "digital",
+    )
+    assert s_div3.all_solved, [(p.label, p.solved, p.error) for p in s_div3.parts]
+    assert _val(s_div3.by_label("a"), "fsm_states") == pytest.approx(3.0)
+    # 1 -> 1 (0), 11 -> 3 (1), 110 -> 6 (1) => salida "011"
+    out_q = next(q for q in s_div3.by_label("b").values if q.key == "fsm_out")
+    assert out_q.value == "011"
+
+    # 2) Transiciones descritas en prosa natural española
+    s_pr = solve_exam(
+        "Una FSM cumple: en A si x=0 pasa a A con salida 0, en A si x=1 pasa a B con salida 1, "
+        "en B si x=0 pasa a A con salida 0, en B si x=1 pasa a B con salida 0. "
+        "Simula la FSM para la entrada 01101.",
+        "digital",
+    )
+    assert s_pr.all_solved
+    out_p = next(q for q in s_pr.parts[0].values if q.key == "fsm_out")
+    assert out_p.value == "01001"
+
+
+def test_circuits_general_multinode_switched_mna_transient():
+    # Red de 2 mallas RC/RLC con cambio arbitrario de topología en t = 1 ms:
+    # Tramo 1 (0..1 ms): V1=10V carga C1=10uF a través de R1=100 Ω (τ = 1 ms -> v(n2, 1ms) = 10*(1 - e^-1) = 6.3212 V)
+    # Tramo 2 (1..2 ms): se desconecta V1 y se conecta una segunda rama paralela R2=100 Ω (R_eq = 50 Ω -> τ2 = 0.5 ms -> v(n2, 2ms) = v1 * e^-2)
+    s_mna = solve_exam(
+        "Un circuito conmutado tiene dos topologías. "
+        "NETLIST1: V1 n1 0 10V; R1 n1 n2 100; C1 n2 0 10uF "
+        "Conmuta en t = 1 ms a "
+        "NETLIST2: R1 n2 0 100; R2 n2 0 100; C1 n2 0 10uF "
+        "a) Calcula v(n2, 1 ms). "
+        "b) Calcula v(n2, 2 ms).",
+        "circuits",
+    )
+    assert s_mna.all_solved, [(p.label, p.solved, p.error) for p in s_mna.parts]
+    v1_exact = 10.0 * (1.0 - math.exp(-1.0))
+    v2_exact = v1_exact * math.exp(-2.0)
+    assert _val(s_mna.by_label("a"), "v_n2_0.001") == pytest.approx(v1_exact, rel=2e-3)
+    assert _val(s_mna.by_label("b"), "v_n2_0.002") == pytest.approx(v2_exact, rel=2e-3)

@@ -388,7 +388,7 @@ def _solve_fsm_prose_part(asks: str, full_text: str, label: str, inherited: tupl
     """Analiza y simula una máquina de estados finitos (FSM Mealy/Moore) desde transiciones o descripción verbal."""
     low = asks.lower()
     full_low = full_text.lower()
-    if not re.search(r"\bfsm\b|m[aá]quina\s+de\s+estados|biestables|secuencia\s+de\s+estados|salida\s+para\s+la\s+entrada|simula|detector\s+de\s+(?:la\s+)?secuencia|contador\s+m[oó]d", low):
+    if not re.search(r"\bfsm\b|m[aá]quina\s+de\s+estados|biestables|secuencia\s+de\s+estados|salida\s+para\s+la\s+entrada|simula|detector\s+de\s+(?:la\s+)?secuencia|contador\s+(?:ascendente|descendente|binario|m[oó]d)|paridad|divisible\s+por|m[uú]ltiplo\s+de", low):
         return None
     transitions: dict[tuple[str, str], tuple[str, str | None]] = {}
     states_order: list[str] = []
@@ -403,20 +403,52 @@ def _solve_fsm_prose_part(asks: str, full_text: str, label: str, inherited: tupl
             states_order.append(st_to)
         transitions[(st_from, inp)] = (st_to, out_bit)
 
+    # Transiciones descritas en prosa española: "en S0 si x=1 pasa a S1 con salida 0"
+    if len(transitions) < 2:
+        prose_re = re.compile(
+            r"(?:en|desde)\s+([A-Za-z]\w*)\s+(?:si\s+x\s*=\s*|con\s+(?:entrada\s+)?x?\s*=?\s*)([01])\s+"
+            r"(?:pasa|va|transita)\s+a\s+([A-Za-z]\w*)(?:\s+con\s+salida\s+([01]))?",
+            re.I,
+        )
+        for pm in prose_re.finditer(full_text):
+            st_from, inp, st_to, out_bit = pm[1], pm[2], pm[3], pm[4]
+            if st_from not in states_order:
+                states_order.append(st_from)
+            if st_to not in states_order:
+                states_order.append(st_to)
+            transitions[(st_from, inp)] = (st_to, out_bit)
+
     # Síntesis verbal automática cuando no hay transiciones explícitas:
-    # 1) Detector de secuencia binaria ("detector de secuencia 101" [sin solapamiento])
     if len(transitions) < 2:
         if det_m := re.search(r"detector\s+de\s+(?:la\s+)?secuencia\s+([01]{2,8})", full_text, re.I):
             pat = det_m[1]
             overlapping = not bool(re.search(r"sin\s+solapamiento|no\s+solapad", full_low))
             states_order, transitions = _build_sequence_detector_fsm(pat, overlapping=overlapping)
-        elif cnt_m := re.search(r"contador\s+(?:binario\s+)?m[oó]d(?:ulo)?\s*[- ]?(\d+)", full_text, re.I):
+        elif re.search(r"(?:detector|comprobador)\s+de\s+paridad", full_low):
+            odd = bool(re.search(r"impar", full_low))
+            states_order = ["PAR", "IMPAR"]
+            transitions = {
+                ("PAR", "0"): ("PAR", "0" if odd else "1"),
+                ("PAR", "1"): ("IMPAR", "1" if odd else "0"),
+                ("IMPAR", "0"): ("IMPAR", "1" if odd else "0"),
+                ("IMPAR", "1"): ("PAR", "0" if odd else "1"),
+            }
+        elif div_m := re.search(r"(?:m[uú]ltiplo\s+de|divisible\s+(?:por|entre))\s*(\d+)", full_low):
+            k_div = int(div_m[1])
+            if 2 <= k_div <= 16:
+                states_order = [f"R{r}" for r in range(k_div)]
+                for r in range(k_div):
+                    for b in ("0", "1"):
+                        nr = (2 * r + int(b)) % k_div
+                        transitions[(f"R{r}", b)] = (f"R{nr}", "1" if nr == 0 else "0")
+        elif cnt_m := re.search(r"contador\s+(?:(?:ascendente/descendente|up[- /]?down|binario)\s+)?m[oó]d(?:ulo)?\s*[- ]?(\d+)", full_text, re.I):
             mod_n = int(cnt_m[1])
+            up_down = bool(re.search(r"ascendente/descendente|up[- /]?down", full_low))
             if 2 <= mod_n <= 64:
                 states_order = [f"S{i}" for i in range(mod_n)]
                 for i in range(mod_n):
                     transitions[(f"S{i}", "1")] = (f"S{(i + 1) % mod_n}", None)
-                    transitions[(f"S{i}", "0")] = (f"S{i}", None)
+                    transitions[(f"S{i}", "0")] = (f"S{(i - 1) % mod_n}" if up_down else f"S{i}", None)
     if len(transitions) < 2:
         return None
 

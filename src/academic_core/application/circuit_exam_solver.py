@@ -18,6 +18,7 @@ from academic_core.application.deductive_chain import Law, deduce
 from academic_core.application.exam_laws_advanced import CIRCUIT_LAWS_ADVANCED
 from academic_core.application.exam_laws_extended import CIRCUIT_LAWS_EXTENDED
 from academic_core.application.exam_laws_wave2 import CIRCUIT_LAWS_WAVE2
+from academic_core.application.switched_circuit_transient import solve_switched_netlist_transient
 from academic_core.application.exam_solver import (
     ExamPartResult,
     ExamQuantity,
@@ -666,6 +667,8 @@ def _solve_circuit_part(
     inherited = tuple(accumulated_notes) if (accumulated_notes and not override) else ()
     src = f"apartado {label})" if label else "motor"
 
+    if (mna_sw := solve_switched_netlist_transient(asks, full_text, label, inherited)) is not None:
+        return mna_sw
     if (sw_res := _solve_multiswitch_transient_part(asks, full_text, work_si, label, inherited)) is not None:
         return sw_res
 
