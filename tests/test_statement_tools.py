@@ -92,6 +92,10 @@ def test_a_missing_value_is_said_by_its_name():
     ("Un filtro paso bajo Butterworth con Ap = 1 dB a 1 kHz y As = 40 dB a 2 kHz. ¿Qué orden hace falta?", "orden-filtro", "N", "8"),
     ("Un filtro Sallen-Key a 1 kHz con C = 10 nF y Q = 0,7071. ¿Qué resistencias hacen falta?", "sallen-key", "R", "15,92 kΩ"),
     ("Un inversor CMOS con capacidad de carga 50 fF a 1,8 V y 1 GHz. ¿Qué potencia dinámica disipa?", "inversor-energia", "P", "162 µW"),
+    ("Un convertidor buck de 24 V a 6 V, ¿qué ciclo de trabajo tiene?", "dcdc", "D", "0,25"),
+    ("Un convertidor boost de 5 V a 20 V, ¿qué ciclo de trabajo tiene?", "dcdc", "D", "0,75"),
+    ("Una línea de transmisión de Z0 = 50 Ω terminada en una carga RL = 100 Ω. ¿Cuál es el coeficiente de reflexión?", "rebotes", "Gamma_L", "0,3333"),
+    ("Un MOSFET NMOS con K = 1 mA/V², Vth = 2 V, VDD = 12 V, R1 = 200 kΩ, R2 = 100 kΩ y RD = 2 kΩ. ¿Qué corriente ID circula?", "mos-q", "ID", "4 mA"),
 ])
 def test_converters(text, tool, key, value):
     r, values = read(text)

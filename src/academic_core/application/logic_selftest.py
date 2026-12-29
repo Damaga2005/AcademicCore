@@ -46,10 +46,15 @@ def taps_of(text: str) -> tuple[int, int]:
 
 
 def period(taps: int, width: int, seed: int = 1) -> int:
+    seen = {seed}
     s, n = paso_lfsr(seed, taps, width), 1
-    while s != seed:
+    limit = 1 << width
+    while s != seed and n <= limit:
+        if s in seen:
+            return 0
+        seen.add(s)
         s, n = paso_lfsr(s, taps, width), n + 1
-    return n
+    return n if s == seed else 0
 
 
 @lru_cache(maxsize=32)

@@ -20,10 +20,10 @@ from academic_core.domain.circuits.circuits.calc_ac import color_de_banda
 
 _UNITS = {"V": r"mv|kv|v|voltios?|milivoltios?", "A": r"[mµμu]a|(?-i:A)|amperios?|miliamperios?|microamperios?", "Ω": r"[kKmM]?(?:Ω|Ω|ohmios?|ohms?)|kiloohmios?|megaohmios?|k(?![\w])", "W": r"[mk]?w|vatios?|kilovatios?",
           "F": r"[fpnµμum]f|(?-i:F)|faradios?|microfaradios?|nanofaradios?|picofaradios?|femtofaradios?", "H": r"[nµμum]h(?!z)|(?-i:H)|henrios?|milihenrios?|microhenrios?", "Hz": r"[kmg]?hz|hercios?|kilohercios?|megahercios?|gigahercios?", "s": r"[mµμun]?s|segundos?|milisegundos?|microsegundos?",
-          "%": r"%|por ciento", "dB": r"dbm?", "bits": r"bits?"}
+          "%": r"%|por ciento", "dB": r"dbm?", "bits": r"bits?", "Kmos": r"[mµμu]?a/v[²2]"}
 _WORDS = {"voltio": "V", "milivoltio": "mV", "amperio": "A", "miliamperio": "mA", "microamperio": "uA", "ohmio": "ohm", "ohm": "ohm", "kiloohmio": "kohm", "megaohmio": "Mohm", "vatio": "W", "kilovatio": "kW", "faradio": "F", "microfaradio": "uF",
           "nanofaradio": "nF", "picofaradio": "pF", "henrio": "H", "milihenrio": "mH", "microhenrio": "uH", "hercio": "Hz", "kilohercio": "kHz", "megahercio": "MHz", "segundo": "s", "milisegundo": "ms", "microsegundo": "us"}
-_ALL = "|".join(f"(?P<{name}>{how})" for name, how in zip(("V", "A", "R", "W", "F", "H", "Hz", "s", "pc", "dB", "bits"), _UNITS.values(), strict=True))
+_ALL = "|".join(f"(?P<{name}>{how})" for name, how in zip(("Kmos", "V", "A", "R", "W", "F", "H", "Hz", "s", "pc", "dB", "bits"), (_UNITS["Kmos"], _UNITS["V"], _UNITS["A"], _UNITS["Ω"], _UNITS["W"], _UNITS["F"], _UNITS["H"], _UNITS["Hz"], _UNITS["s"], _UNITS["%"], _UNITS["dB"], _UNITS["bits"]), strict=True))
 #: «10 kΩ», «β = 100»; el número de «R1» o de «E24» es parte de un nombre
 _AMOUNT = re.compile(rf"(?<![\w.,])(?P<n>[-−]?\d+(?:[.,]\d+)?)(?:\s?(?:{_ALL})(?![\wΩ]))?", re.IGNORECASE)
 _KIND = {"R": "Ω", "pc": "%"}
@@ -124,6 +124,15 @@ _RECIPES = (
     _Recipe("thevenin-carga", "La carga que recibe más potencia", r"\bmaxima potencia\b|\bpotencia maxima\b|\bmaxima transferencia\b", r"carga|resistencia|potencia", (("rth", "Ω", ""), ("vth", "V", "")), "Pmax", never=r"en paralelo|alterna|\bhz\b|\bdos\b|\by otra\b|disipa|soporta"),
     _Recipe("dcdc", "Un convertidor DC-DC: ciclo de trabajo y rizados", r"\b(?:buck[ -]?boost|buck|boost|reductor|elevador)\b", r"ciclo de trabajo|\bduty\b|rizado|corriente|tension|salida|modo",
             (("vo", "V", r"salida[^#]*#||#[^#]{0,14}salida||\ba #||\bvo\b[^#]*#"), ("vg", "V", ""), ("f", "Hz", ""), ("l", "H", ""), ("c", "F", ""), ("r", "Ω", "")), "D", never=r"aislad|flyback|forward|cuk|sepic|compensador"),
+    _Recipe("dcdc", "Ciclo de trabajo de un convertidor buck o boost", r"\b(?:buck[ -]?boost|buck|boost|reductor|elevador)\b", r"ciclo de trabajo|\bduty\b",
+            (("vo", "V", r"salida[^#]*#||#[^#]{0,14}salida||\ba #||\bvo\b[^#]*#"), ("vg", "V", "")), "D",
+            {"f": "100 kHz", "l": "100 uH", "c": "100 uF", "r": "10 ohm"}, never=r"aislad|flyback|forward|cuk|sepic|compensador|rizado"),
+    _Recipe("mos-q", "Punto de trabajo de un MOSFET con divisor de puerta", r"\bmosfet\b|\bnmos\b", r"corriente|\bid\b|punto|region|\bvds\b|satur",
+            (("k", "Kmos", ""), ("vth", "V", r"\bv_?th\b[^#]*#||\bv_?t\b[^#]*#||umbral[^#]*#"), ("vcc", "V", r"\bv_?(?:cc|dd)\b[^#]*#||alimenta[^#]*#||"),
+             ("r1", "Ω", r"\br_?1\b[^#]*#"), ("r2", "Ω", r"\br_?2\b[^#]*#"), ("rd", "Ω", r"\br_?d\b[^#]*#||drenador[^#]*#||")), "ID", never=r"\brs\b|fuente|pmos|pequena senal"),
+    _Recipe("rebotes", "Coeficiente de reflexión en una línea de transmisión", r"\b(?:coeficiente de reflexion|reflexion|linea de transmision)\b", r"reflexion|\bgamma\b",
+            (("z0", "Ω", r"\bz_?0\b[^#]*#||caracteristic[^#]*#||linea[^#]*#"), ("rl", "Ω", r"\br_?l\b[^#]*#||\bz_?l\b[^#]*#||carga[^#]*#||")), "Gamma_L",
+            {"vg": "1 V", "t_ida": "1 ns", "carga": "R"}, never=r"stub|smith|complej|j\d|doble"),
     _Recipe("orden-filtro", "El orden Butterworth mínimo", r"\bbutterworth\b", r"\borden\b",
             (("ap", "dB", r"\bap\b[^#]*#||paso[^#]*#||rizado[^#]*#||"), ("as_", "dB", ""), ("fp", "Hz", r"\bfp\b[^#]*#||paso[^#]*#||corte[^#]*#||"), ("fs", "Hz", "")), "N", never=r"chebyshev|eliptic|bessel|digital|fir"),
     _Recipe("sallen-key", "Un filtro activo Sallen-Key paso bajo", r"\bsallen[ -]?key\b", r"resistencia|valor|dise[nñ]|calcul|ganancia",
@@ -204,6 +213,19 @@ def _by_name(r: _Recipe, said: str, given: list[_Amount]) -> dict[str, str] | No
     if r.tool == "thevenin-carga":
         placed = _placed(r, given)
         return placed | {"rl": placed["rth"]} if placed else None      # la máxima se lleva con una carga igual a la de dentro
+    if r.tool == "rebotes":
+        placed = _placed(r, given)
+        return placed | {"rg": placed["z0"]} if placed else None
+    if r.tool == "mos-q":
+        placed = _placed(r, given)
+        if placed and "k" in placed:
+            k_raw = placed["k"].replace("²", "2")
+            m = re.match(r"([-0-9.]+)\s*([mµμu]?)a/v2", k_raw, re.I)
+            if m:
+                val = Decimal(m[1])
+                scale = {"": Decimal(1), "m": Decimal("1e-3"), "u": Decimal("1e-6"), "µ": Decimal("1e-6"), "μ": Decimal("1e-6")}[m[2].lower()]
+                placed["k"] = f"{val * scale:f}"
+        return placed
     if r.tool == "dcdc":
         placed = _placed(r, given)
         topo = "buckboost" if re.search(r"\bbuck[ -]?boost\b", said) else "boost" if re.search(r"\b(?:boost|elevador)\b", said) else "buck"
