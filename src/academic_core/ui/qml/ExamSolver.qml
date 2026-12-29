@@ -128,7 +128,7 @@ PageFlick {
         }
     }
 
-    // Visor de figura recortada + editor rápido de netlist/datos para corregir en 5 s si falla cerrado
+    // Visor de figura recortada (con zoom y overlay de nodos) + editor rápido guiado de netlist
     Rectangle {
         objectName: "examFigureEditorCard"
         visible: root.v.hasFigureEditor
@@ -145,28 +145,69 @@ PageFlick {
             anchors.top: parent.top
             anchors.margins: 14
             spacing: 10
-            RowLayout {
+            Flow {
                 width: parent.width
+                spacing: 8
                 AcText {
-                    text: "Figura detectada · Netlist / datos editables"
+                    text: "Figura detectada · Netlist editable"
                     font.pixelSize: 13
                     font.weight: Font.DemiBold
                     color: Theme.ink
-                    Layout.fillWidth: true
+                    height: 28
+                    verticalAlignment: Text.AlignVCenter
                 }
-                Row {
-                    visible: root.v.figureCrops.length > 1
-                    spacing: 6
-                    Repeater {
-                        model: root.v.figureCrops.length
-                        AcButton {
-                            required property int index
-                            small: true
-                            kind: index === root.v.activeCropIndex ? "primary" : "ghost"
-                            text: "Fig. " + (index + 1)
-                            onClicked: examsolver.selectCrop(index)
-                        }
+                Rectangle {
+                    visible: root.v.netlistStatus !== ""
+                    radius: 999
+                    color: root.v.netlistOk ? Theme.success_bg : Theme.warning_bg
+                    width: netStatTxt.implicitWidth + 16
+                    height: 26
+                    AcText {
+                        id: netStatTxt
+                        anchors.centerIn: parent
+                        font.pixelSize: 11
+                        font.weight: Font.Medium
+                        color: root.v.netlistOk ? Theme.success_ink : Theme.warning_ink
+                        text: root.v.netlistStatus
                     }
+                }
+                Repeater {
+                    model: root.v.figureCrops.length > 1 ? root.v.figureCrops.length : 0
+                    AcButton {
+                        required property int index
+                        small: true
+                        kind: index === root.v.activeCropIndex ? "primary" : "ghost"
+                        text: "Fig. " + (index + 1)
+                        onClicked: examsolver.selectCrop(index)
+                    }
+                }
+                AcButton {
+                    visible: root.v.hasOverlay
+                    small: true
+                    kind: root.v.showOverlay ? "primary" : "ghost"
+                    text: root.v.showOverlay ? "Nodos: ON" : "Original"
+                    onClicked: examsolver.toggleOverlay()
+                }
+                AcButton {
+                    visible: root.v.activeCropUrl !== ""
+                    small: true
+                    kind: "ghost"
+                    text: "−"
+                    onClicked: examsolver.zoomOut()
+                }
+                AcButton {
+                    visible: root.v.activeCropUrl !== ""
+                    small: true
+                    kind: "ghost"
+                    text: root.v.zoomLabel
+                    onClicked: examsolver.resetZoom()
+                }
+                AcButton {
+                    visible: root.v.activeCropUrl !== ""
+                    small: true
+                    kind: "ghost"
+                    text: "+"
+                    onClicked: examsolver.zoomIn()
                 }
             }
             GridLayout {
@@ -177,25 +218,55 @@ PageFlick {
                 Rectangle {
                     visible: root.v.activeCropUrl !== ""
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 190
+                    Layout.preferredHeight: 220
                     radius: 8
                     color: Theme.inset
                     border.width: 1
                     border.color: Theme.hairline
-                    Image {
+                    clip: true
+                    Flickable {
                         anchors.fill: parent
                         anchors.margins: 6
-                        source: root.v.activeCropUrl
-                        fillMode: Image.PreserveAspectFit
-                        asynchronous: true
+                        contentWidth: Math.max(width, width * root.v.zoom)
+                        contentHeight: Math.max(height, height * root.v.zoom)
+                        boundsBehavior: Flickable.StopAtBounds
+                        Image {
+                            width: parent.contentWidth
+                            height: parent.contentHeight
+                            source: root.v.activeCropUrl
+                            fillMode: Image.PreserveAspectFit
+                            asynchronous: true
+                        }
                     }
                 }
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 8
+                    Flow {
+                        Layout.fillWidth: true
+                        spacing: 6
+                        Repeater {
+                            model: [
+                                { id: "V", label: "+ V" },
+                                { id: "R", label: "+ R" },
+                                { id: "C", label: "+ C" },
+                                { id: "L", label: "+ L" },
+                                { id: "divider", label: "Divisor" },
+                                { id: "rc", label: "RC" },
+                                { id: "rlc", label: "RLC" }
+                            ]
+                            AcButton {
+                                required property var modelData
+                                small: true
+                                kind: "ghost"
+                                text: modelData.label
+                                onClicked: examsolver.insertNetlistSnippet(modelData.id)
+                            }
+                        }
+                    }
                     Rectangle {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 146
+                        Layout.preferredHeight: 132
                         radius: 8
                         color: Theme.inset
                         border.width: 1
@@ -215,13 +286,45 @@ PageFlick {
                             onTextChanged: if (text !== root.v.netlist) examsolver.setNetlist(text)
                         }
                     }
-                    AcButton {
-                        objectName: "examReSolveNetlistButton"
-                        small: true
-                        kind: "primary"
-                        enabled: !root.v.busy && netArea.text.trim() !== ""
-                        text: "Re-resolver con esta netlist"
-                        onClicked: examsolver.reSolveWithNetlist()
+                    Flow {
+                        Layout.fillWidth: true
+                        spacing: 6
+                        AcButton {
+                            objectName: "examReSolveNetlistButton"
+                            small: true
+                            kind: "primary"
+                            enabled: !root.v.busy && root.v.netlistOk
+                            text: "Re-resolver"
+                            onClicked: examsolver.reSolveWithNetlist()
+                        }
+                        AcButton {
+                            small: true
+                            kind: "ghost"
+                            enabled: !root.v.busy && root.v.netlistOk
+                            text: "V nodos"
+                            onClicked: examsolver.reSolveWithAsk("Calcula las tensiones en los nodos.")
+                        }
+                        AcButton {
+                            small: true
+                            kind: "ghost"
+                            enabled: !root.v.busy && root.v.netlistOk
+                            text: "I ramas"
+                            onClicked: examsolver.reSolveWithAsk("Calcula las corrientes de rama.")
+                        }
+                        AcButton {
+                            small: true
+                            kind: "ghost"
+                            enabled: !root.v.busy && root.v.netlistOk
+                            text: "Potencias"
+                            onClicked: examsolver.reSolveWithAsk("Calcula las potencias disipadas.")
+                        }
+                        AcButton {
+                            small: true
+                            kind: "ghost"
+                            enabled: !root.v.busy && root.v.netlistOk
+                            text: "Thévenin"
+                            onClicked: examsolver.reSolveWithAsk("Calcula el equivalente de Thévenin.")
+                        }
                     }
                 }
             }

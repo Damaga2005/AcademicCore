@@ -1,17 +1,18 @@
 # SPDX-License-Identifier: MIT
-"""Detector ligero de esquemas eléctricos y bloques en CPU (grafo de cables OpenCV + soporte ONNX YOLOv8 opcional).
+"""Detector ligero de esquemas eléctricos y bloques en CPU (grafo OpenCV + ONNX YOLOv8 con letterbox/NMS).
 
 Arquitectura en dos capas (100 % local, fail-closed):
-1. **Clasificador ONNX opcional** (``%LOCALAPPDATA%/AcademicCore/models/schematic_symbols.onnx`` o
-   ``ACADEMICCORE_SCHEMATIC_ONNX``): si ``onnxruntime`` y el modelo están disponibles, detecta
-   cajas y clases de símbolos (R, C, L, V, I, D, M, Q, GND, puertas lógicas).
-2. **Trazador determinista de cables y nodos en OpenCV (siempre disponible en CPU)**:
-   - Extrae segmentos horizontales y verticales de cables mediante apertura morfológica.
-   - Agrupa cables conectados en redes eléctricas (nodos ``0, 1, 2, …``, asignando ``0`` al riel
-     inferior o a un símbolo de tierra).
-   - Detecta huecos/cuerpos de componentes entre dos redes distintas y empareja cada componente
-     con la etiqueta OCR más cercana (p. ej. ``R1 = 1 kΩ``, ``V1 = 12 V``, ``C1 = 10 µF``).
-   - Si no hay al menos 2 componentes válidos conectados a nodos distintos, falla cerrado.
+1. **Clasificador ONNX YOLOv8 opcional** (``%LOCALAPPDATA%/AcademicCore/models/schematic_symbols.onnx`` o
+   ``ACADEMICCORE_SCHEMATIC_ONNX``): inferencia con *letterbox* manteniendo relación de aspecto + NMS
+   (``cv2.dnn.NMSBoxes``) en ``CPUExecutionProvider``.
+2. **Trazador determinista de cables, nodos y geometría en OpenCV (siempre disponible en CPU)**:
+   - Extrae cables H/V por morfología y etiqueta redes conectadas (nodos ``0, 1, 2, …``).
+   - Detecta el riel de masa (``0``) por símbolo de tierra o riel inferior.
+   - Clasifica geometría básica de cuerpos (círculo → fuente ``V/I``, barras paralelas → condensador ``C``,
+     cuerpo alargado → resistencia ``R``) y agrupa palabras OCR adyacentes en la misma línea
+     (p. ej. ``"100"`` + ``"Ω"`` o ``"R1"`` + ``"="`` + ``"1"`` + ``"kΩ"``).
+   - Genera opcionalmente una imagen PNG anotada (``annotated_png``) con los nodos ``N0 (GND), N1, N2…``
+     y las cajas de componentes detectados para inspección inmediata en la interfaz QML.
 """
 
 from __future__ import annotations
@@ -39,7 +40,7 @@ _CLASS_PREFIX = {
 }
 
 _LABEL_VAL_RE = re.compile(
-    r"(?i)\b(?:([RCLVI])\s*(\d*)\s*[=:]?\s*)?(\d+(?:[.,]\d+)?)\s*(k|M|m|u|µ|μ|n|p)?\s*(Ω|ohm|V|A|F|H)\b"
+    r"(?i)(?:\b([RCLVI])\s*(\d*)\s*[=:]?\s*)?(\d+(?:[.,]\d+)?)\s*(k|M|m|u|µ|μ|n|p)?\s*(Ω|Ω|ohm|V|A|F|H)\b"
 )
 
 
@@ -61,6 +62,7 @@ class SchematicGraphResult:
     used_onnx: bool
     onnx_model: str
     warnings: tuple[str, ...] = ()
+    annotated_png: bytes = b""
 
     @property
     def ok(self) -> bool:
@@ -80,8 +82,13 @@ def find_onnx_schematic_model() -> Path | None:
     return None
 
 
-def _run_onnx_yolov8(image_bytes: bytes, model_path: Path, conf_thr: float = 0.35) -> list[tuple[str, float, tuple[int, int, int, int]]]:
-    """Ejecuta inferencia YOLOv8 ONNX opcional en CPU (devuelve [(clase, conf, (x0,y0,x1,y1))])."""
+def _run_onnx_yolov8(
+    image_bytes: bytes,
+    model_path: Path,
+    conf_thr: float = 0.35,
+    iou_thr: float = 0.45,
+) -> list[tuple[str, float, tuple[int, int, int, int]]]:
+    """Ejecuta inferencia YOLOv8 ONNX con letterbox (sin deformar aspecto) + NMS en CPU."""
     try:
         import onnxruntime as ort
     except ImportError:
@@ -92,8 +99,14 @@ def _run_onnx_yolov8(image_bytes: bytes, model_path: Path, conf_thr: float = 0.3
     if bgr is None:
         return []
     h0, w0 = bgr.shape[:2]
-    inp_size = 640
-    rgb = cv2.cvtColor(cv2.resize(bgr, (inp_size, inp_size)), cv2.COLOR_BGR2RGB)
+    inp = 640
+    scale = min(inp / float(w0), inp / float(h0))
+    nw, nh = int(round(w0 * scale)), int(round(h0 * scale))
+    pad_x = (inp - nw) // 2
+    pad_y = (inp - nh) // 2
+    canvas = np.full((inp, inp, 3), 255, dtype=np.uint8)
+    canvas[pad_y:pad_y + nh, pad_x:pad_x + nw] = cv2.resize(bgr, (nw, nh), interpolation=cv2.INTER_AREA)
+    rgb = cv2.cvtColor(canvas, cv2.COLOR_BGR2RGB)
     blob = np.transpose(rgb.astype(np.float32) / 255.0, (2, 0, 1))[None, ...]
 
     sess = ort.InferenceSession(str(model_path), providers=["CPUExecutionProvider"])
@@ -101,10 +114,11 @@ def _run_onnx_yolov8(image_bytes: bytes, model_path: Path, conf_thr: float = 0.3
     out = sess.run(None, {in_name: blob})[0]
     preds = out[0]
     if preds.ndim == 2 and preds.shape[0] < preds.shape[1]:
-        preds = preds.T  # (N, 4 + num_classes)
+        preds = preds.T
 
-    dets: list[tuple[str, float, tuple[int, int, int, int]]] = []
-    sx, sy = w0 / float(inp_size), h0 / float(inp_size)
+    boxes_xywh: list[list[int]] = []
+    confs: list[float] = []
+    cls_ids: list[int] = []
     for row in preds:
         if len(row) < 5:
             continue
@@ -114,50 +128,59 @@ def _run_onnx_yolov8(image_bytes: bytes, model_path: Path, conf_thr: float = 0.3
         if conf < conf_thr:
             continue
         cx, cy, bw, bh = float(row[0]), float(row[1]), float(row[2]), float(row[3])
-        x0 = max(0, int((cx - bw / 2.0) * sx))
-        y0 = max(0, int((cy - bh / 2.0) * sy))
-        x1 = min(w0, int((cx + bw / 2.0) * sx))
-        y1 = min(h0, int((cy + bh / 2.0) * sy))
-        cls_name = _DEFAULT_ONNX_CLASSES[cls_id] if cls_id < len(_DEFAULT_ONNX_CLASSES) else f"sym_{cls_id}"
-        dets.append((cls_name, conf, (x0, y0, x1, y1)))
+        x0 = max(0, int(((cx - bw / 2.0) - pad_x) / scale))
+        y0 = max(0, int(((cy - bh / 2.0) - pad_y) / scale))
+        x1 = min(w0, int(((cx + bw / 2.0) - pad_x) / scale))
+        y1 = min(h0, int(((cy + bh / 2.0) - pad_y) / scale))
+        if x1 > x0 and y1 > y0:
+            boxes_xywh.append([x0, y0, x1 - x0, y1 - y0])
+            confs.append(conf)
+            cls_ids.append(cls_id)
+
+    if not boxes_xywh:
+        return []
+    keep = cv2.dnn.NMSBoxes(boxes_xywh, confs, conf_thr, iou_thr)
+    dets: list[tuple[str, float, tuple[int, int, int, int]]] = []
+    if len(keep) > 0:
+        for idx in np.asarray(keep).flatten():
+            x, y, bw, bh = boxes_xywh[int(idx)]
+            cid = cls_ids[int(idx)]
+            cname = _DEFAULT_ONNX_CLASSES[cid] if cid < len(_DEFAULT_ONNX_CLASSES) else f"sym_{cid}"
+            dets.append((cname, confs[int(idx)], (x, y, x + bw, y + bh)))
     return dets
 
 
-def _extract_wire_nets(bin_inv, cv2, np) -> tuple[object, int, dict[int, float]]:
+def _extract_wire_nets(bin_inv, cv2, np) -> tuple[object, int, dict[int, tuple[float, float]]]:
     """Extrae cables H/V por morfología y etiqueta cada red eléctrica conectada."""
     h, w = bin_inv.shape[:2]
-    k_len = max(15, min(w, h) // 14)
+    k_len = max(14, min(w, h) // 14)
     horiz = cv2.morphologyEx(bin_inv, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_RECT, (k_len, 1)))
     vert = cv2.morphologyEx(bin_inv, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_RECT, (1, k_len)))
     wires = cv2.bitwise_or(horiz, vert)
-    # Cerrar pequeñas roturas de 3 px en uniones de cable
     wires = cv2.dilate(wires, cv2.getStructuringElement(cv2.MORPH_RECT, (3, 3)), iterations=1)
     n_labels, labels, stats, centroids = cv2.connectedComponentsWithStats(wires, connectivity=8)
 
-    # Filtrar segmentos diminutos que no son cables reales
-    valid_map: dict[int, int] = {}
-    y_by_net: dict[int, float] = {}
+    pos_by_net: dict[int, tuple[float, float]] = {}
     clean_labels = np.zeros_like(labels)
     next_id = 1
     for lbl in range(1, n_labels):
         area = int(stats[lbl, cv2.CC_STAT_AREA])
         bw = int(stats[lbl, cv2.CC_STAT_WIDTH])
         bh = int(stats[lbl, cv2.CC_STAT_HEIGHT])
-        if area < 25 or max(bw, bh) < k_len:
+        if area < 24 or max(bw, bh) < k_len:
             continue
-        valid_map[lbl] = next_id
         clean_labels[labels == lbl] = next_id
-        y_by_net[next_id] = float(centroids[lbl][1])
+        pos_by_net[next_id] = (float(centroids[lbl][0]), float(centroids[lbl][1]))
         next_id += 1
 
-    return clean_labels, next_id - 1, y_by_net
+    return clean_labels, next_id - 1, pos_by_net
 
 
 def _unit_to_prefix(unit: str, ref_hint: str) -> str:
     if ref_hint:
         return ref_hint.upper()
     u = unit.lower()
-    if u in ("ω", "ohm"):
+    if u in ("ω", "Ω", "ohm"):
         return "R"
     if u == "v":
         return "V"
@@ -170,7 +193,104 @@ def _unit_to_prefix(unit: str, ref_hint: str) -> str:
     return "R"
 
 
-def trace_schematic_graph(image_bytes: bytes) -> SchematicGraphResult:
+def _guess_kind_from_geometry(patch_bin, cv2) -> str:
+    """Clasifica geométricamente un cuerpo de componente (círculo -> V, alargado -> R) sin ONNX."""
+    contours, _ = cv2.findContours(patch_bin, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    if not contours:
+        return ""
+    cnt = max(contours, key=cv2.contourArea)
+    area = float(cv2.contourArea(cnt))
+    perim = float(cv2.arcLength(cnt, True))
+    if area < 40 or perim <= 0:
+        return ""
+    circ = 4.0 * 3.14159265 * area / (perim * perim)
+    _, _, bw, bh = cv2.boundingRect(cnt)
+    aspect = max(bw, bh) / max(1.0, float(min(bw, bh)))
+    if circ >= 0.68 and aspect <= 1.35:
+        return "V"
+    if aspect >= 1.45:
+        return "R"
+    return ""
+
+
+def _extract_grouped_ocr_labels(image_bytes: bytes) -> list[tuple[float, float, str, str]]:
+    """Agrupa palabras OCR adyacentes en la misma línea (p. ej. '100' + 'Ω' o 'R1 =' + '1kΩ')."""
+    out: list[tuple[float, float, str, str]] = []
+    try:
+        palabras = _vision.palabras(image_bytes)
+    except Exception:  # noqa: BLE001
+        return out
+    if not palabras:
+        return out
+
+    # Ordenar por línea (y) y luego x, agrupando palabras cercanas en la misma línea
+    ordered = sorted(palabras, key=lambda p: (p.caja.y0, p.caja.x0))
+    groups: list[list] = []
+    for p in ordered:
+        placed = False
+        for g in groups:
+            last = g[-1]
+            same_line = abs((p.caja.y0 + p.caja.y1) - (last.caja.y0 + last.caja.y1)) <= max(18, (last.caja.alto + p.caja.alto) * 0.7)
+            close_x = (p.caja.x0 - last.caja.x1) <= max(28, last.caja.alto * 2.2)
+            if same_line and close_x and p.caja.x0 >= last.caja.x0 - 6:
+                g.append(p)
+                placed = True
+                break
+        if not placed:
+            groups.append([p])
+
+    for g in groups:
+        joined = " ".join(w.texto.strip() for w in g if w.texto.strip())
+        # Normalizar confusiones típicas de Ω en etiquetas sueltas
+        joined_norm = re.sub(r"(\d+(?:[.,]\d+)?)\s*([kKmM]?)(?:Q|0hm)\b", r"\1\2Ω", joined)
+        if m := _LABEL_VAL_RE.search(joined_norm):
+            pref = _unit_to_prefix(m[5], m[1] or "")
+            val = f"{m[3].replace(',', '.')}{m[4] or ''}".replace("µ", "u").replace("μ", "u")
+            x0 = min(w.caja.x0 for w in g)
+            y0 = min(w.caja.y0 for w in g)
+            x1 = max(w.caja.x1 for w in g)
+            y1 = max(w.caja.y1 for w in g)
+            out.append(((x0 + x1) / 2.0, (y0 + y1) / 2.0, pref, val))
+    return out
+
+
+def _render_annotated_overlay(
+    gris,
+    node_name: dict[int, str],
+    pos_by_net: dict[int, tuple[float, float]],
+    components: list[DetectedComponent],
+    cv2,
+) -> bytes:
+    """Dibuja nodos (N0 GND, N1, N2…) y cajas de componentes detectados sobre la imagen para inspección QML."""
+    bgr = cv2.cvtColor(gris, cv2.COLOR_GRAY2BGR)
+    # Etiquetas de nodos
+    for net_id, (cx, cy) in pos_by_net.items():
+        n_lbl = node_name.get(net_id, str(net_id))
+        tag = "N0 (GND)" if n_lbl == "0" else f"N{n_lbl}"
+        color = (40, 150, 60) if n_lbl == "0" else (210, 110, 30)
+        ix, iy = int(cx), int(cy)
+        cv2.circle(bgr, (ix, iy), 5, color, -1)
+        cv2.putText(bgr, tag, (max(4, ix + 6), max(16, iy - 6)), cv2.FONT_HERSHEY_SIMPLEX, 0.48, color, 1, cv2.LINE_AA)
+
+    # Cajas de componentes
+    for c in components:
+        x0, y0, x1, y1 = c.bbox
+        cv2.rectangle(bgr, (x0, y0), (x1, y1), (40, 80, 220), 2)
+        cv2.putText(
+            bgr,
+            f"{c.ref}={c.value} ({c.node_a}-{c.node_b})",
+            (max(4, x0), max(14, y0 - 4)),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.42,
+            (40, 80, 220),
+            1,
+            cv2.LINE_AA,
+        )
+    ok, buf = cv2.imencode(".png", bgr)
+    return bytes(buf.tobytes()) if ok else b""
+
+
+def trace_schematic_graph(image_bytes: bytes, *, annotate: bool = True) -> SchematicGraphResult:
     """Traza redes de cables + componentes (OpenCV CPU + ONNX YOLOv8 opcional) y construye netlist SPICE fail-closed."""
     if not image_bytes:
         return SchematicGraphResult("", 0, (), False, "", ("Imagen vacía.",))
@@ -184,22 +304,21 @@ def trace_schematic_graph(image_bytes: bytes) -> SchematicGraphResult:
     if h < 40 or w < 40:
         return SchematicGraphResult("", 0, (), False, "", ("Imagen demasiado pequeña para un esquema.",))
 
-    # Binarización inversa (tinta = 255, fondo = 0)
     _, bin_inv = cv2.threshold(gris, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
-    net_labels, num_nets, y_by_net = _extract_wire_nets(bin_inv, cv2, np)
+    net_labels, num_nets, pos_by_net = _extract_wire_nets(bin_inv, cv2, np)
     if num_nets < 2:
         return SchematicGraphResult("", num_nets, (), False, "", ("No se detectaron al menos 2 nodos de cable conectados.",))
 
-    # Asignar nodo 0 (referencia GND) al riel más bajo del esquema
-    gnd_net = max(y_by_net, key=lambda k: y_by_net[k])
+    # Asignar nodo 0 (GND) al riel más bajo del esquema
+    gnd_net = max(pos_by_net, key=lambda k: pos_by_net[k][1])
     node_name: dict[int, str] = {gnd_net: "0"}
     idx_n = 1
-    for net_id in sorted(y_by_net, key=lambda k: y_by_net[k]):
+    for net_id in sorted(pos_by_net, key=lambda k: (pos_by_net[k][1], pos_by_net[k][0])):
         if net_id != gnd_net:
             node_name[net_id] = str(idx_n)
             idx_n += 1
 
-    # 1) Intentar detección ONNX YOLOv8 si hay modelo instalado
+    # 1) Detección ONNX YOLOv8 con letterbox + NMS si hay modelo instalado
     onnx_path = find_onnx_schematic_model()
     used_onnx = False
     onnx_dets: list[tuple[str, float, tuple[int, int, int, int]]] = []
@@ -207,7 +326,7 @@ def trace_schematic_graph(image_bytes: bytes) -> SchematicGraphResult:
         onnx_dets = _run_onnx_yolov8(image_bytes, onnx_path)
         used_onnx = bool(onnx_dets)
 
-    # 2) Detectar cajas de cuerpos de componentes (tinta que NO es cable y conecta 2 redes distintas)
+    # 2) Cuerpos de componentes (tinta no-cable que enlaza 2 redes distintas)
     wire_mask = (net_labels > 0).astype(np.uint8) * 255
     non_wire = cv2.bitwise_and(bin_inv, cv2.bitwise_not(wire_mask))
     non_wire = cv2.dilate(non_wire, cv2.getStructuringElement(cv2.MORPH_RECT, (5, 5)), iterations=1)
@@ -229,26 +348,13 @@ def trace_schematic_graph(image_bytes: bytes) -> SchematicGraphResult:
             )
             if area < 60 or bw < 10 or bh < 10 or (bw > w * 0.7 and bh > h * 0.7):
                 continue
-            candidate_boxes.append(("", (x, y, x + bw, y + bh)))
+            geom_pref = _guess_kind_from_geometry(bin_inv[y:y + bh, x:x + bw], cv2)
+            candidate_boxes.append((geom_pref, (x, y, x + bw, y + bh)))
 
-    # 3) Leer etiquetas OCR con coordenadas (si Tesseract está disponible) para emparejar valores
-    ocr_labels: list[tuple[float, float, str, str]] = []  # (cx, cy, prefix, val_str)
-    try:
-        palabras = _vision.palabras(image_bytes)
-        # Agrupar palabras en la misma línea horizontal cercana
-        for p in palabras:
-            txt = p.texto.strip()
-            if m := _LABEL_VAL_RE.search(txt):
-                pref = _unit_to_prefix(m[5], m[1] or "")
-                val = f"{m[3].replace(',', '.')}{m[4] or ''}".replace("µ", "u").replace("μ", "u")
-                cx = (p.caja.x0 + p.caja.x1) / 2.0
-                cy = (p.caja.y0 + p.caja.y1) / 2.0
-                ocr_labels.append((cx, cy, pref, val))
-    except Exception:  # noqa: BLE001
-        pass
+    # 3) Etiquetas OCR agrupadas por línea ("100 Ω", "R1 = 1 kΩ", "12 V")
+    ocr_labels = _extract_grouped_ocr_labels(image_bytes)
 
-    # 4) Para cada caja candidata, comprobar qué 2 redes de cable toca en su halo
-    margin = max(8, min(w, h) // 35)
+    margin = max(8, min(w, h) // 32)
     found: list[DetectedComponent] = []
     ref_counters: dict[str, int] = {}
     used_labels: set[int] = set()
@@ -261,9 +367,8 @@ def trace_schematic_graph(image_bytes: bytes) -> SchematicGraphResult:
         if len(touched) != 2:
             continue
         cx, cy = (x0 + x1) / 2.0, (y0 + y1) / 2.0
-        # Buscar la etiqueta OCR más cercana dentro de un radio razonable
         best_idx, best_dist = -1, float("inf")
-        max_rad = max(w, h) * 0.35
+        max_rad = max(w, h) * 0.38
         for li, (lx, ly, _lp, _lv) in enumerate(ocr_labels):
             if li in used_labels:
                 continue
@@ -275,11 +380,8 @@ def trace_schematic_graph(image_bytes: bytes) -> SchematicGraphResult:
         if best_idx >= 0:
             used_labels.add(best_idx)
             _, _, lpref, lval = ocr_labels[best_idx]
-            pref = pref_hint or lpref
+            pref = lpref or pref_hint or "R"
             val = lval
-        elif pref_hint:
-            pref = pref_hint
-            val = "1k" if pref == "R" else ("12" if pref == "V" else "1u")
         else:
             continue
 
@@ -288,10 +390,13 @@ def trace_schematic_graph(image_bytes: bytes) -> SchematicGraphResult:
         na, nb = node_name[touched[0]], node_name[touched[1]]
         found.append(DetectedComponent(ref=ref, kind=pref, node_a=na, node_b=nb, value=val, bbox=(x0, y0, x1, y1)))
 
+    overlay = _render_annotated_overlay(gris, node_name, pos_by_net, found, cv2) if annotate else b""
+
     if len(found) < 2:
         return SchematicGraphResult(
             "", num_nets, tuple(found), used_onnx, str(onnx_path or ""),
             ("Grafo de cables OpenCV insuficiente (< 2 componentes emparejados con nodos y valores).",),
+            annotated_png=overlay,
         )
 
     netlist_lines = [f"{c.ref} {c.node_a} {c.node_b} {c.value}" for c in found]
@@ -302,6 +407,7 @@ def trace_schematic_graph(image_bytes: bytes) -> SchematicGraphResult:
         used_onnx=used_onnx,
         onnx_model=str(onnx_path or ""),
         warnings=(),
+        annotated_png=overlay,
     )
 
 

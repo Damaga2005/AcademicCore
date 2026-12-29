@@ -50,6 +50,7 @@ class ExamVisionResult:
     solution: ExamSolution
     warnings: tuple[str, ...] = ()
     figure_crop_paths: tuple[str, ...] = ()
+    figure_overlay_paths: tuple[str, ...] = ()
     extracted_netlist: str = ""
 
 
@@ -492,6 +493,17 @@ def solve_exam_from_file(
 
     extracted_net = _extract_netlist(extracted) if extracted else ""
     crop_paths = _save_preview_crops(crop_bytes_list)
+    overlay_bytes: list[bytes] = []
+    if crop_bytes_list and domain in ("circuits", "auto"):
+        try:
+            from academic_core.infrastructure.schematic_graph_reader import trace_schematic_graph
+            for raw_crop in crop_bytes_list[:2]:
+                sg = trace_schematic_graph(raw_crop, annotate=True)
+                if sg.annotated_png:
+                    overlay_bytes.append(sg.annotated_png)
+        except Exception:  # noqa: BLE001
+            pass
+    overlay_paths = _save_preview_crops(overlay_bytes) if overlay_bytes else ()
 
     return ExamVisionResult(
         source_path=str(p),
@@ -503,6 +515,7 @@ def solve_exam_from_file(
         solution=sol,
         warnings=tuple(warnings),
         figure_crop_paths=crop_paths,
+        figure_overlay_paths=overlay_paths,
         extracted_netlist=extracted_net,
     )
 

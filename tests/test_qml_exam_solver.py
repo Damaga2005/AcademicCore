@@ -67,8 +67,21 @@ def test_exam_solver_editable_netlist_re_solves_circuit(qapp):
 
     bridge = ExamSolverBridge()
     bridge.setDomain("circuits")
+    # Validación en vivo: falta masa 0 -> netlistOk False
+    bridge.setNetlist("V1 1 2 12\nR1 1 2 1k")
+    assert bridge.view["netlistOk"] is False
+    assert "masa 0" in bridge.view["netlistStatus"]
+
+    # Plantilla rápida de 1 clic ("divider") -> válida + zoom
+    bridge.insertNetlistSnippet("divider")
+    assert bridge.view["netlistOk"] is True
+    assert "3 comp." in bridge.view["netlistStatus"]
+    bridge.zoomIn()
+    assert bridge.view["zoomLabel"] == "125%"
+    bridge.resetZoom()
+    assert bridge.view["zoomLabel"] == "100%"
+
     bridge.setText("a) Calcula las tensiones en los nodos.\nb) Calcula las corrientes de rama.")
-    bridge.setNetlist("V1 1 0 12\nR1 1 2 1k\nR2 2 0 2k")
     assert bridge.view["hasFigureEditor"] is True
     bridge.reSolveWithNetlist()
     _wait_done(bridge)
@@ -76,3 +89,42 @@ def test_exam_solver_editable_netlist_re_solves_circuit(qapp):
     assert v["allSolved"] is True
     assert "8 V" in v["parts"][0]["summary"]
     assert "4 mA" in v["parts"][1]["summary"]
+
+    # Botón rápido de consulta ("Thévenin") sobre la misma netlist
+    bridge.reSolveWithAsk("Calcula el equivalente de Thévenin.")
+    _wait_done(bridge)
+    assert bridge.view["allSolved"] is True
+
+
+def test_schematic_graph_reader_wire_nets_and_overlay():
+    import io
+    from PIL import Image, ImageDraw
+    from academic_core.infrastructure.schematic_graph_reader import trace_schematic_graph
+
+    # 1. Imagen en blanco -> falla cerrado
+    buf_blank = io.BytesIO()
+    Image.new("RGB", (200, 150), "white").save(buf_blank, format="PNG")
+    res_blank = trace_schematic_graph(buf_blank.getvalue())
+    assert res_blank.ok is False
+
+    # 2. Esquema limpio dibujado a píxeles (2 nodos + 1 riel GND + 3 cuerpos) -> detecta >= 3 redes y genera overlay PNG
+    im = Image.new("RGB", (500, 320), "white")
+    dr = ImageDraw.Draw(im)
+    # Riel inferior GND (nodo 0)
+    dr.line([(60, 260), (440, 260)], fill="black", width=3)
+    # Cables verticales y riel superior divididos por cuerpos de componentes
+    dr.line([(60, 60), (60, 130)], fill="black", width=3)
+    dr.line([(60, 190), (60, 260)], fill="black", width=3)
+    dr.ellipse([(38, 135), (82, 185)], outline="black", width=3)  # Fuente V
+    dr.line([(60, 60), (190, 60)], fill="black", width=3)
+    dr.rectangle([(195, 48), (285, 72)], outline="black", width=3)  # R1
+    dr.line([(290, 60), (440, 60)], fill="black", width=3)
+    dr.line([(440, 60), (440, 130)], fill="black", width=3)
+    dr.rectangle([(428, 135), (452, 185)], outline="black", width=3)  # R2
+    dr.line([(440, 190), (440, 260)], fill="black", width=3)
+
+    buf_sch = io.BytesIO()
+    im.save(buf_sch, format="PNG")
+    res = trace_schematic_graph(buf_sch.getvalue(), annotate=True)
+    assert res.node_count >= 3
+    assert len(res.annotated_png) > 100
