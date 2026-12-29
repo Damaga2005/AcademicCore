@@ -3,7 +3,9 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import Property, Signal, Slot
+from pathlib import Path
+
+from PySide6.QtCore import Property, QUrl, Signal, Slot
 
 from academic_core.application.exam_pdf_vision import ExamVisionResult, solve_exam_from_file
 from academic_core.application.exam_solver import ExamSolution, solve_exam
@@ -138,10 +140,14 @@ class ExamSolverBridge(Bridge):
         self._domain = "auto"
         self._result: dict | None = None
         self._msg = ""
+        self._figure_crops: list[str] = []
+        self._crop_index = 0
+        self._netlist = ""
 
     @Property("QVariantMap", notify=changed)
     def view(self) -> dict:
         res = self._result or {}
+        active_url = self._figure_crops[self._crop_index] if (0 <= self._crop_index < len(self._figure_crops)) else ""
         return {
             "text": self._text,
             "domain": self._domain,
@@ -155,6 +161,11 @@ class ExamSolverBridge(Bridge):
             "solvedCount": res.get("solvedCount", 0),
             "totalCount": res.get("totalCount", 0),
             "parts": res.get("parts", []),
+            "figureCrops": list(self._figure_crops),
+            "activeCropIndex": self._crop_index,
+            "activeCropUrl": active_url,
+            "netlist": self._netlist,
+            "hasFigureEditor": bool(self._figure_crops or self._netlist),
         }
 
     @Slot(str)
@@ -184,7 +195,31 @@ class ExamSolverBridge(Bridge):
         self._text = ""
         self._result = None
         self._msg = ""
+        self._figure_crops = []
+        self._crop_index = 0
+        self._netlist = ""
         self.changed.emit()
+
+    @Slot(int)
+    def selectCrop(self, index: int) -> None:
+        if 0 <= index < len(self._figure_crops) and index != self._crop_index:
+            self._crop_index = index
+            self.changed.emit()
+
+    @Slot(str)
+    def setNetlist(self, text: str) -> None:
+        if text != self._netlist:
+            self._netlist = text
+            self.changed.emit()
+
+    @Slot()
+    def reSolveWithNetlist(self) -> None:
+        import re as _re
+
+        net = (self._netlist or "").strip()
+        base = _re.sub(r"(?is)\bNETLIST\s*:.*?(?:\n\s*\n|$)", "", self._text or "").strip()
+        combined = f"NETLIST:\n{net}\n\n{base}".strip() if net else base
+        self.solve(combined, self._domain)
 
     @Slot(str, str)
     def solve(self, text: str, domain: str = "") -> None:
@@ -229,6 +264,9 @@ class ExamSolverBridge(Bridge):
     def _apply_vision_result(self, res: ExamVisionResult) -> None:
         if res.extracted_text:
             self._text = res.extracted_text
+        self._figure_crops = [QUrl.fromLocalFile(str(Path(p).resolve())).toString() for p in res.figure_crop_paths]
+        self._crop_index = 0
+        self._netlist = res.extracted_netlist or ""
         self._result = _serialize(res.solution) if res.solution.parts else None
         notes = list(res.warnings)
         if res.used_vlm:

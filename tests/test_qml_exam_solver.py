@@ -60,3 +60,19 @@ def test_exam_solver_opens_from_labs_banner_and_fails_closed(screen):
     assert v["allSolved"] is False
     assert v["parts"][0]["solved"] is False
     assert v["parts"][0]["error"] != ""
+
+
+def test_exam_solver_editable_netlist_re_solves_circuit(qapp):
+    from academic_core.ui.qml_exam_solver import ExamSolverBridge
+
+    bridge = ExamSolverBridge()
+    bridge.setDomain("circuits")
+    bridge.setText("a) Calcula las tensiones en los nodos.\nb) Calcula las corrientes de rama.")
+    bridge.setNetlist("V1 1 0 12\nR1 1 2 1k\nR2 2 0 2k")
+    assert bridge.view["hasFigureEditor"] is True
+    bridge.reSolveWithNetlist()
+    _wait_done(bridge)
+    v = bridge.view
+    assert v["allSolved"] is True
+    assert "8 V" in v["parts"][0]["summary"]
+    assert "4 mA" in v["parts"][1]["summary"]

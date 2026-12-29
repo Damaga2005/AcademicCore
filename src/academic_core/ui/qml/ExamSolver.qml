@@ -128,6 +128,106 @@ PageFlick {
         }
     }
 
+    // Visor de figura recortada + editor rápido de netlist/datos para corregir en 5 s si falla cerrado
+    Rectangle {
+        objectName: "examFigureEditorCard"
+        visible: root.v.hasFigureEditor
+        width: root.room
+        height: figCol.implicitHeight + 28
+        radius: 12
+        color: Theme.card
+        border.width: 1
+        border.color: Theme.hairline
+        Column {
+            id: figCol
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.margins: 14
+            spacing: 10
+            RowLayout {
+                width: parent.width
+                AcText {
+                    text: "Figura detectada · Netlist / datos editables"
+                    font.pixelSize: 13
+                    font.weight: Font.DemiBold
+                    color: Theme.ink
+                    Layout.fillWidth: true
+                }
+                Row {
+                    visible: root.v.figureCrops.length > 1
+                    spacing: 6
+                    Repeater {
+                        model: root.v.figureCrops.length
+                        AcButton {
+                            required property int index
+                            small: true
+                            kind: index === root.v.activeCropIndex ? "primary" : "ghost"
+                            text: "Fig. " + (index + 1)
+                            onClicked: examsolver.selectCrop(index)
+                        }
+                    }
+                }
+            }
+            GridLayout {
+                width: parent.width
+                columns: root.room < 720 ? 1 : 2
+                columnSpacing: 14
+                rowSpacing: 10
+                Rectangle {
+                    visible: root.v.activeCropUrl !== ""
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 190
+                    radius: 8
+                    color: Theme.inset
+                    border.width: 1
+                    border.color: Theme.hairline
+                    Image {
+                        anchors.fill: parent
+                        anchors.margins: 6
+                        source: root.v.activeCropUrl
+                        fillMode: Image.PreserveAspectFit
+                        asynchronous: true
+                    }
+                }
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 146
+                        radius: 8
+                        color: Theme.inset
+                        border.width: 1
+                        border.color: netArea.activeFocus ? Theme.accent : Theme.hairline
+                        TextArea {
+                            id: netArea
+                            objectName: "examNetlistInput"
+                            anchors.fill: parent
+                            anchors.margins: 8
+                            wrapMode: TextEdit.Wrap
+                            text: root.v.netlist
+                            placeholderText: "Netlist SPICE (ej.\nV1 1 0 12\nR1 1 2 1k\nR2 2 0 2k)"
+                            placeholderTextColor: Theme.tertiary
+                            color: Theme.ink
+                            font.family: Theme.font
+                            font.pixelSize: 12
+                            onTextChanged: if (text !== root.v.netlist) examsolver.setNetlist(text)
+                        }
+                    }
+                    AcButton {
+                        objectName: "examReSolveNetlistButton"
+                        small: true
+                        kind: "primary"
+                        enabled: !root.v.busy && netArea.text.trim() !== ""
+                        text: "Re-resolver con esta netlist"
+                        onClicked: examsolver.reSolveWithNetlist()
+                    }
+                }
+            }
+        }
+    }
+
     Rectangle {
         visible: root.v.error !== ""
         width: root.room

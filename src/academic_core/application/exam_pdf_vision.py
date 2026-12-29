@@ -22,9 +22,14 @@ from academic_core.application.exam_extract import clean_pdf_math_unicode, extra
 from academic_core.application.exam_solver import ExamSolution, solve_exam
 
 _VISION_MODEL_HINTS = (
+    "qwen2.5vl:32b",
+    "qwen2.5vl:7b",
+    "qwen2.5vl:3b",
     "qwen2.5vl",
     "qwen2-vl",
     "llama3.2-vision",
+    "gemma3:12b",
+    "gemma3:4b",
     "gemma3",
     "minicpm-v",
     "llava",
@@ -44,6 +49,29 @@ class ExamVisionResult:
     vlm_model: str
     solution: ExamSolution
     warnings: tuple[str, ...] = ()
+    figure_crop_paths: tuple[str, ...] = ()
+    extracted_netlist: str = ""
+
+
+def _save_preview_crops(crops: list[bytes]) -> tuple[str, ...]:
+    """Guarda los recortes de figuras en un directorio temporal para previsualización en QML."""
+    import hashlib
+    import tempfile
+
+    if not crops:
+        return ()
+    out_dir = Path(tempfile.gettempdir()) / "academiccore_exam_crops"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    paths: list[str] = []
+    for idx, raw in enumerate(crops[:4]):
+        h = hashlib.sha1(raw).hexdigest()[:12]
+        dst = out_dir / f"fig_{idx}_{h}.png"
+        try:
+            dst.write_bytes(raw)
+            paths.append(str(dst))
+        except OSError:
+            continue
+    return tuple(paths)
 
 
 def render_pdf_pages(pdf_path: str | Path, *, max_pages: int = 3, dpi: int = 160) -> list[bytes]:
@@ -146,6 +174,16 @@ def extract_figures_deterministic(image_bytes: bytes, domain: str) -> tuple[str,
         except Exception as exc:  # noqa: BLE001
             if dom == "circuits":
                 notes.append(f"Lector determinista de esquemas no concluyente: {exc}")
+        if not snippets:
+            try:
+                from academic_core.infrastructure.schematic_graph_reader import trace_schematic_graph
+                sg = trace_schematic_graph(image_bytes)
+                if sg.ok:
+                    snippets.append(f"NETLIST:\n{sg.netlist}\n")
+                    tag = "ONNX+OpenCV" if sg.used_onnx else "grafo OpenCV"
+                    notes.append(f"Esquema trazado ({tag}: {len(sg.components)} comp., {sg.node_count} nodos).")
+            except Exception:  # noqa: BLE001
+                pass
 
     if dom in ("physics", "auto") and not snippets:
         try:
@@ -359,6 +397,7 @@ def solve_exam_from_file(
     vlm_model = ""
     combined_parts: list[str] = []
     pages_processed = 0
+    crop_bytes_list: list[bytes] = []
 
     if ext == ".pdf":
         text_pages = extract_pdf_text_pages(p, max_pages=max_pages)
@@ -372,6 +411,7 @@ def solve_exam_from_file(
         if needs_vision:
             # 1) Recortar figuras individuales (raster + vectoriales) antes de caer a página entera
             crops = extract_figure_crops_from_pdf(p, max_pages=min(max_pages, 2), max_crops=4)
+            crop_bytes_list.extend(crops)
             if crops:
                 figure_notes.append(f"{len(crops)} figura(s) recortada(s) del PDF.")
                 for crop in crops:
@@ -410,6 +450,7 @@ def solve_exam_from_file(
     elif ext in _IMAGE_EXTS:
         pages_processed = 1
         img_bytes = p.read_bytes()
+        crop_bytes_list.append(img_bytes)
         # Nivel 2 (rápido, solo CPU, funciona en PCs modestos sin GPU ni Ollama)
         ocr_txt, ocr_note = ocr_image_cpu_local(img_bytes, domain)
         if ocr_txt:
@@ -447,6 +488,11 @@ def solve_exam_from_file(
     else:
         sol = ExamSolution(domain if domain != "auto" else "physics", ())
 
+    from academic_core.application.circuit_exam_solver import _extract_netlist
+
+    extracted_net = _extract_netlist(extracted) if extracted else ""
+    crop_paths = _save_preview_crops(crop_bytes_list)
+
     return ExamVisionResult(
         source_path=str(p),
         pages_processed=pages_processed,
@@ -456,6 +502,8 @@ def solve_exam_from_file(
         vlm_model=vlm_model,
         solution=sol,
         warnings=tuple(warnings),
+        figure_crop_paths=crop_paths,
+        extracted_netlist=extracted_net,
     )
 
 
