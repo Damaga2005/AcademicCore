@@ -14,6 +14,8 @@ import re
 from academic_core.application import discrete_system as DS
 from academic_core.application import sampling_study as SS
 from academic_core.application.deductive_chain import Law, deduce
+from academic_core.application.exam_laws_extended import SIGNALS_LAWS_EXTENDED
+from academic_core.application.exam_laws_wave2 import MIXED_LAWS_WAVE2
 from academic_core.application.exam_solver import (
     ExamPartResult,
     ExamQuantity,
@@ -44,7 +46,7 @@ _SIGNALS_LAWS: tuple[Law, ...] = (
         lambda s: s["k_bin"] / s["N_dft"] if s["N_dft"] > 0 else None),
     Law("dft_f_analog", "Frecuencia analógica correspondiente al pico k", ("F_norm", "f_m_hz"), "f_k_hz", "f_k", "Hz", "f_k = F_k · f_m",
         lambda s: s["F_norm"] * s["f_m_hz"] if s["f_m_hz"] > 0 else None),
-)
+) + SIGNALS_LAWS_EXTENDED + tuple(l for l in MIXED_LAWS_WAVE2 if l.id in ("fir_order", "fir_gd", "am_Ptot", "fm_carson"))
 _SNR_DB_RE = re.compile(r"\bSNR\s*(?:de|=)?\s*([-+]?\d+(?:[.,]\d+)?)\s*dB\b", re.I)
 _NDFT_RE = re.compile(r"\bN\s*=\s*(\d+)\b")
 _KBIN_RE = re.compile(r"\bk_?[a-z0-9]?\s*=\s*(\d+)\b")
@@ -273,6 +275,53 @@ def _update_sampling_ctx(text: str, ctx: dict[str, float]) -> None:
         ctx["N_dft"] = float(nm[1])
     if km := _KBIN_RE.search(text):
         ctx["k_bin"] = float(km[1])
+    # Parámetros extendidos (Shannon B, PCM Vpp, FIR ΔF, AM Pc/m, FM Δf/fm)
+    if m := re.search(r"(?:ancho\s+de\s+banda|B)\s*(?:de|=)?\s*(\d+(?:[.,]\d+)?)\s*([kKM]?)[hH][zZ]\b", text, re.I):
+        ctx["B_Hz"] = float(m[1].replace(",", ".")) * _HZ_SCALE[m[2]]
+        ctx["B_chan_hz"] = ctx["B_Hz"]
+    if m := re.search(r"V_?pp\s*=\s*(\d+(?:[.,]\d+)?)\s*V?", text, re.I):
+        ctx["V_pp"] = float(m[1].replace(",", "."))
+    if "n_bits" in ctx:
+        ctx["N_bits"] = ctx["n_bits"]
+    if m := re.search(r"(?:ΔF|df_?norm|transici[oó]n)\s*(?:de|=)?\s*(\d+(?:[.,]\d+)?)", text, re.I):
+        ctx["df_norm"] = float(m[1].replace(",", "."))
+    if m := re.search(r"P_?c\s*=\s*(\d+(?:[.,]\d+)?)\s*W", text, re.I):
+        ctx["P_c"] = float(m[1].replace(",", "."))
+    if m := re.search(r"(?:[ií]ndice\s+m|m_?am|\bm)\s*=\s*(\d+(?:[.,]\d+)?)", text, re.I):
+        if "am" in text.lower() or "P_c" in ctx:
+            ctx["m_am"] = float(m[1].replace(",", "."))
+    if m := re.search(r"Δf\s*=\s*(\d+(?:[.,]\d+)?)\s*([kKM]?)[hH][zZ]\b", text, re.I):
+        ctx["df_fm"] = float(m[1].replace(",", ".")) * _HZ_SCALE[m[2]]
+    if m := re.search(r"f_?m\s*=\s*(\d+(?:[.,]\d+)?)\s*([kKM]?)[hH][zZ]\b", text, re.I):
+        ctx["fm_max"] = float(m[1].replace(",", ".")) * _HZ_SCALE[m[2]]
+
+
+def _solve_signals_extended_part(asks: str, ctx: dict[str, float], label: str, inherited: tuple[str, ...]) -> ExamPartResult | None:
+    low = asks.lower()
+    targets: list[str] = []
+    if re.search(r"capacidad.*shannon|shannon.*capacidad|capacidad\s+c\b", low):
+        targets.append("C_bps")
+    if re.search(r"paso\s+de\s+cuantificaci[oó]n|Δ\b", low):
+        targets.append("Delta_V")
+    if re.search(r"orden\s+n|orden.*fir", low):
+        targets.append("N_fir")
+    if re.search(r"retardo\s+de\s+grupo|τ_?g", low):
+        targets.append("tau_g")
+    if re.search(r"potencia\s+total.*am|p_?am", low):
+        targets.append("P_am")
+    if re.search(r"carson|ancho\s+de\s+banda\s+fm|bw_?fm", low):
+        targets.append("BW_fm")
+    if not targets:
+        return None
+    src = f"apartado {label})" if label else "motor"
+    ded = deduce(ctx, targets, _SIGNALS_LAWS, part_source=src)
+    if ded.missing or not ded.steps:
+        return None
+    summary = "; ".join(f"{q.label} = {q.formatted()}" for q in ded.quantities if q.key in ded.reached)
+    return ExamPartResult(
+        label=label, asks=asks, solved=True, domain="signals",
+        summary=summary, values=ded.quantities, steps=ded.steps, inherited=inherited,
+    )
 
 
 def solve_exam_signals(text: str) -> ExamSolution:
@@ -295,7 +344,7 @@ def solve_exam_signals(text: str) -> ExamSolution:
         if sys_expr:
             res = _solve_discrete_part(p.asks, sys_expr, p.label, inh)
         if res is None:
-            res = _solve_sampling_part(p.asks, ctx, p.label, inh)
+            res = _solve_signals_extended_part(p.asks, ctx, p.label, inh) or _solve_sampling_part(p.asks, ctx, p.label, inh)
         if res is None:
             res = ExamPartResult(
                 label=p.label, asks=p.asks, solved=False, domain="signals",

@@ -201,3 +201,33 @@ def test_natural_language_solve_exam_wired_for_extended_laws():
     assert s_exp.all_solved is True
     assert s_exp.parts[0].values[0].value == pytest.approx(2.0, rel=1e-5)
     assert s_exp.parts[1].values[0].value == pytest.approx(math.exp(-1.0), rel=1e-5)
+
+    # Lógica Digital en texto libre (memoria, Amdahl y Hamming)
+    s_mem = solve_exam("Una memoria tiene 4096 palabras de 16 bits. Calcula los bits de dirección y la capacidad en KiB.", "digital")
+    assert s_mem.all_solved is True
+    vmem = {q.key: q.value for q in s_mem.parts[0].values}
+    assert vmem["addr_bits"] == pytest.approx(12.0) and vmem["mem_KiB"] == pytest.approx(8.0)
+
+    s_amd = solve_exam("Un programa es 80% paralelizable en 4 núcleos. Calcula la aceleración por ley de Amdahl.", "digital")
+    assert s_amd.all_solved is True and s_amd.parts[0].values[0].value == pytest.approx(2.5, rel=1e-5)
+
+    # Señales en texto libre (Shannon 2-hop, FIR Hamming 2-hop, FM Carson)
+    s_sh = solve_exam("Un canal de ancho de banda B = 1 kHz tiene SNR = 0 dB. Calcula la capacidad de Shannon C.", "signals")
+    assert s_sh.all_solved is True
+    assert any(math.isclose(q.value, 1000.0, rel_tol=1e-5) for q in s_sh.parts[0].values if isinstance(q.value, float))
+
+    s_fir = solve_exam("Un filtro FIR con ventana Hamming tiene ancho de transición ΔF = 0.1. Calcula el orden N y el retardo de grupo τ_g.", "signals")
+    assert s_fir.all_solved is True
+    vfir = {q.key: q.value for q in s_fir.parts[0].values}
+    assert vfir["N_fir"] == pytest.approx(33.0) and vfir["tau_g"] == pytest.approx(16.0)
+
+    # Aeroespacial en texto libre (Tsiolkovsky + Link Budget 3-hop P_rx -> C/N0 -> Eb/N0)
+    s_rock = solve_exam("Un cohete tiene Isp = 300 s, m0 = 1000 kg y mf = 500 kg. Calcula el impulso Δv de Tsiolkovsky.", "aerospace")
+    assert s_rock.all_solved is True
+    assert s_rock.parts[0].values[0].value == pytest.approx(300.0 * 9.80665 * math.log(2.0), rel=1e-4)
+
+    s_lnk = solve_exam("Un enlace satélite tiene EIRP = 40 dBW, FSPL = 160 dB, G_rx = 20 dBi, T_sys = 290 K y tasa Rb = 1 Mbps. Calcula P_rx, C/N0 y Eb/N0.", "aerospace")
+    assert s_lnk.all_solved is True
+    vlnk = {q.key: q.value for q in s_lnk.parts[0].values}
+    assert vlnk["Prx_dBW"] == pytest.approx(-100.0, rel=1e-5)
+    assert len(s_lnk.parts[0].steps) >= 3

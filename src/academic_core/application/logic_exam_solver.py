@@ -15,6 +15,8 @@ from academic_core.application import logic_calcs as LC
 from academic_core.application import logic_table as LT
 from academic_core.application import statement_logic as SL
 from academic_core.application.deductive_chain import Law, deduce
+from academic_core.application.exam_laws_extended import DIGITAL_LAWS_EXTENDED
+from academic_core.application.exam_laws_wave2 import MIXED_LAWS_WAVE2
 from academic_core.application.exam_solver import (
     ExamPartResult,
     ExamQuantity,
@@ -43,7 +45,7 @@ _TIMING_LAWS: tuple[Law, ...] = (
         lambda s: float(2 ** int(round(s["n_addr"]))) if 1 <= s["n_addr"] <= 48 else None),
     Law("mem_bytes", "Capacidad de memoria en bytes", ("n_words", "n_data"), "cap_bytes", "Capacidad", "B", "Cap = (2^n_dir · n_datos) / 8",
         lambda s: s["n_words"] * s["n_data"] / 8.0 if s["n_data"] > 0 else None),
-)
+) + DIGITAL_LAWS_EXTENDED + tuple(l for l in MIXED_LAWS_WAVE2 if l.id in ("amdahl", "adc_lsb", "hamming_r"))
 _CLK_MHZ_RE = re.compile(r"(\d+(?:[.,]\d+)?)\s*([GM])Hz\b", re.I)
 _GATE_NS_RE = re.compile(r"(?:puertas?\s+de\s+retardo|retardo\s+por\s+(?:puerta|nivel)|t_?gate\s*=)\s*(\d+(?:[.,]\d+)?)\s*(ps|ns)", re.I)
 
@@ -109,7 +111,47 @@ def _extract_times_ns(text: str) -> dict[str, float]:
     if gm := _GATE_NS_RE.search(text):
         val = float(gm[1].replace(",", "."))
         out["t_gate"] = val * 1e-3 if gm[2].lower() == "ps" else val
+    # Parámetros de memoria, Amdahl, ADC/DAC y Hamming desde texto libre
+    if m := re.search(r"(\d+)\s*palabras?", text, re.I):
+        out["N_words"] = float(m[1])
+    if m := re.search(r"de\s+(\d{1,2})\s*bits?\b", text, re.I):
+        out["word_bits"] = float(m[1])
+        out["N_bits"] = float(m[1])
+    if m := re.search(r"(\d+(?:[.,]\d+)?)\s*%\s*paralel", text, re.I):
+        out["p_par"] = float(m[1].replace(",", ".")) / 100.0
+    if m := re.search(r"(\d+)\s*n[uú]cleos?", text, re.I):
+        out["N_cores"] = float(m[1])
+    if m := re.search(r"V_?ref\s*=\s*(\d+(?:[.,]\d+)?)\s*V?", text, re.I):
+        out["V_ref"] = float(m[1].replace(",", "."))
+    if m := re.search(r"(\d+)\s*bits?\s+de\s+datos", text, re.I):
+        out["m_data"] = float(m[1])
     return out
+
+
+def _solve_digital_deductive_part(asks: str, ctx: dict[str, float], label: str, inherited: tuple[str, ...]) -> ExamPartResult | None:
+    low = asks.lower()
+    targets: list[str] = []
+    if re.search(r"bits?\s+de\s+direcci[oó]n|n_?addr", low):
+        targets.append("addr_bits")
+    if re.search(r"capacidad.*kib|\bkib\b", low):
+        targets.append("mem_KiB")
+    if re.search(r"amdahl|aceleraci[oó]n|speedup", low):
+        targets.append("S_amdahl")
+    if re.search(r"\blsb\b|resoluci[oó]n.*(?:adc|dac)", low):
+        targets.append("LSB_V")
+    if re.search(r"hamming|bits?\s+de\s+paridad", low):
+        targets.append("r_hamming")
+    if not targets:
+        return None
+    src = f"apartado {label})" if label else "motor"
+    ded = deduce(ctx, targets, _TIMING_LAWS, part_source=src)
+    if ded.missing or not ded.steps:
+        return None
+    summary = "; ".join(f"{q.label} = {q.formatted()}" for q in ded.quantities if q.key in ded.reached)
+    return ExamPartResult(
+        label=label, asks=asks, solved=True, domain="digital",
+        summary=summary, values=ded.quantities, steps=ded.steps, inherited=inherited,
+    )
 
 
 def _solve_timing_part(asks: str, times: dict[str, float], label: str, inherited: tuple[str, ...]) -> ExamPartResult | None:
@@ -259,7 +301,7 @@ def solve_exam_digital(text: str) -> ExamSolution:
         ctx_times.update(_extract_times_ns(p.asks))
         inh = tuple(inherited_notes)
 
-        res = _solve_timing_part(p.asks, ctx_times, p.label, inh)
+        res = _solve_timing_part(p.asks, ctx_times, p.label, inh) or _solve_digital_deductive_part(p.asks, ctx_times, p.label, inh)
         if res is None and ctx_table is not None:
             res = _solve_boolean_part(p.asks, ctx_table, p.label, inh)
         if res is None:

@@ -13,6 +13,8 @@ import re
 from decimal import Decimal
 
 from academic_core.application.deductive_chain import Law, deduce
+from academic_core.application.exam_laws_extended import AERO_LAWS_EXTENDED
+from academic_core.application.exam_laws_wave2 import MIXED_LAWS_WAVE2
 from academic_core.application.exam_solver import (
     ExamPartResult,
     ExamQuantity,
@@ -53,7 +55,7 @@ _AERO_LINK_LAWS: tuple[Law, ...] = (
         lambda s: s["P_rx"] - s["N0_dBW_Hz"]),
     Law("ebn0", "Relación energía de bit a ruido Eb/N0", ("CN0_dBHz", "R_b_bps"), "EbN0_dB", "E_b/N_0", "dB", "E_b/N_0 = C/N_0 − 10·log10(R_b)",
         lambda s: s["CN0_dBHz"] - 10.0 * math.log10(s["R_b_bps"]) if s["R_b_bps"] > 0 else None),
-)
+) + AERO_LAWS_EXTENDED + tuple(l for l in MIXED_LAWS_WAVE2 if l.id in ("orbit_a", "orbit_e", "orbit_visviva"))
 
 
 def _body(text: str) -> tuple[str, Decimal, Decimal]:
@@ -260,6 +262,45 @@ def _update_aero_ctx(text: str, ctx: dict[str, float]) -> None:
     if rm := _RB_RE.search(text):
         sc = {"": 1.0, "k": 1e3, "m": 1e6, "g": 1e9}[rm[2].lower()]
         ctx["R_b_bps"] = float(rm[1].replace(",", ".")) * sc
+        ctx["Rb_bps"] = ctx["R_b_bps"]
+    # Propulsión Tsiolkovsky y FSPL directo en texto libre
+    if m := re.search(r"I_?sp\s*=\s*(\d+(?:[.,]\d+)?)\s*s?", text, re.I):
+        ctx["Isp_s"] = float(m[1].replace(",", "."))
+    if m := re.search(r"m_?0\s*=\s*(\d+(?:[.,]\d+)?)\s*kg?", text, re.I):
+        ctx["m0_kg"] = float(m[1].replace(",", "."))
+    if m := re.search(r"m_?f\s*=\s*(\d+(?:[.,]\d+)?)\s*kg?", text, re.I):
+        ctx["mf_kg"] = float(m[1].replace(",", "."))
+    if m := re.search(r"FSPL\s*=\s*(\d+(?:[.,]\d+)?)\s*dB?", text, re.I):
+        ctx["FSPL_dB"] = float(m[1].replace(",", "."))
+    if "eirp" in ctx:
+        ctx["EIRP_dBW"] = ctx["eirp"]
+    if "grx" in ctx:
+        ctx["G_rx_dBi"] = ctx["grx"]
+
+
+def _solve_aero_extended_part(asks: str, ctx: dict[str, float], label: str, inherited: tuple[str, ...]) -> ExamPartResult | None:
+    low = asks.lower()
+    targets: list[str] = []
+    if re.search(r"tsiolkovsky|cohete|impulso\s+Δv|Δv\s+de\s+tsiolkovsky", low):
+        targets.append("dv_rocket")
+    if "FSPL_dB" in ctx:
+        if re.search(r"p_?rx|potencia\s+recibida", low):
+            targets.append("Prx_dBW")
+        if re.search(r"c/n0|c/n_0", low):
+            targets.append("CN0_dBHz")
+        if re.search(r"eb/n0|e_b/n_0", low):
+            targets.append("EbN0_dB")
+    if not targets:
+        return None
+    src = f"apartado {label})" if label else "motor"
+    ded = deduce(ctx, targets, _AERO_LINK_LAWS, part_source=src)
+    if ded.missing or not ded.steps:
+        return None
+    summary = "; ".join(f"{q.label} = {q.formatted()}" for q in ded.quantities if q.key in ded.reached)
+    return ExamPartResult(
+        label=label, asks=asks, solved=True, domain="aerospace",
+        summary=summary, values=ded.quantities, steps=ded.steps, inherited=inherited,
+    )
 
 
 def solve_exam_aero(text: str) -> ExamSolution:
@@ -275,7 +316,8 @@ def solve_exam_aero(text: str) -> ExamSolution:
         _update_aero_ctx(p.asks, ctx)
         inh = tuple(inherited_notes)
         res = (
-            _solve_hohmann_part(p.asks, ctx, body_name, mu, r_body, p.label, inh)
+            _solve_aero_extended_part(p.asks, ctx, p.label, inh)
+            or _solve_hohmann_part(p.asks, ctx, body_name, mu, r_body, p.label, inh)
             or _solve_orbit_part(p.asks, ctx, body_name, mu, r_body, p.label, inh)
             or _solve_link_part(p.asks, ctx, r_body, p.label, inh)
         )
