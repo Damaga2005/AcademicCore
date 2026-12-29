@@ -1,0 +1,278 @@
+# SPDX-License-Identifier: MIT
+"""Resolución tipo examen para Aeroespacial: cálculos previos encadenados y apartados a) -> b) -> c).
+
+Usa el motor orbital exacto en ``Decimal`` (``domain.circuits.orbital``) y cálculos de enlace RF
+verificados. Propaga altitudes, radios, velocidades, períodos y distancias entre apartados, y
+falla cerrado cuando faltan datos.
+"""
+
+from __future__ import annotations
+
+import math
+import re
+from decimal import Decimal
+
+from academic_core.application.exam_solver import (
+    ExamPartResult,
+    ExamQuantity,
+    ExamSolution,
+    ExamStep,
+    split_exam_parts,
+)
+from academic_core.domain.circuits.orbital import constants as C
+from academic_core.domain.circuits.orbital import orbit_state as OS
+from academic_core.domain.circuits.orbital.bodies import MARS, MOON
+
+_KM_RE = re.compile(r"(\d+(?:[.,]\d+)?)\s*km\b", re.I)
+_FREQ_RE = re.compile(r"(\d+(?:[.,]\d+)?)\s*([MGk])Hz\b", re.I)
+_DB_RE = re.compile(r"\b(P_?tx|EIRP|G_?tx|G_?rx)\s*=\s*([-+]?\d+(?:[.,]\d+)?)\s*(dBW|dBm|dBi|dB)?", re.I)
+_EL_RE = re.compile(r"(?:elevaci[oó]n|el)\s*(?:de|=)?\s*(\d+(?:[.,]\d+)?)\s*°?", re.I)
+_C_LIGHT = 299_792_458.0
+
+
+def _body(text: str) -> tuple[str, Decimal, Decimal]:
+    low = text.lower()
+    if "luna" in low or "lunar" in low:
+        return "Luna", MOON.mu_m3_s2, MOON.mean_radius_m
+    if "marte" in low or "marciano" in low:
+        return "Marte", MARS.mu_m3_s2, MARS.mean_radius_m
+    return "Tierra", C.EARTH_MU_M3_S2, C.EARTH_RADIUS_M
+
+
+def _extract_km_list(text: str) -> list[float]:
+    return [float(m[1].replace(",", ".")) for m in _KM_RE.finditer(text)]
+
+
+def _solve_orbit_part(asks: str, ctx: dict[str, float], body_name: str, mu: Decimal, r_body: Decimal, label: str, inherited: tuple[str, ...]) -> ExamPartResult | None:
+    low = asks.lower()
+    if not re.search(r"velocidad|per[ií]odo|semieje|excentricidad|energ[ií]a|radio orbital|[oó]rbita", low) or re.search(r"hohmann|transferencia|delta[- ]?v|Δv", low):
+        return None
+    if "h1_km" not in ctx:
+        return None
+
+    hp_km = ctx["h1_km"]
+    ha_km = ctx.get("h_a_km", hp_km)
+    if ha_km < hp_km:
+        hp_km, ha_km = ha_km, hp_km
+    rp = r_body + Decimal(str(hp_km)) * Decimal(1000)
+    ra = r_body + Decimal(str(ha_km)) * Decimal(1000)
+    el = OS.ellipse_from_apsides(rp, ra, mu, r_body)
+
+    a_km = float(el.a_m) / 1000.0
+    e_val = float(el.e)
+    vp_kms = float(el.vp_m_s) / 1000.0
+    va_kms = float(el.va_m_s) / 1000.0
+    t_min = float(el.period_s) / 60.0
+
+    ctx["r1_km"] = float(rp) / 1000.0
+    ctx["v1_kms"] = vp_kms
+    ctx["T_min"] = t_min
+
+    src = f"apartado {label})" if label else "motor"
+    steps = [
+        ExamStep(
+            title=f"Geometría orbital ({body_name})",
+            formula="r_p = R + h_p, r_a = R + h_a, a = (r_p + r_a)/2",
+            substitution=f"h_p = {hp_km:g} km, h_a = {ha_km:g} km",
+            result=f"a = {a_km:.2f} km, e = {e_val:.5f}",
+            source="cálculo previo",
+        ),
+        ExamStep(
+            title="Velocidad orbital (ecuación vis-viva)",
+            formula="v = √(μ·(2/r − 1/a))",
+            result=f"v_p = {vp_kms:.4f} km/s" + (f", v_a = {va_kms:.4f} km/s" if abs(vp_kms - va_kms) > 1e-4 else ""),
+            source=src,
+        ),
+        ExamStep(
+            title="Período orbital (3.ª ley de Kepler)",
+            formula="T = 2π·√(a³/μ)",
+            result=f"T = {t_min:.2f} min ({float(el.period_s):.1f} s)",
+            source=src,
+        ),
+    ]
+    qs = (
+        ExamQuantity("a_km", "Semieje mayor a", a_km, "km", source="cálculo previo"),
+        ExamQuantity("e", "Excentricidad e", e_val, source="cálculo previo"),
+        ExamQuantity("v_p", "Velocidad orbital", vp_kms, "km/s", source=src),
+        ExamQuantity("T_min", "Período T", t_min, "min", source=src),
+    )
+    summary = f"a = {a_km:.2f} km; v = {vp_kms:.4f} km/s; T = {t_min:.2f} min"
+    return ExamPartResult(
+        label=label, asks=asks, solved=True, domain="aerospace",
+        summary=summary, values=qs, steps=tuple(steps), inherited=inherited,
+    )
+
+
+def _solve_hohmann_part(asks: str, ctx: dict[str, float], body_name: str, mu: Decimal, r_body: Decimal, label: str, inherited: tuple[str, ...]) -> ExamPartResult | None:
+    low = asks.lower()
+    if not re.search(r"hohmann|transferencia|delta[- ]?v|Δv|impulso|maniobra", low):
+        return None
+    if not ("h1_km" in ctx and "h2_km" in ctx):
+        return None
+
+    h1_km, h2_km = ctx["h1_km"], ctx["h2_km"]
+    r1 = r_body + Decimal(str(h1_km)) * Decimal(1000)
+    r2 = r_body + Decimal(str(h2_km)) * Decimal(1000)
+    e1 = OS.ellipse_from_apsides(r1, r1, mu, r_body)
+    e2 = OS.ellipse_from_apsides(r2, r2, mu, r_body)
+    rp_t, ra_t = (r1, r2) if r1 <= r2 else (r2, r1)
+    et = OS.ellipse_from_apsides(rp_t, ra_t, mu, r_body)
+
+    v1 = float(e1.vp_m_s)
+    v2 = float(e2.vp_m_s)
+    vt1 = float(et.vp_m_s) if r1 <= r2 else float(et.va_m_s)
+    vt2 = float(et.va_m_s) if r1 <= r2 else float(et.vp_m_s)
+    dv1 = abs(vt1 - v1) / 1000.0
+    dv2 = abs(v2 - vt2) / 1000.0
+    dv_tot = dv1 + dv2
+    t_trans_min = (float(et.period_s) / 2.0) / 60.0
+
+    src = f"apartado {label})" if label else "motor"
+    steps = [
+        ExamStep(
+            title=f"Órbitas circulares inicial y destino ({body_name})",
+            formula="v_c = √(μ/r)",
+            substitution=f"h_1 = {h1_km:g} km, h_2 = {h2_km:g} km",
+            result=f"v_1 = {v1/1000:.4f} km/s, v_2 = {v2/1000:.4f} km/s",
+            source="cálculo previo",
+        ),
+        ExamStep(
+            title="Elipse de transferencia de Hohmann",
+            formula="a_t = (r_1 + r_2)/2, v_t = √(μ(2/r − 1/a_t))",
+            result=f"a_t = {float(et.a_m)/1000:.2f} km, v_t1 = {vt1/1000:.4f} km/s, v_t2 = {vt2/1000:.4f} km/s",
+            source="cálculo previo",
+        ),
+        ExamStep(
+            title="Impulsos Δv y tiempo de transferencia",
+            formula="Δv_1 = |v_t1 − v_1|, Δv_2 = |v_2 − v_t2|, t_trans = π·√(a_t³/μ)",
+            result=f"Δv_1 = {dv1:.4f} km/s, Δv_2 = {dv2:.4f} km/s, Δv_total = {dv_tot:.4f} km/s, t = {t_trans_min:.2f} min",
+            source=src,
+        ),
+    ]
+    qs = (
+        ExamQuantity("dv1_kms", "Δv_1", dv1, "km/s", source=src),
+        ExamQuantity("dv2_kms", "Δv_2", dv2, "km/s", source=src),
+        ExamQuantity("dv_total_kms", "Δv_total", dv_tot, "km/s", source=src),
+        ExamQuantity("t_trans_min", "Tiempo de transferencia", t_trans_min, "min", source=src),
+    )
+    summary = f"Δv_1 = {dv1:.4f} km/s; Δv_2 = {dv2:.4f} km/s; Δv_total = {dv_tot:.4f} km/s; t = {t_trans_min:.2f} min"
+    return ExamPartResult(
+        label=label, asks=asks, solved=True, domain="aerospace",
+        summary=summary, values=qs, steps=tuple(steps), inherited=inherited,
+    )
+
+
+def _solve_link_part(asks: str, ctx: dict[str, float], r_body: Decimal, label: str, inherited: tuple[str, ...]) -> ExamPartResult | None:
+    low = asks.lower()
+    if not re.search(r"fspl|p[eé]rdidas? en espacio libre|enlace|potencia recibida|p_?rx|distancia oblicua|slant", low):
+        return None
+    if "f_hz" not in ctx:
+        return None
+    d_m = ctx.get("d_km", 0.0) * 1000.0
+    steps: list[ExamStep] = []
+    if d_m <= 0 and "h1_km" in ctx:
+        # Distancia oblicua desde altitud h y ángulo de elevación el (por defecto cénit = 90°)
+        h_m = ctx["h1_km"] * 1000.0
+        el_deg = ctx.get("el_deg", 90.0)
+        re_m = float(r_body)
+        el_rad = math.radians(el_deg)
+        d_m = -re_m * math.sin(el_rad) + math.sqrt((re_m * math.sin(el_rad)) ** 2 + 2.0 * re_m * h_m + h_m ** 2)
+        steps.append(ExamStep(
+            title="Distancia oblicua (slant range)",
+            formula="d = −R·sin(el) + √((R·sin(el))² + 2Rh + h²)",
+            substitution=f"h = {ctx['h1_km']:g} km, el = {el_deg:g}°",
+            result=f"d = {d_m/1000:.2f} km",
+            source="cálculo previo",
+        ))
+    if d_m <= 0:
+        return None
+
+    f_hz = ctx["f_hz"]
+    lam = _C_LIGHT / f_hz
+    fspl_db = 20.0 * math.log10(4.0 * math.pi * d_m / lam)
+    src = f"apartado {label})" if label else "motor"
+    steps.append(ExamStep(
+        title="Pérdidas en espacio libre (FSPL)",
+        formula="FSPL = 20·log10(4πd/λ), λ = c/f",
+        substitution=f"d = {d_m/1000:.2f} km, f = {f_hz/1e9:.4g} GHz",
+        result=f"FSPL = {fspl_db:.2f} dB",
+        source=src,
+    ))
+    qs = [
+        ExamQuantity("d_km", "Distancia d", d_m / 1000.0, "km", source="cálculo previo"),
+        ExamQuantity("FSPL_dB", "FSPL", fspl_db, "dB", source=src),
+    ]
+    if "ptx" in ctx or "eirp" in ctx:
+        eirp = ctx.get("eirp", ctx.get("ptx", 0.0) + ctx.get("gtx", 0.0))
+        grx = ctx.get("grx", 0.0)
+        prx = eirp + grx - fspl_db
+        steps.append(ExamStep(
+            title="Potencia recibida (Friis)",
+            formula="P_rx = EIRP + G_rx − FSPL",
+            substitution=f"{eirp:g} + {grx:g} − {fspl_db:.2f}",
+            result=f"P_rx = {prx:.2f} dBW",
+            source=src,
+        ))
+        qs.append(ExamQuantity("P_rx", "P_rx", prx, "dBW", source=src))
+
+    summary = "; ".join(f"{q.label} = {q.formatted()}" for q in qs)
+    return ExamPartResult(
+        label=label, asks=asks, solved=True, domain="aerospace",
+        summary=summary, values=tuple(qs), steps=tuple(steps), inherited=inherited,
+    )
+
+
+def _update_aero_ctx(text: str, ctx: dict[str, float]) -> None:
+    kms = _extract_km_list(text)
+    low = text.lower()
+    if kms:
+        if re.search(r"distancia|slant", low) and "h1_km" in ctx:
+            ctx["d_km"] = kms[0]
+        elif len(kms) >= 2 and re.search(r"hohmann|transferencia|hasta|a\s+\d", low):
+            ctx["h1_km"], ctx["h2_km"] = kms[0], kms[1]
+        elif len(kms) >= 2 and re.search(r"perigeo|apogeo", low):
+            ctx["h1_km"], ctx["h_a_km"] = kms[0], kms[1]
+        elif "h1_km" not in ctx:
+            ctx["h1_km"] = kms[0]
+        else:
+            ctx["h2_km"] = kms[0]
+    if fm := _FREQ_RE.search(text):
+        scale = {"k": 1e3, "m": 1e6, "g": 1e9}[fm[2].lower()]
+        ctx["f_hz"] = float(fm[1].replace(",", ".")) * scale
+    if em := _EL_RE.search(text):
+        ctx["el_deg"] = float(em[1].replace(",", "."))
+    for dm in _DB_RE.finditer(text):
+        ctx[dm[1].replace("_", "").lower()] = float(dm[2].replace(",", "."))
+
+
+def solve_exam_aero(text: str) -> ExamSolution:
+    """Resuelve un ejercicio de Aeroespacial (uno o varios apartados encadenados) con traza paso a paso."""
+    stem, found_parts = split_exam_parts(text)
+    body_name, mu, r_body = _body(text)
+    ctx: dict[str, float] = {}
+    _update_aero_ctx(stem or text, ctx)
+    inherited_notes: list[str] = [f"Cuerpo: {body_name}"]
+
+    results: list[ExamPartResult] = []
+    for p in found_parts:
+        _update_aero_ctx(p.asks, ctx)
+        inh = tuple(inherited_notes)
+        res = (
+            _solve_hohmann_part(p.asks, ctx, body_name, mu, r_body, p.label, inh)
+            or _solve_orbit_part(p.asks, ctx, body_name, mu, r_body, p.label, inh)
+            or _solve_link_part(p.asks, ctx, r_body, p.label, inh)
+        )
+        if res is None:
+            res = ExamPartResult(
+                label=p.label, asks=p.asks, solved=False, domain="aerospace",
+                inherited=inh, error="No se pudo resolver este apartado en el motor Aeroespacial.",
+            )
+        else:
+            for q in res.values[:3]:
+                inherited_notes.append(f"{q.label} = {q.formatted()}")
+        results.append(res)
+
+    return ExamSolution("aerospace", tuple(results))
+
+
+__all__ = ["solve_exam_aero"]

@@ -1,0 +1,244 @@
+# SPDX-License-Identifier: MIT
+"""Resolución tipo examen para Señales y Sistemas: cálculos previos y apartados a) -> b) -> c).
+
+Usa los motores reales de ``application.discrete_system`` y ``application.sampling_study``
+(junto a ``statement_signals``). Propaga el sistema discreto (y[n], h[n], H(z)) y los
+parámetros de muestreo entre apartados. Si un apartado no se puede resolver, falla cerrado.
+"""
+
+from __future__ import annotations
+
+import math
+import re
+
+from academic_core.application import discrete_system as DS
+from academic_core.application import sampling_study as SS
+from academic_core.application.exam_solver import (
+    ExamPartResult,
+    ExamQuantity,
+    ExamSolution,
+    ExamStep,
+    split_exam_parts,
+)
+
+_SYS_RE = re.compile(r"((?:y\[n\]|h\[n\]|H\(z\))\s*=\s*(?:\.(?=\d)|[^.;?\n])+)")
+_INP_RE = re.compile(r"(x\[n\]\s*=\s*(?:\.(?=\d)|[^.;?\n])+)")
+_HZ_RE = re.compile(r"(\d+(?:[.,]\d+)?)\s*([kKM]?)[hH][zZ]\b")
+_BITS_RE = re.compile(r"\b(\d{1,2})\s*bits?\b", re.I)
+_CHAN_RE = re.compile(r"\b(\d{1,2})\s*canal(?:es)?\b|\b(est[eé]reo|mono)\b", re.I)
+_HZ_SCALE = {"": 1.0, "k": 1e3, "K": 1e3, "M": 1e6}
+
+
+def _fmt_hz(hz: float) -> tuple[float, str]:
+    if hz >= 1e6:
+        return hz / 1e6, "MHz"
+    if hz >= 1e3:
+        return hz / 1e3, "kHz"
+    return hz, "Hz"
+
+
+def _solve_discrete_part(asks: str, sys_expr: str, label: str, inherited: tuple[str, ...]) -> ExamPartResult | None:
+    low = asks.lower()
+    im = _INP_RE.search(asks)
+    inp_expr = im[1].split("=", 1)[1].strip() if im else ""
+    st = DS.study(sys_expr, inp_expr)
+    if st.error:
+        return None
+
+    src = f"apartado {label})" if label else "motor"
+    steps: list[ExamStep] = []
+    qs: list[ExamQuantity] = []
+
+    props = {p["name"]: p for p in st.properties}
+    # Paso previo siempre disponible: función de transferencia / polos y propiedades
+    if st.formulas:
+        hz_txt = "; ".join(f"{f['name']}: {f['text']}" for f in st.formulas[:2] if isinstance(f, dict) and f.get("text"))
+        if hz_txt:
+            steps.append(ExamStep(title="Representación del sistema", formula=sys_expr, result=hz_txt, source="cálculo previo"))
+
+    if re.search(r"estab|bibo|causal|lineal|invariante|fase|polo|cero|h\(z\)|transferencia|propiedad", low):
+        for name in ("Linealidad", "Invariancia", "Causalidad", "Estabilidad"):
+            if name in props:
+                p = props[name]
+                steps.append(ExamStep(title=name, substitution=p.get("why", ""), result=p.get("answer", ""), source=src))
+                qs.append(ExamQuantity(name.lower(), name, p.get("answer", ""), source=src))
+
+    if re.search(r"impuls|h\[n\]|respuesta al impulso", low):
+        h_lines = st.plots.get("h") or []
+        if h_lines:
+            h0 = h_lines[0]
+            pairs = [f"h[{int(round(n))}]={v:.4g}" for n, v in list(zip(h0.x, h0.y))[:6]]
+            h_txt = ", ".join(pairs)
+            steps.append(ExamStep(title="Respuesta impulsional h[n]", formula=sys_expr, result=h_txt, source=src))
+            qs.append(ExamQuantity("h_n", "h[n] (primeras muestras)", h_txt, source=src))
+
+    if re.search(r"frecuenc|m[oó]dulo|ganancia|h\(e|dc|continua|nyquist|bode|filtro|paso", low):
+        size_lines = st.plots.get("size") or []
+        if size_lines:
+            sl = size_lines[0]
+            i0 = min(range(len(sl.x)), key=lambda i: abs(sl.x[i]))
+            ipi = min(range(len(sl.x)), key=lambda i: abs(sl.x[i] - math.pi))
+            g0, gpi = sl.y[i0], sl.y[ipi]
+            steps.append(ExamStep(
+                title="Respuesta en frecuencia |H(e^{jω})|",
+                formula="Evaluación en ω = 0 (DC) y ω = π (Nyquist)",
+                result=f"|H(e^j0)| = {g0:.4g}, |H(e^jπ)| = {gpi:.4g}",
+                source=src,
+            ))
+            qs.append(ExamQuantity("H_dc", "|H(e^j0)|", g0, source=src))
+            qs.append(ExamQuantity("H_nyq", "|H(e^jπ)|", gpi, source=src))
+
+    if inp_expr and not st.output_error:
+        out_txt = "; ".join(str(x) for x in st.output[:3]) if st.output else "Salida calculada"
+        steps.append(ExamStep(title=f"Salida para x[n] = {inp_expr}", formula=sys_expr, result=out_txt, source=src))
+        qs.append(ExamQuantity("y_n", "Salida y[n]", out_txt, source=src))
+
+    if not qs:
+        # Si no coincidió una pregunta específica pero sí hay estudio válido, devolver propiedades + H(0)
+        for name in ("Causalidad", "Estabilidad"):
+            if name in props:
+                qs.append(ExamQuantity(name.lower(), name, props[name].get("answer", ""), source=src))
+                steps.append(ExamStep(title=name, substitution=props[name].get("why", ""), result=props[name].get("answer", ""), source=src))
+
+    if not qs:
+        return None
+    summary = "; ".join(f"{q.label} = {q.formatted()}" for q in qs[:4])
+    return ExamPartResult(
+        label=label, asks=asks, solved=True, domain="signals",
+        summary=summary, values=tuple(qs), steps=tuple(steps), inherited=inherited,
+    )
+
+
+def _solve_sampling_part(asks: str, ctx: dict[str, float], label: str, inherited: tuple[str, ...]) -> ExamPartResult | None:
+    low = asks.lower()
+    if not re.search(r"nyquist|muestre|alias|bit ?rate|tasa de bits|bits por segundo|bps|frecuencia m[ií]nima", low):
+        return None
+
+    steps: list[ExamStep] = []
+    qs: list[ExamQuantity] = []
+    src = f"apartado {label})" if label else "motor"
+
+    if re.search(r"nyquist|m[ií]nima", low) and "f_max_hz" in ctx:
+        f_max = ctx["f_max_hz"]
+        f_nyq = 2.0 * f_max
+        ctx["f_nyq_hz"] = f_nyq
+        val, u = _fmt_hz(f_nyq)
+        steps.append(ExamStep(
+            title="Frecuencia mínima de Nyquist",
+            formula="f_N = 2 · f_max",
+            substitution=f"2 · {f_max:g} Hz",
+            result=f"f_N = {val:.4g} {u}",
+            source=src,
+        ))
+        qs.append(ExamQuantity("f_nyq", "f_Nyquist", val, u, source=src))
+
+    if re.search(r"alias|solap|aparec", low) and "f_max_hz" in ctx and "f_m_hz" in ctx:
+        f0, fm = ctx["f_max_hz"], ctx["f_m_hz"]
+        out = SS.tones(f"cos(2π·{f0:g}t)", f"{fm:g}", "Hz")
+        if not out.error:
+            # Frecuencia alias plegada a [0, fm/2]
+            rem = f0 % fm
+            alias_hz = fm - rem if rem > fm / 2.0 else rem
+            val, u = _fmt_hz(alias_hz)
+            steps.append(ExamStep(
+                title="Plegado espectral (aliasing)",
+                formula="f_alias = |f_0 − k·f_m| ∈ [0, f_m/2]",
+                substitution=f"f_0 = {f0:g} Hz, f_m = {fm:g} Hz",
+                result=f"f_alias = {val:.4g} {u}",
+                source=src,
+            ))
+            qs.append(ExamQuantity("f_alias", "f_alias", val, u, source=src))
+
+    if re.search(r"bit ?rate|tasa|bits por segundo|bps", low) and "n_bits" in ctx:
+        fm = ctx.get("f_m_hz") or ctx.get("f_nyq_hz") or (2.0 * ctx["f_max_hz"] if "f_max_hz" in ctx else None)
+        if fm is not None:
+            if "f_m_hz" not in ctx and "f_nyq_hz" not in ctx and "f_max_hz" in ctx:
+                steps.append(ExamStep(
+                    title="Frecuencia mínima de muestreo (Nyquist)",
+                    formula="f_m = 2 · f_max",
+                    substitution=f"2 · {ctx['f_max_hz']:g} Hz",
+                    result=f"f_m = {fm:g} Hz",
+                    source="cálculo previo",
+                ))
+            ch = int(ctx.get("channels", 1))
+            nb = int(ctx["n_bits"])
+            rb = fm * nb * ch
+            if rb >= 1e6:
+                val, u = rb / 1e6, "Mbps"
+            elif rb >= 1e3:
+                val, u = rb / 1e3, "kbps"
+            else:
+                val, u = rb, "bps"
+            steps.append(ExamStep(
+                title="Tasa de bits (bit rate)",
+                formula="R_b = f_m · N_bits · canales",
+                substitution=f"{fm:g} Hz · {nb} bits · {ch}",
+                result=f"R_b = {val:.4g} {u}",
+                source=src,
+            ))
+            qs.append(ExamQuantity("R_b", "Tasa de bits", val, u, source=src))
+
+    if not qs:
+        return None
+    summary = "; ".join(f"{q.label} = {q.formatted()}" for q in qs)
+    return ExamPartResult(
+        label=label, asks=asks, solved=True, domain="signals",
+        summary=summary, values=tuple(qs), steps=tuple(steps), inherited=inherited,
+    )
+
+
+def _update_sampling_ctx(text: str, ctx: dict[str, float]) -> None:
+    low = text.lower()
+    for m in _HZ_RE.finditer(text):
+        hz = float(m[1].replace(",", ".")) * _HZ_SCALE[m[2]]
+        before = low[max(0, m.start() - 35):m.start()]
+        if re.search(r"muestre|f_?m|f_?s", before):
+            ctx["f_m_hz"] = hz
+        elif "f_max_hz" not in ctx:
+            ctx["f_max_hz"] = hz
+        else:
+            ctx["f_m_hz"] = hz
+    if bm := _BITS_RE.search(text):
+        ctx["n_bits"] = float(bm[1])
+    if cm := _CHAN_RE.search(text):
+        if cm[1]:
+            ctx["channels"] = float(cm[1])
+        elif cm[2]:
+            ctx["channels"] = 2.0 if "est" in cm[2].lower() else 1.0
+
+
+def solve_exam_signals(text: str) -> ExamSolution:
+    """Resuelve un ejercicio de Señales y Sistemas (uno o varios apartados encadenados) con traza paso a paso."""
+    stem, found_parts = split_exam_parts(text)
+    sm = _SYS_RE.search(stem or text)
+    sys_expr = sm[1].strip() if sm else ""
+    ctx: dict[str, float] = {}
+    _update_sampling_ctx(stem or text, ctx)
+    inherited_notes: list[str] = [sys_expr] if sys_expr else []
+
+    results: list[ExamPartResult] = []
+    for p in found_parts:
+        if lm := _SYS_RE.search(p.asks):
+            sys_expr = lm[1].strip()
+        _update_sampling_ctx(p.asks, ctx)
+        inh = tuple(inherited_notes)
+
+        res: ExamPartResult | None = None
+        if sys_expr:
+            res = _solve_discrete_part(p.asks, sys_expr, p.label, inh)
+        if res is None:
+            res = _solve_sampling_part(p.asks, ctx, p.label, inh)
+        if res is None:
+            res = ExamPartResult(
+                label=p.label, asks=p.asks, solved=False, domain="signals",
+                inherited=inh, error="No se pudo resolver este apartado en el motor de Señales y Sistemas.",
+            )
+        else:
+            for q in res.values[:3]:
+                inherited_notes.append(f"{q.label} = {q.formatted()}")
+        results.append(res)
+
+    return ExamSolution("signals", tuple(results))
+
+
+__all__ = ["solve_exam_signals"]

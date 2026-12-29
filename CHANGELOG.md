@@ -2,8 +2,17 @@
 
 Historial resumido de AcademicCore. El detalle completo de commits históricos anteriores se conserva en `git log`.
 
-## 2026-12-29 — Calculadoras ADC/REBT, IA local en QML (Digital/Señales), validación Regla 11 ETSETB y correcciones QML/Física
+## 2026-12-29 — Resolución tipo examen en los 6 laboratorios, calculadoras ADC/REBT, IA local en QML y validación ETSETB
 
+- **Resolución tipo examen (cálculos previos + apartados encadenados `a) -> b) -> c)`) en los 6 laboratorios**:
+  - Núcleo común `application/exam_solver.py` (`ExamStep`, `ExamQuantity`, `ExamPartResult`, `ExamSolution`, `solve_exam(text, domain="auto")`, soporte de hipótesis locales *override* y comportamiento *fail-closed* por apartado).
+  - **Física** (`application/physics_parts.py`): `solve_exam_physics` con deducción multi-paso entre temas (puentes cinemática/energía/Ohm/ondas) y encadenado de apartados.
+  - **Matemáticas** (`application/math_exam_solver.py`): `solve_exam_math` con pasos previos en recta tangente/normal (`f(x0) -> f'(x) -> m -> recta`), extremos y clasificación (`f' -> raíces -> f''`) e integrales encadenadas por contexto simbólico.
+  - **Circuitos** (`application/circuit_exam_solver.py`): `solve_exam_circuits` con cadenas multi-paso (`Vin, R1, R2 -> Vth (divisor) + Rth (serie-paralelo) -> thevenin-carga / máxima potencia`; RF `Z0, ZL -> Γ_L -> ROE/VSWR y pérdidas de retorno`) y respaldo `statement_tools`.
+  - **Lógica digital** (`application/logic_exam_solver.py`): `solve_exam_digital` con cadena booleana (`tabla -> canónica -> Quine-McCluskey/Petrick SOP/POS -> riesgos estáticos`) y cadena temporal (`t_cq + t_comb + t_setup -> T_min -> f_max + margen hold`).
+  - **Señales y Sistemas** (`application/signals_exam_solver.py`): `solve_exam_signals` con encadenado en sistemas discretos (`H(z)/causalidad/BIBO -> h[n] -> |H(e^{jω})| -> salida y[n]`) y muestreo (`f_max -> f_Nyquist -> alias / bit rate`).
+  - **Aeroespacial** (`application/aero_exam_solver.py`): `solve_exam_aero` con encadenado orbital (`h -> a, e, v, T`), transferencia de Hohmann (`v1, v2 -> a_t -> Δv1, Δv2, Δv_total, t_trans`) y enlace RF (`h, el -> slant range -> FSPL -> P_rx`).
+  - Suite de pruebas en `tests/test_exam_solver_all_labs.py` (7/7 en los 6 laboratorios + *fail-closed*).
 - **Enunciado → calculadora (`statement_tools.py`)**: añadidas las 5 recetas pendientes — ciclo de trabajo buck/boost sin componentes, `mos-q` por `K`, coeficiente de reflexión `Gamma_L` (`rebotes`), código digital de ADC (`calc_adc` con `vin` opcional) y nueva calculadora de caída de tensión en cable REBT (`caida-cable` en `circuit_tool_adapters_power.py` / `circuit_tool_power.py`; `tests/test_statement_tools.py`: 64/64).
 - **IA local conectada en pantallas QML de Digital y Señales**: `DigitalReader` expuesto en `LogicTableBridge` + `SecondNote` en `LogicTable.qml`, y `SignalsReader` expuesto en `DiscreteBridge` + `SecondNote` en `Signals.qml` (`LabReader` con `other` y `show()`; `tests/test_statement_ai_labs.py`: 9/9).
 - **Validación Regla 11 con exámenes oficiales resueltos**:

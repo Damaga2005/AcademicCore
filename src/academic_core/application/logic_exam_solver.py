@@ -1,0 +1,241 @@
+# SPDX-License-Identifier: MIT
+"""Resolución tipo examen para Lógica digital: cálculos previos encadenados y apartados a) -> b) -> c).
+
+Usa los motores reales de ``application.logic_table``, ``application.logic_calcs`` y
+``application.statement_logic``. Propaga tablas de verdad, expresiones booleanas y parámetros
+temporales entre apartados, y falla cerrado si un apartado no se puede resolver con seguridad.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+
+from academic_core.application import logic_calcs as LC
+from academic_core.application import logic_table as LT
+from academic_core.application import statement_logic as SL
+from academic_core.application.exam_solver import (
+    ExamPartResult,
+    ExamQuantity,
+    ExamSolution,
+    ExamStep,
+    split_exam_parts,
+)
+from academic_core.errors import AcademicCoreError
+
+_MINTERMS_RE = re.compile(r"(?:Σ|sum|m)\s*m?\s*\(\s*([\d,\s]+)\s*\)", re.I)
+_DONTCARE_RE = re.compile(r"(?:d|Σd|x)\s*\(\s*([\d,\s]+)\s*\)", re.I)
+_EXPR_RE = re.compile(r"\b([A-Za-z]\w*)\s*=\s*([A-Za-z0-9_'~·*+()!\s]+)")
+_TIME_NS = re.compile(
+    r"\b(t_?(?:cq|co|su|setup|h|hold|comb|pd|skew|cd))\s*=\s*(\d+(?:[.,]\d+)?)\s*(ps|ns|us|µs|ms)?",
+    re.I,
+)
+_TIME_SCALE_NS = {"ps": 1e-3, "ns": 1.0, "us": 1e3, "µs": 1e3, "ms": 1e6, "": 1.0}
+
+
+def _parse_int_list(raw: str) -> list[int]:
+    return [int(x) for x in re.findall(r"\d+", raw)]
+
+
+def _extract_table(text: str) -> LT.Table | None:
+    """Extrae una tabla de verdad a partir de Σm(...) [+ d(...)] o de una expresión booleana."""
+    mm = _MINTERMS_RE.search(text)
+    if mm:
+        ones = set(_parse_int_list(mm[1]))
+        dm = _DONTCARE_RE.search(text)
+        dcs = set(_parse_int_list(dm[1])) if dm else set()
+        top = max(ones | dcs, default=0)
+        nvars = max(2, (top).bit_length())
+        if nvars > 6:
+            return None
+        names = tuple(chr(ord("A") + i) for i in range(nvars))
+        bits = "".join("1" if i in ones else "X" if i in dcs else "0" for i in range(1 << nvars))
+        return LT.Table(names, (("F", bits),), ("",), ())
+
+    for em in _EXPR_RE.finditer(text):
+        lhs, rhs = em[1], em[2].strip()
+        if lhs.lower() in ("t_cq", "t_co", "t_su", "t_setup", "t_h", "t_hold", "t_comb", "t_pd", "t_skew", "f", "y", "z", "d0", "d1", "y0", "y1", "y2") and re.search(r"[+·'*~]", rhs):
+            try:
+                return LT.read(rhs)
+            except AcademicCoreError:
+                continue
+    return None
+
+
+def _extract_times_ns(text: str) -> dict[str, float]:
+    out: dict[str, float] = {}
+    for m in _TIME_NS.finditer(text):
+        raw_k = m[1].lower().replace("_", "")
+        val = float(m[2].replace(",", ".")) * _TIME_SCALE_NS[(m[3] or "ns").lower()]
+        if raw_k in ("tcq", "tco"):
+            out["t_cq"] = val
+        elif raw_k in ("tsu", "tsetup"):
+            out["t_setup"] = val
+        elif raw_k in ("th", "thold"):
+            out["t_hold"] = val
+        elif raw_k in ("tcomb", "tpd"):
+            out["t_comb"] = val
+        elif raw_k == "tcd":
+            out["t_cd"] = val
+        elif raw_k == "tskew":
+            out["t_skew"] = val
+    return out
+
+
+def _solve_timing_part(asks: str, times: dict[str, float], label: str, inherited: tuple[str, ...]) -> ExamPartResult | None:
+    low = asks.lower()
+    if not re.search(r"f_?max|frecuencia\s+m[aá]xima|per[ií]odo\s+m[ií]nimo|t_?min|setup|hold|margen|temporizaci[oó]n", low):
+        return None
+    if not all(k in times for k in ("t_cq", "t_comb", "t_setup")):
+        return None
+
+    t_cq, t_comb, t_su = times["t_cq"], times["t_comb"], times["t_setup"]
+    t_skew = times.get("t_skew", 0.0)
+    t_min_ns = t_cq + t_comb + t_su + t_skew
+    if t_min_ns <= 0:
+        return None
+    f_max_mhz = 1000.0 / t_min_ns
+    src = f"apartado {label})" if label else "motor"
+
+    steps = [
+        ExamStep(
+            title="Período mínimo de reloj (camino crítico)",
+            formula="T_min = t_cq + t_comb + t_setup + t_skew",
+            substitution=f"{t_cq:g} + {t_comb:g} + {t_su:g} + {t_skew:g} ns",
+            result=f"T_min = {t_min_ns:.4g} ns",
+            source="cálculo previo" if re.search(r"f_?max|frecuencia", low) else src,
+        ),
+        ExamStep(
+            title="Frecuencia máxima de reloj",
+            formula="f_max = 1 / T_min",
+            substitution=f"1 / ({t_min_ns:.4g} ns)",
+            result=f"f_max = {f_max_mhz:.4g} MHz",
+            source=src,
+        ),
+    ]
+    qs = [
+        ExamQuantity("T_min", "T_min", t_min_ns, "ns", source="cálculo previo"),
+        ExamQuantity("f_max", "f_max", f_max_mhz, "MHz", source=src),
+    ]
+    if "t_hold" in times:
+        t_cd = times.get("t_cd", t_comb)
+        margin = t_cq + t_cd - times["t_hold"] - t_skew
+        ok = margin >= 0
+        steps.append(ExamStep(
+            title="Comprobación de tiempo de mantenimiento (hold)",
+            formula="t_cq + t_cd − t_hold − t_skew ≥ 0",
+            substitution=f"{t_cq:g} + {t_cd:g} − {times['t_hold']:g} − {t_skew:g} = {margin:.4g} ns",
+            result="Cumple hold" if ok else "Violación de hold",
+            source=src,
+        ))
+        qs.append(ExamQuantity("hold_margin", "Margen hold", margin, "ns", source=src))
+
+    summary = "; ".join(f"{q.label} = {q.formatted()}" for q in qs)
+    return ExamPartResult(
+        label=label, asks=asks, solved=True, domain="digital",
+        summary=summary, values=tuple(qs), steps=tuple(steps), inherited=inherited,
+    )
+
+
+def _solve_boolean_part(asks: str, table: LT.Table, label: str, inherited: tuple[str, ...]) -> ExamPartResult | None:
+    low = asks.lower()
+    if not re.search(r"tabla|can[oó]nic|minterm|maxterm|sop|pos|suma de productos|producto de sumas|minim|simplif|karnaugh|riesgo|glitch|azares?|est[aá]tic|nand|nor", low):
+        return None
+    study = LT.study(table)
+    src = f"apartado {label})" if label else "motor"
+    steps: list[ExamStep] = [
+        ExamStep(
+            title="Tabla de verdad y forma canónica",
+            formula=f"Variables: {', '.join(table.names)}",
+            result=f"{study.sigma} · {study.pi}".strip(" ·"),
+            source="cálculo previo",
+        )
+    ]
+    qs: list[ExamQuantity] = [
+        ExamQuantity("sigma", "Minterms", study.sigma, source="cálculo previo"),
+        ExamQuantity("pi", "Maxterms", study.pi, source="cálculo previo"),
+    ]
+
+    want_pos = bool(re.search(r"\bpos\b|producto de sumas|\bnor\b", low))
+    want_hazards = bool(re.search(r"riesgo|glitch|azar", low))
+    form_key = "pos" if want_pos and "pos" in study.forms else "sop"
+    form = study.forms.get(form_key)
+    if form and form.answers:
+        ans = form.answers[0]
+        steps.append(ExamStep(
+            title=f"Minimización exacta ({form_key.upper()} — Quine-McCluskey + Petrick)",
+            formula=form.seal,
+            result=f"F = {ans.text} ({len(ans.groups)} términos, {ans.literals} literales)",
+            source=src,
+        ))
+        qs.append(ExamQuantity(form_key, f"Mínima {form_key.upper()}", ans.text, source=src))
+        if want_hazards:
+            glitches = form.glitches[0] if form.glitches else ()
+            cures = form.cures[0] if form.cures else ()
+            g_txt = f"{len(glitches)} riesgo(s) estático(s)" if glitches else "Sin riesgos estáticos"
+            if cures:
+                g_txt += f"; término(s) de consenso: {', '.join(str(c) for c in cures)}"
+            steps.append(ExamStep(title="Análisis de riesgos estáticos", result=g_txt, source=src))
+            qs.append(ExamQuantity("hazards", "Riesgos estáticos", g_txt, source=src))
+
+    summary = "; ".join(f"{q.label} = {q.formatted()}" for q in qs[-2:])
+    return ExamPartResult(
+        label=label, asks=asks, solved=True, domain="digital",
+        summary=summary, values=tuple(qs), steps=tuple(steps), inherited=inherited,
+    )
+
+
+def solve_exam_digital(text: str) -> ExamSolution:
+    """Resuelve un ejercicio de Lógica digital (uno o varios apartados encadenados) con traza paso a paso."""
+    stem, found_parts = split_exam_parts(text)
+    ctx_table = _extract_table(stem or text)
+    ctx_times = _extract_times_ns(stem or text)
+    inherited_notes: list[str] = []
+    if ctx_table is not None:
+        inherited_notes.append(f"Tabla {', '.join(ctx_table.names)}")
+
+    results: list[ExamPartResult] = []
+    for p in found_parts:
+        local_table = _extract_table(p.asks)
+        if local_table is not None:
+            ctx_table = local_table
+        ctx_times.update(_extract_times_ns(p.asks))
+        inh = tuple(inherited_notes)
+
+        res = _solve_timing_part(p.asks, ctx_times, p.label, inh)
+        if res is None and ctx_table is not None:
+            res = _solve_boolean_part(p.asks, ctx_table, p.label, inh)
+        if res is None:
+            # Respaldo: statement_logic -> logic_calcs
+            for cand in (p.asks, p.text):
+                entries = list(SL.entries(cand))
+                if not entries:
+                    continue
+                target = entries[0].target
+                if target.startswith("tell:digital|"):
+                    tool, raw_vals = json.loads(target.removeprefix("tell:digital|"))
+                    out = LC.run(tool, json.loads(raw_vals))
+                    if not out.error:
+                        src = f"apartado {p.label})" if p.label else "motor"
+                        qs = tuple(ExamQuantity(f"r_{i}", r["label"], r["value"], source=src) for i, r in enumerate(out.rows[:6]))
+                        steps = tuple(ExamStep(title=tool, result=f"{q.label} = {q.formatted()}", source=src) for q in qs)
+                        res = ExamPartResult(
+                            label=p.label, asks=p.asks, solved=True, domain="digital",
+                            summary="; ".join(f"{q.label} = {q.formatted()}" for q in qs[:3]),
+                            values=qs, steps=steps, inherited=inh,
+                        )
+                        break
+        if res is None:
+            res = ExamPartResult(
+                label=p.label, asks=p.asks, solved=False, domain="digital",
+                inherited=inh, error="No se pudo resolver este apartado en el motor de Lógica digital.",
+            )
+        else:
+            for q in res.values[:3]:
+                inherited_notes.append(f"{q.label} = {q.formatted()}")
+        results.append(res)
+
+    return ExamSolution("digital", tuple(results))
+
+
+__all__ = ["solve_exam_digital"]

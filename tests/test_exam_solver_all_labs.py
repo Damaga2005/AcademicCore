@@ -1,0 +1,190 @@
+# SPDX-License-Identifier: MIT
+"""Pruebas de resolución tipo examen (cálculos previos + apartados a)->b)->c)) en los 6 laboratorios.
+
+Valida que cada motor:
+1. Deduzca cálculos previos dentro de un mismo apartado y entregue el paso a paso completo.
+2. Encadene resultados verificados entre apartados a) -> b) -> c).
+3. Falle cerrado cuando faltan datos o un apartado no se puede resolver.
+"""
+
+from __future__ import annotations
+
+import math
+
+import pytest
+
+from academic_core.application.exam_solver import solve_exam
+
+
+def test_physics_chained_parts_and_multistep():
+    text = (
+        "Se deja caer una piedra de 2 kg desde una torre durante 3 s. "
+        "a) ¿Qué velocidad final alcanza y desde qué altura cayó? "
+        "b) ¿Cuál es su energía cinética al llegar al suelo?"
+    )
+    sol = solve_exam(text, "physics")
+    assert sol.domain == "physics"
+    assert len(sol.parts) == 2
+    assert sol.parts[0].solved is True
+    assert sol.parts[1].solved is True
+    assert sol.parts[1].inherited  # heredó v = 29,4 m/s del apartado a)
+    vals_a = {q.key: q.value for q in sol.parts[0].values}
+    assert vals_a["velocidad_final_m_s"] == pytest.approx(29.4, rel=1e-3)
+    assert vals_a["altura_en_caida_m"] == pytest.approx(44.1, rel=1e-3)
+    vals_b = {q.key: q.value for q in sol.parts[1].values}
+    # E_k = 0.5 * 2 * 29.4^2 = 864.36 J
+    assert vals_b["energia_cinetica_J"] == pytest.approx(0.5 * 2.0 * 29.4**2, rel=1e-3)
+    assert len(sol.parts[0].steps) >= 2
+
+
+def test_maths_multistep_tangent_and_chained_extrema():
+    text = (
+        "Dada la función f(x) = x^3 - 3*x^2 + 2. "
+        "a) Calcula la recta tangente en x = 2. "
+        "b) Halla los extremos relativos y clasifícalos. "
+        "c) Calcula la integral definida entre 0 y 2."
+    )
+    sol = solve_exam(text, "maths")
+    assert sol.all_solved is True
+    assert len(sol.parts) == 3
+
+    # Apartado a): f(2) = -2, f'(x) = 3x^2 - 6x, m = f'(2) = 0 -> y = -2
+    pa = sol.by_label("a")
+    assert pa is not None and len(pa.steps) >= 4
+    assert any(st.source == "cálculo previo" for st in pa.steps)
+    va = {q.key: q.value for q in pa.values}
+    assert va["y0"] == pytest.approx(-2.0)
+    assert va["m"] == pytest.approx(0.0)
+    assert "-2" in str(va["recta"])
+
+    # Apartado b): puntos críticos x=0 (máximo, f(0)=2) y x=2 (mínimo, f(2)=-2)
+    pb = sol.by_label("b")
+    assert pb is not None and pb.inherited
+    assert "máximo local" in pb.summary and "mínimo local" in pb.summary
+
+    # Apartado c): ∫_0^2 (x^3 - 3x^2 + 2) dx = [x^4/4 - x^3 + 2x]_0^2 = 4 - 8 + 4 = 0
+    pc = sol.by_label("c")
+    assert pc is not None and pc.inherited
+    assert "0" in pc.summary
+
+
+def test_circuits_thevenin_multistep_and_rf_chain():
+    # Un mismo apartado requiere 2 cálculos previos (Vth con divisor y Rth con paralelo) antes de P_max
+    text_th = (
+        "Un divisor resistivo tiene Vin = 12 V, R1 = 4 kΩ y R2 = 4 kΩ. "
+        "a) Halla el equivalente de Thévenin y la máxima potencia que puede entregar a una carga."
+    )
+    sol_th = solve_exam(text_th, "circuits")
+    assert sol_th.all_solved is True
+    pa = sol_th.parts[0]
+    assert any(st.source == "cálculo previo" for st in pa.steps)
+    keys = {q.key for q in pa.values}
+    assert {"Vth", "Rth"}.issubset(keys)
+
+    # Encadenado RF: a) Gamma_L -> b) ROE (VSWR) y pérdidas de retorno
+    text_rf = (
+        "Una línea de transmisión tiene Z0 = 50 Ω y carga ZL = 100 Ω. "
+        "a) Calcula el coeficiente de reflexión en la carga. "
+        "b) Calcula la ROE (VSWR) y las pérdidas de retorno en dB."
+    )
+    sol_rf = solve_exam(text_rf, "circuits")
+    assert sol_rf.all_solved is True
+    assert sol_rf.parts[1].inherited
+    vb = {q.key: q.value for q in sol_rf.parts[1].values}
+    # Gamma = 1/3 -> ROE = (1 + 1/3)/(1 - 1/3) = 2.0; RL = -20*log10(1/3) = 9.5424 dB
+    assert vb["ROE"] == pytest.approx(2.0, rel=1e-3)
+    assert vb["RL_dB"] == pytest.approx(9.5424, rel=1e-3)
+
+
+def test_digital_chained_boolean_etsetb_and_timing():
+    # Problema real ETSETB DD QT26 P1a (CLZ4 Y1 = Σm(1,2,3)) en varios apartados seguidos
+    text_bool = (
+        "Sea la función booleana F = Σm(1, 2, 3) de 4 variables. "
+        "a) Obtén la forma mínima en suma de productos (SOP). "
+        "b) Analiza los riesgos estáticos de la expresión mínima."
+    )
+    sol = solve_exam(text_bool, "digital")
+    assert sol.all_solved is True
+    assert len(sol.parts) == 2
+    assert any(st.source == "cálculo previo" for st in sol.parts[0].steps)
+    assert sol.parts[1].inherited
+    assert any(q.key == "hazards" for q in sol.parts[1].values)
+
+    # Cadena temporal: t_cq + t_comb + t_setup -> T_min (previo) -> f_max + comprobación hold
+    text_time = (
+        "Un circuito síncrono tiene t_cq = 2 ns, t_comb = 6 ns, t_setup = 2 ns y t_hold = 1 ns. "
+        "Calcula la frecuencia máxima de reloj y comprueba si cumple el tiempo de hold."
+    )
+    sol_t = solve_exam(text_time, "digital")
+    assert sol_t.all_solved is True
+    vt = {q.key: q.value for q in sol_t.parts[0].values}
+    assert vt["T_min"] == pytest.approx(10.0)
+    assert vt["f_max"] == pytest.approx(100.0)
+    assert vt["hold_margin"] == pytest.approx(7.0)
+
+
+def test_signals_chained_discrete_etsetb_and_sampling():
+    # ETSETB SST Parcial 1 2022 Eje 1e: sistema en cascada y[n] = y[n-1] - 0.25*y[n-2] + x[n]
+    text_sys = (
+        "Dado el sistema discreto y[n] = y[n-1] - 0.25*y[n-2] + x[n]. "
+        "a) Estudia su causalidad y estabilidad BIBO. "
+        "b) Obtén la respuesta impulsional h[n]. "
+        "c) Calcula la ganancia en continua |H(e^j0)| y en Nyquist |H(e^jπ)|."
+    )
+    sol = solve_exam(text_sys, "signals")
+    assert sol.all_solved is True
+    assert len(sol.parts) == 3
+    assert "estable" in sol.parts[0].summary.lower()
+    assert "h[2]=0.75" in sol.parts[1].summary
+    vc = {q.key: q.value for q in sol.parts[2].values}
+    # H(1) = 1/(1 - 0.5)^2 = 4; H(-1) = 1/(1 + 0.5)^2 = 4/9 ≈ 0.4444
+    assert vc["H_dc"] == pytest.approx(4.0, rel=1e-2)
+    assert vc["H_nyq"] == pytest.approx(4.0 / 9.0, rel=1e-2)
+
+    # Cadena de muestreo: f_max -> f_Nyquist (previo) -> bit rate
+    text_samp = (
+        "Una señal de audio de 4 kHz se cuantifica con 8 bits en 1 canal. "
+        "a) ¿Cuál es la frecuencia mínima de Nyquist? "
+        "b) ¿Cuál es la tasa de bits resultante?"
+    )
+    sol_s = solve_exam(text_samp, "signals")
+    assert sol_s.all_solved is True
+    assert sol_s.parts[1].inherited
+    va = {q.key: q.value for q in sol_s.parts[0].values}
+    vb = {q.key: q.value for q in sol_s.parts[1].values}
+    assert va["f_nyq"] == pytest.approx(8.0)  # 8 kHz
+    assert vb["R_b"] == pytest.approx(64.0)   # 64 kbps
+
+
+def test_aerospace_chained_orbit_hohmann_and_link():
+    text = (
+        "Un satélite en órbita circular alrededor de la Tierra a 400 km de altitud. "
+        "a) Calcula su velocidad orbital y su período. "
+        "b) Calcula los impulsos Δv y el tiempo de una transferencia de Hohmann hasta 35786 km. "
+        "c) Calcula las pérdidas en espacio libre (FSPL) a 2 GHz con elevación de 90°."
+    )
+    sol = solve_exam(text, "aerospace")
+    assert sol.all_solved is True
+    assert len(sol.parts) == 3
+
+    va = {q.key: q.value for q in sol.parts[0].values}
+    assert va["v_p"] == pytest.approx(7.672, rel=1e-2)
+    assert va["T_min"] == pytest.approx(92.5, rel=1e-2)
+
+    vb = {q.key: q.value for q in sol.parts[1].values}
+    # LEO 400 km -> GEO 35786 km: Δv_total ≈ 3.85 km/s, t_trans ≈ 5.25 h ≈ 315 min
+    assert vb["dv_total_kms"] == pytest.approx(3.85, rel=2e-2)
+    assert vb["t_trans_min"] == pytest.approx(315.0, rel=2e-2)
+    assert any(st.source == "cálculo previo" for st in sol.parts[1].steps)
+
+    vc = {q.key: q.value for q in sol.parts[2].values}
+    # FSPL(400 km, 2 GHz) = 20*log10(4*pi*4e5*2e9/299792458) ≈ 150.5 dB
+    expected_fspl = 20.0 * math.log10(4.0 * math.pi * 400_000.0 * 2e9 / 299_792_458.0)
+    assert vc["FSPL_dB"] == pytest.approx(expected_fspl, rel=1e-3)
+
+
+def test_fail_closed_when_unsolvable():
+    sol = solve_exam("Calcula el color del caballo blanco de Santiago.", "circuits")
+    assert sol.all_solved is False
+    assert sol.parts[0].solved is False
+    assert sol.parts[0].error != ""
