@@ -274,7 +274,7 @@ class LibraryBridge(DataBridge):
 
     @Slot(str, str, result=bool)
     def setFolderColor(self, subject_id: str, hex_color: str) -> bool:  # noqa: N802
-        """Permite elegir a mano el color de la carpeta de una asignatura (p. ej. '#2563eb')."""
+        """Permite elegir a mano el color de la carpeta de una asignatura en formato hexadecimal."""
         from PySide6.QtGui import QColor
 
         c = QColor(str(hex_color or "").strip())

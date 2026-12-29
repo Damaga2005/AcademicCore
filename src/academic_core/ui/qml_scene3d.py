@@ -78,7 +78,7 @@ class Mesh3DGeometry(QQuick3DGeometry):
         for idx, (_name, nu, nv, pts) in enumerate(mallas):
             if nu < 2 or nv < 2 or len(pts) < nu * nv:
                 continue
-            col = QColor(colors[idx % len(colors)]) if colors else QColor("#3b82f6")
+            col = QColor(colors[idx % len(colors)]) if colors else QColor.fromRgbF(0.23, 0.51, 0.96)
             r, g, b, a = col.redF(), col.greenF(), col.blueF(), 0.92
             for i in range(nu - 1):
                 for j in range(nv - 1):
@@ -122,7 +122,7 @@ class Curve3DGeometry(QQuick3DGeometry):
         buf = bytearray()
         pack = struct.Struct("<7f").pack
         for idx, (_name, xs, ys, zs) in enumerate(curvas):
-            col = QColor(colors[idx % len(colors)]) if colors else QColor("#2563eb")
+            col = QColor(colors[idx % len(colors)]) if colors else QColor.fromRgbF(0.15, 0.39, 0.92)
             r, g, b, a = col.redF(), col.greenF(), col.blueF(), 1.0
             pts = [(float(x), float(y), float(z)) for x, y, z in zip(xs, ys, zs)]
             for p0, p1 in zip(pts, pts[1:]):

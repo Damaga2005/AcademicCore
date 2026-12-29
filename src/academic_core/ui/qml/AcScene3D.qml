@@ -130,9 +130,9 @@ Item {
         anchors.margins: 10
         spacing: 10
         visible: !model.empty
-        Text { text: "X"; font.pixelSize: 11; font.bold: true; color: "#d94040" }
-        Text { text: "Y"; font.pixelSize: 11; font.bold: true; color: "#33b359" }
-        Text { text: "Z"; font.pixelSize: 11; font.bold: true; color: "#4073e6" }
+        Text { text: "X"; font.pixelSize: 11; font.bold: true; color: Theme.bad }
+        Text { text: "Y"; font.pixelSize: 11; font.bold: true; color: Theme.ok }
+        Text { text: "Z"; font.pixelSize: 11; font.bold: true; color: Theme.accent }
     }
 
     MouseArea {

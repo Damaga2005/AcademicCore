@@ -114,7 +114,7 @@ def make_splash(app) -> QSplashScreen:
     mark_font.setPixelSize(30)
     mark_font.setWeight(QFont.Weight.DemiBold)
     painter.setFont(mark_font)
-    painter.setPen(QColor("#ffffff"))
+    painter.setPen(QColor(t.accent_ink))
     painter.drawText(badge_rect.adjusted(0, -1, 0, 0), Qt.AlignmentFlag.AlignCenter, "A")
 
     # Clean wordmark (tight tracking, no subtitle, no version)

@@ -62,7 +62,7 @@ PageFlick {
                 spacing: 6
                 AcText { anchors.verticalCenter: parent.verticalCenter; text: "Color de carpeta:"; font.pixelSize: 12; color: Theme.tertiary }
                 Repeater {
-                    model: ["#2563eb", "#059669", "#d97706", "#dc2626", "#7c3aed", "#0891b2", "#db2777", "#475569"]
+                    model: Theme.series
                     AbstractButton {
                         id: swatch
                         required property string modelData
