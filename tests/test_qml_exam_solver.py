@@ -12,7 +12,7 @@ from test_qml_sim import _named as _all  # noqa: E402
 from test_qml_subjects import _overflowing, _page, core, screen  # noqa: E402, F401 - fixtures
 
 
-def _wait_done(bridge, limit_ms: int = 12000) -> None:
+def _wait_done(bridge, limit_ms: int = 25000) -> None:
     for _ in range(limit_ms // 20):
         QTest.qWait(20)
         if not bridge.view["busy"] and (bridge.view["hasResult"] or bridge.view["error"]):

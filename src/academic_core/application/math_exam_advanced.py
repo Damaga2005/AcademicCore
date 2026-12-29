@@ -6,8 +6,6 @@ from __future__ import annotations
 import ast
 import re
 
-import sympy as sp
-
 from academic_core.application.exam_solver import ExamPartResult, ExamQuantity, ExamStep
 
 _FUNC_RE = re.compile(
@@ -22,6 +20,13 @@ def solve_advanced_math_part(
 ) -> ExamPartResult | None:
     """Resuelve EDOs de orden superior, Laplace/Fourier simbólicas, cálculo vectorial (div/rot) y autovalores/diagonalización."""
     low = asks.lower()
+    if not re.search(
+        r"\bedo\b|ecuaci[oó]n\s+diferencial|y''|y'''|d\^2y|laplace|fourier|divergencia|rotacional|\bdiv\b|\bcurl\b|\brot\b|autovalor|valor(?:es)?\s+propio|diagonaliz|autovector|vector(?:es)?\s+propio|integral\s+de\s+l[ií]nea|circulaci[oó]n|trabajo.*campo|integral\s+de\s+superficie|flujo.*superficie",
+        low,
+    ) and not re.search(r"y''|y'''", full_text):
+        return None
+    import sympy as sp
+
     src = f"apartado {label})" if label else "motor"
 
     # 1) EDO de orden superior: y'' + a*y' + b*y = g(t) con condiciones iniciales opcionales y(0)=..., y'(0)=...
