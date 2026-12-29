@@ -315,6 +315,8 @@ def _validate_netlist_live(net: str) -> tuple[bool, str]:
     if not raw_lines:
         return False, ""
     deg: dict[str, int] = {}
+    seen_refs: dict[str, int] = {}
+    dup_refs: list[str] = []
     bad_idx: list[int] = []
     short_idx: list[tuple[int, str]] = []
     valid = 0
@@ -324,6 +326,10 @@ def _validate_netlist_live(net: str) -> tuple[bool, str]:
             bad_idx.append(i)
         else:
             valid += 1
+            ref_u = m[1].upper()
+            seen_refs[ref_u] = seen_refs.get(ref_u, 0) + 1
+            if seen_refs[ref_u] == 2:
+                dup_refs.append(ref_u)
             n1, n2 = m[2], m[3]
             if n1 == n2:
                 short_idx.append((i, n1))
@@ -331,6 +337,8 @@ def _validate_netlist_live(net: str) -> tuple[bool, str]:
             deg[n2] = deg.get(n2, 0) + 1
     if bad_idx:
         return False, f"⚠ Línea {bad_idx[0]} no válida (formato: R1 1 2 1k)"
+    if dup_refs:
+        return False, f"⚠ Referencia duplicada: {dup_refs[0]}"
     if short_idx:
         return False, f"⚠ Cortocircuito en línea {short_idx[0][0]} (nodo {short_idx[0][1]}-{short_idx[0][1]})"
     if valid < 2:
@@ -364,6 +372,7 @@ class ExamSolverBridge(Bridge):
         self._rotation = 0
         self._netlist = ""
         self._netlist_history: list[str] = []
+        self._netlist_redo: list[str] = []
         self._editor_open = False
 
     @Property("QVariantMap", notify=changed)
@@ -402,6 +411,7 @@ class ExamSolverBridge(Bridge):
             "rotation": self._rotation,
             "netlist": self._netlist,
             "canUndoNetlist": bool(self._netlist_history),
+            "canRedoNetlist": bool(self._netlist_redo),
             "netlistOk": net_ok,
             "netlistStatus": net_status,
             "editorTitle": spec["title"],
@@ -491,6 +501,7 @@ class ExamSolverBridge(Bridge):
     def setNetlist(self, text: str) -> None:
         if text != self._netlist:
             self._netlist_history.append(self._netlist)
+            self._netlist_redo.clear()
             if len(self._netlist_history) > 20:
                 self._netlist_history.pop(0)
             self._netlist = text
@@ -499,7 +510,42 @@ class ExamSolverBridge(Bridge):
     @Slot()
     def undoNetlist(self) -> None:
         if self._netlist_history:
+            self._netlist_redo.append(self._netlist)
             self._netlist = self._netlist_history.pop()
+            self.changed.emit()
+
+    @Slot()
+    def redoNetlist(self) -> None:
+        if self._netlist_redo:
+            self._netlist_history.append(self._netlist)
+            self._netlist = self._netlist_redo.pop()
+            self.changed.emit()
+
+    @Slot()
+    def formatNetlist(self) -> None:
+        """Normaliza mayúsculas, espacios y ordena fuentes (V/I) -> pasivos (R/C/L) -> activos (D/Q/M/U)."""
+        from academic_core.application.circuit_exam_solver import _SPICE_LINE_RE
+
+        lines = [ln.strip() for ln in (self._netlist or "").splitlines() if ln.strip()]
+        if not lines:
+            return
+        order = {"V": 0, "I": 1, "E": 2, "F": 2, "G": 2, "H": 2, "R": 3, "C": 4, "L": 5, "D": 6, "Q": 7, "M": 8, "U": 9}
+        parsed: list[tuple[int, str, str]] = []
+        other: list[str] = []
+        for ln in lines:
+            m = _SPICE_LINE_RE.match(ln)
+            if m:
+                ref = m[1].upper()
+                fmt = f"{ref} {m[2]} {m[3]} {m[4].strip()}"
+                parsed.append((order.get(ref[0], 10), ref, fmt))
+            else:
+                other.append(ln)
+        parsed.sort(key=lambda t: (t[0], t[1]))
+        formatted = "\n".join([t[2] for t in parsed] + other)
+        if formatted != self._netlist:
+            self._netlist_history.append(self._netlist)
+            self._netlist_redo.clear()
+            self._netlist = formatted
             self.changed.emit()
 
     @Slot()

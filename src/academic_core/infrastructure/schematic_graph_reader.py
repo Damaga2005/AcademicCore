@@ -187,30 +187,134 @@ def _run_onnx_yolov8(
     return dets
 
 
-def _extract_wire_nets(bin_inv, cv2, np) -> tuple[object, int, dict[int, tuple[float, float]]]:
-    """Extrae cables H/V por morfología y etiqueta cada red eléctrica conectada."""
+def _extract_wire_nets(bin_inv, cv2, np) -> tuple[object, int, dict[int, tuple[float, float]], list[tuple[int, int]], list[tuple[int, int]]]:
+    """Extrae cables H/V y agrupa nodos por Union-Find separando cruces 4-vías sin punto de uniones reales (L/T/dot)."""
     h, w = bin_inv.shape[:2]
     k_len = max(14, min(w, h) // 14)
     horiz = cv2.morphologyEx(bin_inv, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_RECT, (k_len, 1)))
     vert = cv2.morphologyEx(bin_inv, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_RECT, (1, k_len)))
-    wires = cv2.bitwise_or(horiz, vert)
-    wires = cv2.dilate(wires, cv2.getStructuringElement(cv2.MORPH_RECT, (3, 3)), iterations=1)
-    n_labels, labels, stats, centroids = cv2.connectedComponentsWithStats(wires, connectivity=8)
 
-    pos_by_net: dict[int, tuple[float, float]] = {}
-    clean_labels = np.zeros_like(labels)
-    next_id = 1
-    for lbl in range(1, n_labels):
-        area = int(stats[lbl, cv2.CC_STAT_AREA])
-        bw = int(stats[lbl, cv2.CC_STAT_WIDTH])
-        bh = int(stats[lbl, cv2.CC_STAT_HEIGHT])
-        if area < 24 or max(bw, bh) < k_len:
+    # Etiquetar segmentos horizontales y verticales por separado
+    nh, h_lbl, h_stats, h_cent = cv2.connectedComponentsWithStats(horiz, connectivity=8)
+    nv, v_lbl, v_stats, v_cent = cv2.connectedComponentsWithStats(vert, connectivity=8)
+
+    # Filtrar segmentos diminutos
+    valid_h = [i for i in range(1, nh) if int(h_stats[i, cv2.CC_STAT_WIDTH]) >= k_len and int(h_stats[i, cv2.CC_STAT_AREA]) >= 18]
+    valid_v = [i for i in range(1, nv) if int(v_stats[i, cv2.CC_STAT_HEIGHT]) >= k_len and int(v_stats[i, cv2.CC_STAT_AREA]) >= 18]
+    h_set, v_set = set(valid_h), set(valid_v)
+
+    # Union-Find sobre identificadores ("H", hid) y ("V", vid)
+    parent: dict[tuple[str, int], tuple[str, int]] = {}
+    for hid in valid_h:
+        parent[("H", hid)] = ("H", hid)
+    for vid in valid_v:
+        parent[("V", vid)] = ("V", vid)
+
+    def _find(x: tuple[str, int]) -> tuple[str, int]:
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    def _union(a: tuple[str, int], b: tuple[str, int]) -> None:
+        ra, rb = _find(a), _find(b)
+        if ra != rb:
+            parent[ra] = rb
+
+    # Dilatar 2 px para detectar esquinas L y uniones T que casi se tocan
+    h_dil = cv2.dilate(horiz, cv2.getStructuringElement(cv2.MORPH_RECT, (5, 5)), iterations=1)
+    v_dil = cv2.dilate(vert, cv2.getStructuringElement(cv2.MORPH_RECT, (5, 5)), iterations=1)
+    inter = cv2.bitwise_and(h_dil, v_dil)
+    ni, _, i_stats, i_cent = cv2.connectedComponentsWithStats(inter, connectivity=8)
+
+    junction_pts: list[tuple[int, int]] = []
+    crossover_pts: list[tuple[int, int]] = []
+    arm_d = max(7, min(14, k_len // 2))
+
+    for k in range(1, ni):
+        cx, cy = int(round(i_cent[k][0])), int(round(i_cent[k][1]))
+        x0, y0 = max(0, cx - 4), max(0, cy - 4)
+        x1, y1 = min(w, cx + 5), min(h, cy + 5)
+        h_ids = [int(v) for v in np.unique(h_lbl[y0:y1, x0:x1]) if int(v) in h_set]
+        v_ids = [int(v) for v in np.unique(v_lbl[y0:y1, x0:x1]) if int(v) in v_set]
+        if not h_ids or not v_ids:
             continue
-        clean_labels[labels == lbl] = next_id
-        pos_by_net[next_id] = (float(centroids[lbl][0]), float(centroids[lbl][1]))
-        next_id += 1
 
-    return clean_labels, next_id - 1, pos_by_net
+        # Comprobar los 4 brazos cardinales a distancia arm_d para distinguir L/T de cruce 4-vías
+        def _has_ink(px: int, py: int) -> bool:
+            ax0, ay0 = max(0, px - 2), max(0, py - 2)
+            ax1, ay1 = min(w, px + 3), min(h, py + 3)
+            return bool(np.any(bin_inv[ay0:ay1, ax0:ax1] > 0))
+
+        arms = sum((
+            _has_ink(cx - arm_d, cy),
+            _has_ink(cx + arm_d, cy),
+            _has_ink(cx, cy - arm_d),
+            _has_ink(cx, cy + arm_d),
+        ))
+        # Si es cruce 4-vías, solo unir si hay punto de unión (alta densidad de tinta en el centro)
+        dot_patch = bin_inv[max(0, cy - 4):min(h, cy + 5), max(0, cx - 4):min(w, cx + 5)]
+        dot_fill = float(np.count_nonzero(dot_patch)) / max(1.0, float(dot_patch.size))
+        is_junction = (arms <= 3) or (dot_fill >= 0.58)
+        if is_junction:
+            junction_pts.append((cx, cy))
+            for hid in h_ids:
+                for vid in v_ids:
+                    _union(("H", hid), ("V", vid))
+        else:
+            crossover_pts.append((cx, cy))
+
+    # Construir mapa final de etiquetas de red
+    root_to_net: dict[tuple[str, int], int] = {}
+    pts_by_net: dict[int, list[tuple[float, float]]] = {}
+    clean_labels = np.zeros((h, w), dtype=np.int32)
+    next_id = 1
+
+    for hid in valid_h:
+        r = _find(("H", hid))
+        if r not in root_to_net:
+            root_to_net[r] = next_id
+            next_id += 1
+        nid = root_to_net[r]
+        clean_labels[h_lbl == hid] = nid
+        pts_by_net.setdefault(nid, []).append((float(h_cent[hid][0]), float(h_cent[hid][1])))
+
+    for vid in valid_v:
+        r = _find(("V", vid))
+        if r not in root_to_net:
+            root_to_net[r] = next_id
+            next_id += 1
+        nid = root_to_net[r]
+        clean_labels[v_lbl == vid] = nid
+        pts_by_net.setdefault(nid, []).append((float(v_cent[vid][0]), float(v_cent[vid][1])))
+
+    pos_by_net = {
+        nid: (sum(p[0] for p in ps) / len(ps), sum(p[1] for p in ps) / len(ps))
+        for nid, ps in pts_by_net.items()
+    }
+    return clean_labels, next_id - 1, pos_by_net, junction_pts, crossover_pts
+
+
+def _find_ground_net(bin_inv, net_labels, pos_by_net: dict[int, tuple[float, float]], cv2, np) -> int:
+    """Identifica el nodo de masa (0): busca símbolo GND (barras decrecientes) o toma el riel más bajo."""
+    h, w = bin_inv.shape[:2]
+    # Buscar pequeñas barras horizontales decrecientes cerca del extremo inferior de cada red
+    best_gnd = max(pos_by_net, key=lambda k: pos_by_net[k][1])
+    for nid in pos_by_net:
+        ys, xs = np.where(net_labels == nid)
+        if len(ys) == 0:
+            continue
+        ymax = int(np.max(ys))
+        x_at_bot = int(np.median(xs[ys >= ymax - 3]))
+        patch = bin_inv[ymax:min(h, ymax + 26), max(0, x_at_bot - 18):min(w, x_at_bot + 19)]
+        if patch.size == 0:
+            continue
+        # Contar filas con segmentos horizontales distintos cuyo ancho decrece hacia abajo
+        row_widths = [int(np.count_nonzero(row)) for row in patch]
+        peaks = [rw for rw in row_widths if rw >= 5]
+        if len(peaks) >= 3 and peaks[0] > peaks[-1] + 4:
+            return nid
+    return best_gnd
 
 
 def _unit_to_prefix(unit: str, ref_hint: str) -> str:
@@ -358,9 +462,15 @@ def _render_annotated_overlay(
     pos_by_net: dict[int, tuple[float, float]],
     components: list[DetectedComponent],
     cv2,
+    junction_pts: list[tuple[int, int]] = (),
+    crossover_pts: list[tuple[int, int]] = (),
 ) -> bytes:
-    """Dibuja nodos (N0 GND, N1, N2…) y cajas de componentes detectados sobre la imagen para inspección QML."""
+    """Dibuja nodos (N0 GND, N1…), puntos de unión (verde), cruces sin unión (rojo) y cajas de componentes."""
     bgr = cv2.cvtColor(gris, cv2.COLOR_GRAY2BGR)
+    for jx, jy in junction_pts:
+        cv2.circle(bgr, (jx, jy), 4, (40, 170, 60), -1)
+    for cx, cy in crossover_pts:
+        cv2.circle(bgr, (cx, cy), 6, (40, 40, 220), 1)
     # Etiquetas de nodos
     for net_id, (cx, cy) in pos_by_net.items():
         n_lbl = node_name.get(net_id, str(net_id))
@@ -403,12 +513,12 @@ def trace_schematic_graph(image_bytes: bytes, *, annotate: bool = True) -> Schem
         return SchematicGraphResult("", 0, (), False, "", ("Imagen demasiado pequeña para un esquema.",))
 
     _, bin_inv = cv2.threshold(gris, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
-    net_labels, num_nets, pos_by_net = _extract_wire_nets(bin_inv, cv2, np)
+    net_labels, num_nets, pos_by_net, junction_pts, crossover_pts = _extract_wire_nets(bin_inv, cv2, np)
     if num_nets < 2:
         return SchematicGraphResult("", num_nets, (), False, "", ("No se detectaron al menos 2 nodos de cable conectados.",))
 
-    # Asignar nodo 0 (GND) al riel más bajo del esquema
-    gnd_net = max(pos_by_net, key=lambda k: pos_by_net[k][1])
+    # Asignar nodo 0 (GND) buscando símbolo de tierra o riel más bajo
+    gnd_net = _find_ground_net(bin_inv, net_labels, pos_by_net, cv2, np)
     node_name: dict[int, str] = {gnd_net: "0"}
     idx_n = 1
     for net_id in sorted(pos_by_net, key=lambda k: (pos_by_net[k][1], pos_by_net[k][0])):
@@ -488,7 +598,10 @@ def trace_schematic_graph(image_bytes: bytes, *, annotate: bool = True) -> Schem
         na, nb = node_name[touched[0]], node_name[touched[1]]
         found.append(DetectedComponent(ref=ref, kind=pref, node_a=na, node_b=nb, value=val, bbox=(x0, y0, x1, y1)))
 
-    overlay = _render_annotated_overlay(gris, node_name, pos_by_net, found, cv2) if annotate else b""
+    overlay = _render_annotated_overlay(
+        gris, node_name, pos_by_net, found, cv2,
+        junction_pts=junction_pts, crossover_pts=crossover_pts,
+    ) if annotate else b""
 
     if len(found) < 2:
         return SchematicGraphResult(

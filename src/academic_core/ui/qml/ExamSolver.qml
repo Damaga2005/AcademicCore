@@ -251,6 +251,7 @@ PageFlick {
                             rotation: root.v.rotation
                             fillMode: Image.PreserveAspectFit
                             asynchronous: true
+                            Behavior on rotation { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
                             MouseArea {
                                 anchors.fill: parent
                                 onDoubleClicked: examsolver.toggleDoubleZoom()
@@ -284,6 +285,20 @@ PageFlick {
                             kind: "ghost"
                             text: "Deshacer"
                             onClicked: examsolver.undoNetlist()
+                        }
+                        AcButton {
+                            visible: root.v.canRedoNetlist
+                            small: true
+                            kind: "ghost"
+                            text: "Rehacer"
+                            onClicked: examsolver.redoNetlist()
+                        }
+                        AcButton {
+                            visible: root.v.netlist !== "" && (root.v.domain === "circuits" || root.v.domain === "auto")
+                            small: true
+                            kind: "ghost"
+                            text: "Ordenar"
+                            onClicked: examsolver.formatNetlist()
                         }
                         AcButton {
                             visible: root.v.netlist !== ""

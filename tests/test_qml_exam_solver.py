@@ -81,6 +81,19 @@ def test_exam_solver_editable_netlist_re_solves_circuit(qapp):
     assert bridge.view["netlistOk"] is False
     assert "Nodo abierto" in bridge.view["netlistStatus"]
 
+    # Validación de referencia duplicada + Ordenar/Formatear + Rehacer
+    bridge.setNetlist("V1 1 0 12\nR1 1 2 1k\nR1 2 0 2k")
+    assert bridge.view["netlistOk"] is False
+    assert "duplicada" in bridge.view["netlistStatus"]
+
+    bridge.setNetlist("r2 2 0 2k\nv1 1 0 12\nr1 1 2 1k")
+    bridge.formatNetlist()
+    assert bridge.view["netlist"] == "V1 1 0 12\nR1 1 2 1k\nR2 2 0 2k"
+    bridge.undoNetlist()
+    assert bridge.view["canRedoNetlist"] is True
+    bridge.redoNetlist()
+    assert bridge.view["netlist"] == "V1 1 0 12\nR1 1 2 1k\nR2 2 0 2k"
+
     # Plantilla rápida de 1 clic ("divider") + autonumerado (+ R -> R3) + Deshacer + Rotar 90° + Doble zoom
     bridge.insertNetlistSnippet("divider")
     assert bridge.view["netlistOk"] is True
@@ -169,3 +182,19 @@ def test_schematic_graph_reader_wire_nets_and_overlay():
     assert any("Silicio" in m for m in mats)
     assert any("SiO2" in m for m in mats)
     assert any("GaAs" in m for m in mats)
+
+    # 4. Fidelidad topológica: cruce 4-vías SIN punto = 2 nodos separados; CON punto = 1 nodo unido
+    import cv2
+    import numpy as np
+    from academic_core.infrastructure.schematic_graph_reader import _extract_wire_nets
+
+    cross_plain = np.zeros((160, 160), dtype=np.uint8)
+    cv2.line(cross_plain, (15, 80), (145, 80), 255, 2)
+    cv2.line(cross_plain, (80, 15), (80, 145), 255, 2)
+    _, n_sep, _, j_sep, x_sep = _extract_wire_nets(cross_plain, cv2, np)
+    assert n_sep == 2 and len(x_sep) >= 1 and len(j_sep) == 0
+
+    cross_dot = cross_plain.copy()
+    cv2.circle(cross_dot, (80, 80), 6, 255, -1)
+    _, n_join, _, j_join, x_join = _extract_wire_nets(cross_dot, cv2, np)
+    assert n_join == 1 and len(j_join) >= 1 and len(x_join) == 0
