@@ -13,6 +13,7 @@ import re
 from academic_core.application import math_detect as MD
 from academic_core.application import math_solver as MS
 from academic_core.application.deductive_chain import Law, deduce
+from academic_core.application.exam_laws_extended import PPE_LAWS_EXTENDED
 from academic_core.application.exam_solver import (
     ExamPartResult,
     ExamQuantity,
@@ -47,7 +48,7 @@ _PROB_LAWS: tuple[Law, ...] = (
         "P(X = k) = e^(−λ)·λ^k / k!",
         lambda s: math.exp(-s["lam_p"]) * (s["lam_p"] ** int(round(s["k_p"]))) / math.factorial(int(round(s["k_p"])))
         if s["lam_p"] > 0 and 0 <= int(round(s["k_p"])) <= 100 else None),
-)
+) + PPE_LAWS_EXTENDED
 
 _FUNC_RE = re.compile(r"\b([fgh])\s*\(\s*([a-zA-Z])\s*\)\s*=\s*([^,.;?\n]+)")
 _AT_X_RE = re.compile(r"(?i)\ben\s+([a-zA-Z])\s*=\s*([-+]?\d+(?:[.,]\d+)?(?:/\d+)?)")
@@ -96,6 +97,19 @@ def _extract_prob_known(text: str, base: dict[str, float]) -> dict[str, float]:
     elif ml := re.search(r"(?i)(?:λ|lambda)\s*=\s*([0-9]+(?:[.,][0-9]+)?)", text):
         if "poisson" in text.lower():
             out["lam_p"] = float(ml[1].replace(",", "."))
+    # 3) Normal N(μ, σ), Exponencial Exp(λ), Uniforme U(a, b)
+    if mn := re.search(r"(?i)\bN(?:ormal)?\s*\(\s*([-+]?[0-9]+(?:[.,][0-9]+)?)\s*[,;]\s*([0-9]+(?:[.,][0-9]+)?)\s*\)", text):
+        out["mu_norm"] = float(mn[1].replace(",", "."))
+        out["sigma_norm"] = float(mn[2].replace(",", "."))
+    if mx := re.search(r"(?i)\bP\s*\(\s*X\s*(?:<=|≤|<)\s*([-+]?[0-9]+(?:[.,][0-9]+)?)\s*\)", text):
+        out["x_norm"] = float(mx[1].replace(",", "."))
+    if me := re.search(r"(?i)\bExp(?:onencial)?\s*\(\s*(?:[λlambda]+\s*=\s*)?([0-9]+(?:[.,][0-9]+)?)\s*\)", text):
+        out["lam_exp"] = float(me[1].replace(",", "."))
+    if mt := re.search(r"(?i)\bP\s*\(\s*X\s*(?:>|≥|>=)\s*([0-9]+(?:[.,][0-9]+)?)\s*\)", text):
+        out["t_exp"] = float(mt[1].replace(",", "."))
+    if mu := re.search(r"(?i)\bU(?:niforme)?\s*\(\s*([-+]?[0-9]+(?:[.,][0-9]+)?)\s*[,;]\s*([-+]?[0-9]+(?:[.,][0-9]+)?)\s*\)", text):
+        out["a_unif"] = float(mu[1].replace(",", "."))
+        out["b_unif"] = float(mu[2].replace(",", "."))
     return out
 
 
@@ -104,8 +118,12 @@ def _detect_prob_targets(asks: str) -> list[str]:
     targets: list[str] = []
     if re.search(r"\bbayes\b|a\s+posteriori|\bp\s*\(\s*[a-z]\w*\s*\|\s*[a-z]\w*\s*\)", low):
         targets.append("P_A_B")
-    elif re.search(r"probabilidad\s+total|\bp\s*\(\s*[a-z]\w*\s*\)", low):
+    elif re.search(r"probabilidad\s+total|\bp\s*\(\s*[a-z]\w*\s*\)(?!\s*(?:<=|≤|<|>|≥|=))", low):
         targets.append("P_B")
+    if re.search(r"\bp\s*\(\s*x\s*(?:<=|≤|<)\s*[-+]?\d", low):
+        targets.append("P_norm_le")
+    if re.search(r"\bp\s*\(\s*x\s*(?:>|≥|>=)\s*\d", low):
+        targets.append("P_exp_gt")
     if re.search(r"\besperanza\b|\bmedia\b|\bvalor\s+esperado\b|\be\s*\[\s*x\s*\]", low):
         targets.append("E_X")
     if re.search(r"\bvarianza\b|\bvar\s*\(\s*x\s*\)", low):
@@ -666,12 +684,20 @@ def solve_exam_math(text: str) -> ExamSolution:
     for p in found_parts:
         local_prob = _extract_prob_known(p.asks, prob_known)
         prob_targets = _detect_prob_targets(p.asks)
-        if prob_targets and any(k in local_prob for k in ("P_A", "n_bin", "lam_p")):
-            # Ajustar target P_X_k vs P_pois_k según los datos disponibles
-            adj_targets = [
-                ("P_pois_k" if t == "P_X_k" and "lam_p" in local_prob and "n_bin" not in local_prob else t)
-                for t in prob_targets
-            ]
+        if prob_targets and any(k in local_prob for k in ("P_A", "n_bin", "lam_p", "mu_norm", "lam_exp", "a_unif")):
+            # Ajustar targets genéricos según la distribución presente
+            adj_targets = []
+            for t in prob_targets:
+                if t == "P_X_k" and "lam_p" in local_prob and "n_bin" not in local_prob:
+                    adj_targets.append("P_pois_k")
+                elif t == "E_X" and "lam_exp" in local_prob and "n_bin" not in local_prob:
+                    adj_targets.append("E_exp")
+                elif t == "E_X" and "a_unif" in local_prob and "n_bin" not in local_prob:
+                    adj_targets.append("E_unif")
+                elif t == "Var_X" and "a_unif" in local_prob and "n_bin" not in local_prob:
+                    adj_targets.append("Var_unif")
+                else:
+                    adj_targets.append(t)
             src = f"apartado {p.label})" if p.label else "motor"
             ded = deduce(local_prob, adj_targets, _PROB_LAWS, part_source=src)
             if not ded.missing and ded.steps:

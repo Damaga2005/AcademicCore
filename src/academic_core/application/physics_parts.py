@@ -12,6 +12,8 @@ from dataclasses import dataclass
 from academic_core.application import physics_desk as P
 from academic_core.application import physics_detect as D
 from academic_core.application.deductive_chain import Law, deduce
+from academic_core.application.exam_laws_extended import PHYSICS_LAWS_EXTENDED
+from academic_core.application.exam_laws_wave2 import PHYSICS_LAWS_WAVE2
 from academic_core.application.exam_solver import (
     ExamPartResult,
     ExamQuantity,
@@ -91,7 +93,7 @@ _PHYSICS_LAWS: tuple[Law, ...] = (
         lambda s: s["E0"] / s["eta_medio"] if s["eta_medio"] > 0 else None),
     Law("E_foton", "Energía del fotón", ("f_hz",), "E_foton_eV", "E_fotón", "eV", "E = h·f / q_e",
         lambda s: (6.62607015e-34 * s["f_hz"]) / 1.602176634e-19 if s["f_hz"] > 0 else None),
-)
+) + PHYSICS_LAWS_EXTENDED + PHYSICS_LAWS_WAVE2
 
 _PHYS_NUM = r"(\d+(?:[.,]\d+)?)"
 
@@ -145,6 +147,33 @@ def _extract_physics_known(text: str, existing: dict[str, float]) -> dict[str, f
         out["S_media"] = float(m[1]) * (1e-3 if m[2] else 1.0)
     if m := re.search(rf"{_PHYS_NUM}\s*V/m\b", s, re.I):
         out["E0"] = float(m[1])
+    # Óptica geométrica, guías de onda, fibra óptica y relatividad (enunciados de texto libre)
+    _len_u = {"km": 1e3, "m": 1.0, "cm": 1e-2, "mm": 1e-3, "µm": 1e-6, "μm": 1e-6, "um": 1e-6, "nm": 1e-9}
+    if m := re.search(rf"(?:distancia\s+focal|focal|f_?lens|\bf\b)\s*(?:de|=)?\s*{_PHYS_NUM}\s*(km|cm|mm|µm|μm|um|nm|m)\b", s, re.I):
+        out["f_lens"] = float(m[1]) * _len_u[m[2].lower()]
+    if m := re.search(rf"(?:objeto\s+a|s_?obj|\bs\b)\s*(?:de|=)?\s*{_PHYS_NUM}\s*(km|cm|mm|µm|μm|um|nm|m)\b", s, re.I):
+        out["s_obj"] = float(m[1]) * _len_u[m[2].lower()]
+    if m := re.search(rf"(?:gu[ií]a[^.\d]{{0,35}}a\s*=\s*|a_?wg\s*=\s*){_PHYS_NUM}\s*(cm|mm|m)\b", s, re.I):
+        out["a_wg"] = float(m[1]) * _len_u[m[2].lower()]
+        out.setdefault("eps_r", 1.0)
+    if m := re.search(rf"(?:ε_?r|eps_?r)\s*=\s*{_PHYS_NUM}", s, re.I):
+        out["eps_r"] = float(m[1])
+    if m := re.search(rf"(?:n[uú]cleo[^.\d]{{0,15}}n_?1\s*=\s*|n_?1\s*=\s*){_PHYS_NUM}", s, re.I):
+        out["n1_core"] = float(m[1])
+        out["n_idx"] = float(m[1])
+    if m := re.search(rf"(?:revestimiento[^.\d]{{0,15}}n_?2\s*=\s*|n_?2\s*=\s*){_PHYS_NUM}", s, re.I):
+        out["n2_clad"] = float(m[1])
+        out["n2_idx"] = float(m[1])
+    if m := re.search(rf"(?:radio[^.\d]{{0,15}}a\s*=\s*|a_?core\s*=\s*){_PHYS_NUM}\s*(cm|mm|µm|μm|um|nm|m)\b", s, re.I):
+        out["a_core"] = float(m[1]) * _len_u[m[2].lower()]
+    if m := re.search(rf"(?:λ|lambda)\s*=\s*{_PHYS_NUM}\s*(cm|mm|µm|μm|um|nm|m)\b", s, re.I):
+        out["lambda_m"] = float(m[1]) * _len_u[m[2].lower()]
+    if m := re.search(rf"\bv\s*=\s*{_PHYS_NUM}\s*c\b", s, re.I):
+        out["v"] = float(m[1]) * 299_792_458.0
+    if m := re.search(rf"(?:tiempo\s+propio|Δt_?0|dt_?0)\s*(?:de|=)?\s*{_PHYS_NUM}\s*s\b", s, re.I):
+        out["dt0"] = float(m[1])
+    if m := re.search(rf"(?:L_?0|longitud\s+propia)\s*(?:de|=)?\s*{_PHYS_NUM}\s*(km|cm|mm|m)\b", s, re.I):
+        out["L0"] = float(m[1]) * _len_u[m[2].lower()]
     return out
 
 
@@ -174,6 +203,15 @@ def _detect_physics_targets(asks: str) -> list[str]:
         ("H0", r"campo\s+magn[eé]tico|\bh_?0\b"),
         ("S_media", r"densidad\s+de\s+potencia|poynting"),
         ("E_foton_eV", r"energ[ií]a\s+del\s+fot[oó]n"),
+        ("s_img", r"posici[oó]n\s+de\s+la\s+imagen|\bs'"),
+        ("M_lens", r"aumento\s+(?:lateral)?|\bm\b(?=\s*[,.)])"),
+        ("P_diop", r"potencia\s+[oó]ptica|dioptr[ií]as"),
+        ("fc_wg", r"frecuencia\s+de\s+corte|te_?10"),
+        ("NA_fiber", r"apertura\s+num[eé]rica|\bna\b"),
+        ("V_fiber", r"frecuencia\s+normalizada|par[aá]metro\s+v"),
+        ("gamma_rel", r"factor\s+de\s+lorentz|γ"),
+        ("dt_rel", r"dilataci[oó]n\s+temporal|Δt(?!_?0)"),
+        ("L_rel", r"contracci[oó]n\s+de\s+longitud"),
     )
     for key, pat in checks:
         if re.search(pat, low):
@@ -366,7 +404,7 @@ def solve_exam_physics(text: str) -> ExamSolution:
         #    probar primero el motor deductivo encadenado si resuelve todos los objetivos pedidos.
         src = f"apartado {p.label})" if p.label else "motor"
         ded_res: ExamPartResult | None = None
-        if targets and any(t in ("P_util", "P_elec", "I", "E_elec", "E_Wh", "p_lin", "v_luz", "lambda_m", "k_rad_m", "eta_medio", "theta_B", "theta_c", "E0", "H0", "S_media", "E_foton_eV") for t in targets):
+        if targets and any(t in ("P_util", "P_elec", "I", "E_elec", "E_Wh", "p_lin", "v_luz", "lambda_m", "k_rad_m", "eta_medio", "theta_B", "theta_c", "E0", "H0", "S_media", "E_foton_eV", "s_img", "M_lens", "P_diop", "fc_wg", "NA_fiber", "V_fiber", "gamma_rel", "dt_rel", "L_rel") for t in targets):
             ded = deduce(local_known, targets, _PHYSICS_LAWS, part_source=src)
             if not ded.missing and ded.steps:
                 inh = tuple(accumulated) if (accumulated and not override) else ()

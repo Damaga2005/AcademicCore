@@ -15,6 +15,8 @@ import re
 from academic_core.application import circuit_tools as CT
 from academic_core.application import statement_tools as ST
 from academic_core.application.deductive_chain import Law, deduce
+from academic_core.application.exam_laws_extended import CIRCUIT_LAWS_EXTENDED
+from academic_core.application.exam_laws_wave2 import CIRCUIT_LAWS_WAVE2
 from academic_core.application.exam_solver import (
     ExamPartResult,
     ExamQuantity,
@@ -88,7 +90,7 @@ _CIRCUIT_LAWS: tuple[Law, ...] = (
         lambda s: -s["R2"] / s["R1"] if s["R1"] > 0 else None),
     Law("av_opamp_noinv", "Ganancia de AO no inversor", ("R1", "R2"), "Av_noinv", "A_v (no inv)", "", "A_v = 1 + R_2 / R_1",
         lambda s: 1.0 + s["R2"] / s["R1"] if s["R1"] > 0 else None),
-)
+) + CIRCUIT_LAWS_EXTENDED + CIRCUIT_LAWS_WAVE2
 
 _UNIT_MULT = {"p": 1e-12, "n": 1e-9, "u": 1e-6, "µ": 1e-6, "μ": 1e-6, "m": 1e-3, "": 1.0, "k": 1e3, "M": 1e6, "G": 1e9}
 
@@ -134,6 +136,17 @@ def _extract_circuit_known(text: str, existing: dict[str, float]) -> dict[str, f
         out["C"] = float(m[1]) * _UNIT_MULT.get(m[2], 1.0)
     if m := re.search(r"\bL\s*=\s*(\d+(?:\.\d+)?)\s*([pnuµμmkMG]?)H\b", s):
         out["L"] = float(m[1]) * _UNIT_MULT.get(m[2], 1.0)
+    # Parámetros Friis, Buck/Boost, transformador y adaptador λ/4 desde texto libre
+    if m := re.search(r"\bF_?1\s*=\s*(\d+(?:\.\d+)?)", s):
+        out["F1"] = float(m[1])
+    if m := re.search(r"\bF_?2\s*=\s*(\d+(?:\.\d+)?)", s):
+        out["F2"] = float(m[1])
+    if m := re.search(r"\bG_?1\s*=\s*(\d+(?:\.\d+)?)", s):
+        out["G1"] = float(m[1])
+    if m := re.search(r"\bV_?in\s*=\s*(\d+(?:\.\d+)?)\s*V?", s, re.I):
+        out["V_in"] = float(m[1])
+    if m := re.search(r"\bV_?out\s*=\s*(\d+(?:\.\d+)?)\s*V?", s, re.I):
+        out["V_out"] = float(m[1])
     return out
 
 
@@ -163,6 +176,14 @@ def _detect_circuit_targets(asks: str) -> list[str]:
         ("gm", r"\bg_?m\b|transconductancia"),
         ("Av_carga", r"ganancia\s+con\s+carga|a_?v.*carga"),
         ("Av", r"\ba_?v\b|ganancia\s+(?:de\s+tensi[oó]n|en\s+peque[ñn]a\s+se[ñn]al)"),
+        ("f0_rlc", r"frecuencia\s+de\s+resonancia|\bf_?0\b"),
+        ("Q_rlc", r"factor\s+de\s+calidad|\bq\b"),
+        ("BW_rlc", r"ancho\s+de\s+banda|\bbw\b"),
+        ("F_tot", r"factor\s+de\s+ruido|friis"),
+        ("NF_tot_dB", r"figura\s+de\s+ruido|\bnf\b"),
+        ("D_buck", r"ciclo\s+de\s+trabajo.*buck|\bbuck\b"),
+        ("D_boost", r"ciclo\s+de\s+trabajo.*boost|\bboost\b"),
+        ("Z_q", r"cuarto\s+de\s+onda|λ/4|z_?λ/4|adaptador"),
     )
     for key, pat in checks:
         if re.search(pat, low):

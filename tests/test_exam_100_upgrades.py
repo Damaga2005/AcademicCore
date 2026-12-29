@@ -154,3 +154,50 @@ def test_packages_9_and_10_converters_bounds_exports_and_bridge(tmp_path):
     assert b.exportToPath("csv", str(tmp_path / "b.csv")) is True
     assert b.exportToPath("py", str(tmp_path / "b.py")) is True
     assert b.exportToPath("slides", str(tmp_path / "b.md")) is True
+
+
+def test_natural_language_solve_exam_wired_for_extended_laws():
+    # Física en texto libre (lente delgada, guía TE10, fibra óptica y relatividad)
+    s_lens = solve_exam(
+        "Una lente delgada de distancia focal 10 cm tiene un objeto a 30 cm. "
+        "a) Calcula la posición de la imagen s' y el aumento lateral. "
+        "b) Calcula la potencia óptica en dioptrías.",
+        "physics",
+    )
+    assert s_lens.all_solved is True
+    assert any(math.isclose(q.value, 0.15, rel_tol=1e-4) for q in s_lens.parts[0].values if isinstance(q.value, float))
+    assert any(math.isclose(q.value, 10.0, rel_tol=1e-4) for q in s_lens.parts[1].values if isinstance(q.value, float))
+
+    s_wg = solve_exam("Una guía de onda rectangular tiene a = 22.86 mm. Calcula la frecuencia de corte del modo TE10.", "physics")
+    assert s_wg.all_solved is True
+    assert s_wg.parts[0].values[0].value == pytest.approx(6.557e9, rel=1e-2)
+
+    s_rel = solve_exam("Una nave viaja a v = 0.6 c con tiempo propio Δt0 = 4 s. Calcula el factor de Lorentz γ y la dilatación temporal Δt.", "physics")
+    assert s_rel.all_solved is True
+    vrel = {q.key: q.value for q in s_rel.parts[0].values}
+    assert vrel["gamma_rel"] == pytest.approx(1.25, rel=1e-5)
+    assert vrel["dt_rel"] == pytest.approx(5.0, rel=1e-5)
+
+    # Circuitos en texto libre (RLC resonancia + Friis + adaptador λ/4)
+    s_rlc = solve_exam(
+        "Un circuito RLC serie tiene R = 10 Ω, L = 1 mH y C = 1 µF. "
+        "a) Calcula la frecuencia de resonancia f0 y el factor de calidad Q. "
+        "b) Calcula el ancho de banda BW.",
+        "circuits",
+    )
+    assert s_rlc.all_solved is True
+
+    s_friis = solve_exam("Dos etapas RF en cascada tienen F1 = 2, G1 = 10 y F2 = 10. Calcula el factor de ruido total de Friis y la figura de ruido NF.", "circuits")
+    assert s_friis.all_solved is True
+    vf = {q.key: q.value for q in s_friis.parts[0].values}
+    assert vf["F_tot"] == pytest.approx(2.9, rel=1e-5)
+
+    # PPE en texto libre (Normal, Exponencial y Uniforme)
+    s_norm = solve_exam("Sea X ~ N(10, 2). Calcula P(X <= 10).", "maths")
+    assert s_norm.all_solved is True
+    assert s_norm.parts[0].values[-1].value == pytest.approx(0.5, rel=1e-5)
+
+    s_exp = solve_exam("Sea X ~ Exp(0.5). a) Calcula la media E[X]. b) Calcula P(X > 2).", "maths")
+    assert s_exp.all_solved is True
+    assert s_exp.parts[0].values[0].value == pytest.approx(2.0, rel=1e-5)
+    assert s_exp.parts[1].values[0].value == pytest.approx(math.exp(-1.0), rel=1e-5)
