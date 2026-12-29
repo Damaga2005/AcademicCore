@@ -347,6 +347,12 @@ def texto_documento_con_confianza(
         txt, conf, bajas = _ocr_tsv(ruta_tess, payload, idiomas, tiempo)
         return ResultadoOCR(txt, conf, bajas, "sin_opencv", 0.0)
 
+    # 0) Techo de resolución para CPUs modestas (evita atascos en fotos de móvil 4K sin perder legibilidad)
+    h0, w0 = gris.shape[:2]
+    if max(h0, w0) > 2200:
+        esc = 2200.0 / float(max(h0, w0))
+        gris = cv2.resize(gris, None, fx=esc, fy=esc, interpolation=cv2.INTER_AREA)
+
     # 1) Rectificación automática de perspectiva solo si los 4 bordes son oscuros (hoja sobre mesa)
     try:
         bordes = np.concatenate([gris[0, :], gris[-1, :], gris[:, 0], gris[:, -1]])

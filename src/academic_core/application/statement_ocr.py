@@ -27,8 +27,11 @@ _OCR_SPACES = re.compile(r"[ \t]{2,}")
 
 # -- circuitos y electrónica
 _OCR_REF_L = re.compile(r"\b([RCLVIQDMO])[li](?=\s*=)")
+_OCR_REF_ZERO = re.compile(r"\b([ZRVCIG])O(?=\s*=)")
 _OCR_KOHM = re.compile(r"\b([kKmM]?)0hm\b", re.IGNORECASE)
-_OCR_OHM_Q = re.compile(r"(\d+(?:[.,]\d+)?)\s*([kKmM]?)(?:Ω|0hm)\b")
+_OCR_OHM_Q = re.compile(r"(\d+(?:[.,]\d+)?)\s*([kKmM]?)(?:Ω|0hm|Q)\b")
+_OCR_OHM_ZERO = re.compile(r"(\b(?:Z[0L]|R\d*|R[a-z]?)\s*=\s*\d+(?:[.,]\d+)?)\s+([kKmM]?)[0O](?=\s*[.,;)?\n]|\s|$)")
+_OCR_MICRO_U = re.compile(r"(\d+(?:[.,]\d+)?)\s*u([FHAVΩ]|ohm)\b")
 
 # -- física
 _OCR_MS2 = re.compile(r"\bm\s*/\s*s\s*(?:\^?2|²)\b")
@@ -79,8 +82,11 @@ class OcrEnunciado:
 def normalizar_ocr_circuitos(texto: str) -> str:
     """Corrige confusiones OCR propias de Circuitos y Electrónica (sin alterar ``RL``, ``CL``, ``VL``)."""
     t = _OCR_REF_L.sub(r"\g<1>1", texto)
+    t = _OCR_REF_ZERO.sub(r"\g<1>0", t)
     t = _OCR_KOHM.sub(r"\g<1>ohm", t)
-    t = _OCR_OHM_Q.sub(r"\1 \2ohm", t)
+    t = _OCR_OHM_Q.sub(r"\1 \2Ω", t)
+    t = _OCR_OHM_ZERO.sub(r"\1 \2Ω", t)
+    t = _OCR_MICRO_U.sub(r"\1 µ\2", t)
     return t
 
 

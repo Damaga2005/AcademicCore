@@ -13,8 +13,6 @@ from __future__ import annotations
 
 import base64
 import json
-import os
-import tempfile
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
@@ -77,63 +75,53 @@ def extract_figures_deterministic(image_bytes: bytes, domain: str) -> tuple[str,
     snippets: list[str] = []
     dom = (domain or "auto").lower()
 
-    fd, tmp_path = tempfile.mkstemp(suffix=".png", prefix="ac_exam_fig_")
-    try:
-        with os.fdopen(fd, "wb") as fh:
-            fh.write(image_bytes)
-
-        if dom in ("circuits", "auto"):
-            try:
-                from academic_core.infrastructure.circuits_foto_esquema import leer_esquema_imagen
-                esq = leer_esquema_imagen(tmp_path)
-                if getattr(esq, "componentes", None):
-                    desc = ", ".join(f"{c.tipo} {c.etiqueta}={c.valor}" for c in esq.componentes[:12])
-                    snippets.append(f"Componentes detectados en la figura: {desc}.")
-                    notes.append(f"Esquema eléctrico detectado ({len(esq.componentes)} componentes).")
-            except Exception as exc:  # noqa: BLE001
-                if dom == "circuits":
-                    notes.append(f"Lector determinista de esquemas no concluyente: {exc}")
-
-        if dom in ("physics", "auto") and not snippets:
-            try:
-                from academic_core.infrastructure.physics_foto_figura import leer_figura_imagen
-                fig = leer_figura_imagen(tmp_path)
-                txt = getattr(fig, "enunciado", "") or getattr(fig, "resumen", "")
-                if txt:
-                    snippets.append(str(txt))
-                    notes.append("Figura de Física leída por visión determinista.")
-            except Exception as exc:  # noqa: BLE001
-                if dom == "physics":
-                    notes.append(f"Lector determinista de Física no concluyente: {exc}")
-
-        if dom in ("maths", "auto") and not snippets:
-            try:
-                from academic_core.infrastructure.math_foto_figura import leer_figura_imagen as leer_math
-                mfig = leer_math(tmp_path)
-                txt = getattr(mfig, "enunciado", "") or getattr(mfig, "resumen", "")
-                if txt:
-                    snippets.append(str(txt))
-                    notes.append("Figura de Matemáticas leída por visión determinista.")
-            except Exception as exc:  # noqa: BLE001
-                if dom == "maths":
-                    notes.append(f"Lector determinista de Matemáticas no concluyente: {exc}")
-
-        if dom in ("signals", "auto") and not snippets:
-            try:
-                from academic_core.infrastructure.signals_foto_figura import leer_senal_imagen
-                sfig = leer_senal_imagen(tmp_path)
-                txt = getattr(sfig, "resumen", "")
-                if txt:
-                    snippets.append(str(txt))
-                    notes.append("Gráfica de Señales leída por visión determinista.")
-            except Exception as exc:  # noqa: BLE001
-                if dom == "signals":
-                    notes.append(f"Lector determinista de Señales no concluyente: {exc}")
-    finally:
+    if dom in ("circuits", "auto"):
         try:
-            os.remove(tmp_path)
-        except OSError:
-            pass
+            from academic_core.infrastructure.circuits_foto_esquema import leer_esquema_imagen
+            esq = leer_esquema_imagen(image_bytes)
+            if getattr(esq, "componentes", None):
+                desc = ", ".join(f"{c.tipo} {c.etiqueta}={c.valor}" for c in esq.componentes[:12])
+                snippets.append(f"Componentes detectados en la figura: {desc}.")
+                notes.append(f"Esquema eléctrico detectado ({len(esq.componentes)} componentes).")
+        except Exception as exc:  # noqa: BLE001
+            if dom == "circuits":
+                notes.append(f"Lector determinista de esquemas no concluyente: {exc}")
+
+    if dom in ("physics", "auto") and not snippets:
+        try:
+            from academic_core.infrastructure.physics_foto_figura import leer_figura_imagen
+            fig = leer_figura_imagen(image_bytes)
+            txt = getattr(fig, "enunciado", "") or getattr(fig, "resumen", "")
+            if txt:
+                snippets.append(str(txt))
+                notes.append("Figura de Física leída por visión determinista.")
+        except Exception as exc:  # noqa: BLE001
+            if dom == "physics":
+                notes.append(f"Lector determinista de Física no concluyente: {exc}")
+
+    if dom in ("maths", "auto") and not snippets:
+        try:
+            from academic_core.infrastructure.math_foto_figura import leer_figura_imagen as leer_math
+            mfig = leer_math(image_bytes)
+            txt = getattr(mfig, "enunciado", "") or getattr(mfig, "resumen", "")
+            if txt:
+                snippets.append(str(txt))
+                notes.append("Figura de Matemáticas leída por visión determinista.")
+        except Exception as exc:  # noqa: BLE001
+            if dom == "maths":
+                notes.append(f"Lector determinista de Matemáticas no concluyente: {exc}")
+
+    if dom in ("signals", "auto") and not snippets:
+        try:
+            from academic_core.infrastructure.signals_foto_figura import leer_senal_imagen
+            sfig = leer_senal_imagen(image_bytes)
+            txt = getattr(sfig, "resumen", "")
+            if txt:
+                snippets.append(str(txt))
+                notes.append("Gráfica de Señales leída por visión determinista.")
+        except Exception as exc:  # noqa: BLE001
+            if dom == "signals":
+                notes.append(f"Lector determinista de Señales no concluyente: {exc}")
 
     return "\n".join(snippets).strip(), notes
 
