@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import Property, Signal, Slot
 
+from academic_core.application.exam_pdf_vision import ExamVisionResult, solve_exam_from_file
 from academic_core.application.exam_solver import ExamSolution, solve_exam
 
 from .qml_bridge import Bridge
@@ -200,6 +201,42 @@ class ExamSolverBridge(Bridge):
         self.changed.emit()
         reader = getattr(self._core, "statement_reader", None)
         self.run_long(self._apply_solution, solve_exam, clean, self._domain, reader)
+
+    @Slot(str, str)
+    def solveFile(self, path: str, domain: str = "") -> None:
+        clean_path = (path or "").strip()
+        if domain and domain in _DOMAIN_NAMES:
+            self._domain = domain
+        if not clean_path:
+            return
+        self._msg = ""
+        self.changed.emit()
+        self.run_long(self._apply_vision_result, solve_exam_from_file, clean_path, self._domain)
+
+    @Slot()
+    def pickAndSolveFile(self) -> None:
+        from PySide6.QtWidgets import QFileDialog
+
+        path, _ = QFileDialog.getOpenFileName(
+            None,
+            "Abrir examen en PDF o imagen",
+            "",
+            "Exámenes (*.pdf *.png *.jpg *.jpeg *.webp);;Todos (*.*)",
+        )
+        if path:
+            self.solveFile(path, self._domain)
+
+    def _apply_vision_result(self, res: ExamVisionResult) -> None:
+        if res.extracted_text:
+            self._text = res.extracted_text
+        self._result = _serialize(res.solution) if res.solution.parts else None
+        notes = list(res.warnings)
+        if res.used_vlm:
+            notes.insert(0, f"Transcrito con modelo de visión local ({res.vlm_model}) y resuelto por el motor.")
+        elif res.figure_notes:
+            notes.insert(0, " · ".join(res.figure_notes[:2]))
+        self._msg = " ".join(notes).strip()
+        self.changed.emit()
 
     def _apply_solution(self, sol: ExamSolution) -> None:
         self._result = _serialize(sol)

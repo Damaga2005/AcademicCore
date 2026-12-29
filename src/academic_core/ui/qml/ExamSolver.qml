@@ -86,7 +86,7 @@ PageFlick {
         }
     }
 
-    RowLayout {
+    Flow {
         width: root.room
         spacing: 10
         AcButton {
@@ -97,20 +97,26 @@ PageFlick {
             onClicked: examsolver.solve(inputArea.text, root.v.domain)
         }
         AcButton {
+            objectName: "examOpenFileButton"
+            kind: "ghost"
+            enabled: !root.v.busy
+            text: "Abrir PDF / imagen"
+            onClicked: examsolver.pickAndSolveFile()
+        }
+        AcButton {
             objectName: "examClearButton"
             kind: "ghost"
             enabled: !root.v.busy && (root.v.text !== "" || root.v.hasResult)
             text: "Limpiar"
             onClicked: examsolver.clear()
         }
-        Item { Layout.fillWidth: true }
         Rectangle {
             objectName: "examSummaryPill"
             visible: root.v.hasResult && !root.v.busy
             radius: 999
             color: root.v.allSolved ? Theme.success_bg : Theme.warning_bg
-            implicitWidth: pillText.implicitWidth + 20
-            implicitHeight: 28
+            width: pillText.implicitWidth + 20
+            height: 28
             AcText {
                 id: pillText
                 anchors.centerIn: parent

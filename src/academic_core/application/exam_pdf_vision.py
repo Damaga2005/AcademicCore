@@ -1,0 +1,295 @@
+# SPDX-License-Identifier: MIT
+"""Pipeline PDF / imagen para exámenes con figuras o páginas escaneadas (determinista + VLM local opcional).
+
+Principio fail-closed (AGENTS.md):
+- Los lectores deterministas de figuras (``circuits_foto_esquema``, ``physics_foto_figura``,
+  ``math_foto_figura``, ``signals_foto_figura``) se ejecutan primero sin IA.
+- Si hay un modelo de visión local en Ollama (p. ej. ``qwen2.5vl``, ``gemma3``, ``llama3.2-vision``,
+  ``llava``), se usa **únicamente para transcribir** texto manuscrito o valores de la figura;
+  **toda resolución matemática pasa siempre por ``solve_exam()`` (motores deterministas)**.
+"""
+
+from __future__ import annotations
+
+import base64
+import json
+import os
+import tempfile
+import urllib.error
+import urllib.request
+from dataclasses import dataclass
+from pathlib import Path
+
+from academic_core.application.exam_extract import clean_pdf_math_unicode, extract_problems, is_ocr_garbage
+from academic_core.application.exam_solver import ExamSolution, solve_exam
+
+_VISION_MODEL_HINTS = (
+    "qwen2.5vl",
+    "qwen2-vl",
+    "llama3.2-vision",
+    "gemma3",
+    "minicpm-v",
+    "llava",
+    "moondream",
+)
+
+_IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".bmp"}
+
+
+@dataclass(frozen=True)
+class ExamVisionResult:
+    source_path: str
+    pages_processed: int
+    extracted_text: str
+    figure_notes: tuple[str, ...]
+    used_vlm: bool
+    vlm_model: str
+    solution: ExamSolution
+    warnings: tuple[str, ...] = ()
+
+
+def render_pdf_pages(pdf_path: str | Path, *, max_pages: int = 3, dpi: int = 160) -> list[bytes]:
+    """Renderiza hasta ``max_pages`` páginas de un PDF a PNG en memoria usando PyMuPDF (fitz)."""
+    import fitz
+
+    out: list[bytes] = []
+    with fitz.open(str(pdf_path)) as doc:
+        for i in range(min(len(doc), max(1, max_pages))):
+            pix = doc[i].get_pixmap(dpi=dpi)
+            out.append(pix.tobytes("png"))
+    return out
+
+
+def extract_pdf_text_pages(pdf_path: str | Path, *, max_pages: int = 6) -> list[str]:
+    """Extrae el texto incrustado de cada página de un PDF."""
+    import fitz
+
+    out: list[str] = []
+    with fitz.open(str(pdf_path)) as doc:
+        for i in range(min(len(doc), max(1, max_pages))):
+            out.append(doc[i].get_text("text") or "")
+    return out
+
+
+def extract_figures_deterministic(image_bytes: bytes, domain: str) -> tuple[str, list[str]]:
+    """Intenta leer la figura con el lector determinista del laboratorio correspondiente (fail-closed)."""
+    notes: list[str] = []
+    snippets: list[str] = []
+    dom = (domain or "auto").lower()
+
+    fd, tmp_path = tempfile.mkstemp(suffix=".png", prefix="ac_exam_fig_")
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(image_bytes)
+
+        if dom in ("circuits", "auto"):
+            try:
+                from academic_core.infrastructure.circuits_foto_esquema import leer_esquema_imagen
+                esq = leer_esquema_imagen(tmp_path)
+                if getattr(esq, "componentes", None):
+                    desc = ", ".join(f"{c.tipo} {c.etiqueta}={c.valor}" for c in esq.componentes[:12])
+                    snippets.append(f"Componentes detectados en la figura: {desc}.")
+                    notes.append(f"Esquema eléctrico detectado ({len(esq.componentes)} componentes).")
+            except Exception as exc:  # noqa: BLE001
+                if dom == "circuits":
+                    notes.append(f"Lector determinista de esquemas no concluyente: {exc}")
+
+        if dom in ("physics", "auto") and not snippets:
+            try:
+                from academic_core.infrastructure.physics_foto_figura import leer_figura_imagen
+                fig = leer_figura_imagen(tmp_path)
+                txt = getattr(fig, "enunciado", "") or getattr(fig, "resumen", "")
+                if txt:
+                    snippets.append(str(txt))
+                    notes.append("Figura de Física leída por visión determinista.")
+            except Exception as exc:  # noqa: BLE001
+                if dom == "physics":
+                    notes.append(f"Lector determinista de Física no concluyente: {exc}")
+
+        if dom in ("maths", "auto") and not snippets:
+            try:
+                from academic_core.infrastructure.math_foto_figura import leer_figura_imagen as leer_math
+                mfig = leer_math(tmp_path)
+                txt = getattr(mfig, "enunciado", "") or getattr(mfig, "resumen", "")
+                if txt:
+                    snippets.append(str(txt))
+                    notes.append("Figura de Matemáticas leída por visión determinista.")
+            except Exception as exc:  # noqa: BLE001
+                if dom == "maths":
+                    notes.append(f"Lector determinista de Matemáticas no concluyente: {exc}")
+
+        if dom in ("signals", "auto") and not snippets:
+            try:
+                from academic_core.infrastructure.signals_foto_figura import leer_senal_imagen
+                sfig = leer_senal_imagen(tmp_path)
+                txt = getattr(sfig, "resumen", "")
+                if txt:
+                    snippets.append(str(txt))
+                    notes.append("Gráfica de Señales leída por visión determinista.")
+            except Exception as exc:  # noqa: BLE001
+                if dom == "signals":
+                    notes.append(f"Lector determinista de Señales no concluyente: {exc}")
+    finally:
+        try:
+            os.remove(tmp_path)
+        except OSError:
+            pass
+
+    return "\n".join(snippets).strip(), notes
+
+
+def find_local_ollama_vision_model(host: str = "http://127.0.0.1:11434", timeout_s: float = 2.0) -> str:
+    """Devuelve el primer modelo local con visión disponible en Ollama, o '' si no hay ninguno."""
+    try:
+        req = urllib.request.Request(f"{host.rstrip('/')}/api/tags", method="GET")
+        with urllib.request.urlopen(req, timeout=timeout_s) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+    except Exception:  # noqa: BLE001
+        return ""
+    names = [str(m.get("name") or "") for m in data.get("models", [])]
+    for hint in _VISION_MODEL_HINTS:
+        for name in names:
+            if hint in name.lower():
+                return name
+    return ""
+
+
+def transcribe_image_with_ollama_vlm(
+    image_bytes: bytes,
+    *,
+    host: str = "http://127.0.0.1:11434",
+    model: str = "",
+    timeout_s: float = 45.0,
+) -> tuple[str, str]:
+    """Transcribe texto manuscrito y datos de figuras usando un VLM local en Ollama (NO resuelve)."""
+    chosen = model or find_local_ollama_vision_model(host=host)
+    if not chosen:
+        return "", ""
+    payload = {
+        "model": chosen,
+        "stream": False,
+        "options": {"temperature": 0.0, "num_ctx": 2048},
+        "messages": [
+            {
+                "role": "user",
+                "content": (
+                    "Transcribe EXACTAMENTE el enunciado del examen, las ecuaciones y los valores "
+                    "numéricos/componentes visibles en las figuras (resistencias, fuentes, cotas, ejes). "
+                    "Devuelve solo texto plano limpio. NO resuelvas el ejercicio ni inventes datos."
+                ),
+                "images": [base64.b64encode(image_bytes).decode("ascii")],
+            }
+        ],
+    }
+    try:
+        req = urllib.request.Request(
+            f"{host.rstrip('/')}/api/chat",
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=timeout_s) as resp:
+            body = json.loads(resp.read().decode("utf-8"))
+        text = str((body.get("message") or {}).get("content") or "").strip()
+        return clean_pdf_math_unicode(text), chosen
+    except (urllib.error.URLError, TimeoutError, ValueError, OSError):
+        return "", chosen
+
+
+def solve_exam_from_file(
+    path: str | Path,
+    domain: str = "auto",
+    *,
+    use_vlm: bool = True,
+    max_pages: int = 3,
+    ollama_host: str = "http://127.0.0.1:11434",
+) -> ExamVisionResult:
+    """Lee un PDF o imagen de examen (texto + lectores deterministas de figuras + VLM local opcional) y resuelve con el motor."""
+    p = Path(path)
+    if not p.exists():
+        empty = ExamSolution(domain if domain != "auto" else "physics", ())
+        return ExamVisionResult(str(p), 0, "", (), False, "", empty, (f"No existe el archivo: {p}",))
+
+    ext = p.suffix.lower()
+    warnings: list[str] = []
+    figure_notes: list[str] = []
+    used_vlm = False
+    vlm_model = ""
+    combined_parts: list[str] = []
+    pages_processed = 0
+
+    if ext == ".pdf":
+        text_pages = extract_pdf_text_pages(p, max_pages=max_pages)
+        pages_processed = len(text_pages)
+        probs = extract_problems(text_pages)
+        raw_text = "\n\n".join(pr.text for pr in probs).strip()
+        needs_vision = (not raw_text) or is_ocr_garbage(raw_text) or any(pr.has_figure_ref for pr in probs)
+        if raw_text and not is_ocr_garbage(raw_text):
+            combined_parts.append(raw_text)
+
+        if needs_vision:
+            png_pages = render_pdf_pages(p, max_pages=min(max_pages, 2))
+            for idx, png in enumerate(png_pages, start=1):
+                fig_txt, notes = extract_figures_deterministic(png, domain)
+                figure_notes.extend(notes)
+                if fig_txt:
+                    combined_parts.append(fig_txt)
+                if use_vlm and (not raw_text or is_ocr_garbage(raw_text) or not fig_txt):
+                    vlm_txt, mdl = transcribe_image_with_ollama_vlm(png, host=ollama_host)
+                    if mdl and vlm_txt:
+                        used_vlm = True
+                        vlm_model = mdl
+                        combined_parts.append(vlm_txt)
+                    elif idx == 1 and not mdl:
+                        warnings.append(
+                            "Página escaneada o con figura sin modelo de visión local en Ollama "
+                            "(instala p. ej. `ollama pull qwen2.5vl:3b` para transcribir figuras/manuscritos)."
+                        )
+    elif ext in _IMAGE_EXTS:
+        pages_processed = 1
+        img_bytes = p.read_bytes()
+        fig_txt, notes = extract_figures_deterministic(img_bytes, domain)
+        figure_notes.extend(notes)
+        if fig_txt:
+            combined_parts.append(fig_txt)
+        if use_vlm:
+            vlm_txt, mdl = transcribe_image_with_ollama_vlm(img_bytes, host=ollama_host)
+            if mdl and vlm_txt:
+                used_vlm = True
+                vlm_model = mdl
+                combined_parts.append(vlm_txt)
+            elif not mdl and not fig_txt:
+                warnings.append(
+                    "No se detectó texto/figura determinista ni modelo de visión local en Ollama "
+                    "(instala p. ej. `ollama pull qwen2.5vl:3b`)."
+                )
+    else:
+        warnings.append(f"Formato no soportado ({ext}). Usa PDF, PNG o JPG.")
+
+    extracted = clean_pdf_math_unicode("\n".join(s for s in combined_parts if s.strip())).strip()
+    if extracted:
+        sol = solve_exam(extracted, domain=domain)
+    else:
+        sol = ExamSolution(domain if domain != "auto" else "physics", ())
+
+    return ExamVisionResult(
+        source_path=str(p),
+        pages_processed=pages_processed,
+        extracted_text=extracted,
+        figure_notes=tuple(figure_notes),
+        used_vlm=used_vlm,
+        vlm_model=vlm_model,
+        solution=sol,
+        warnings=tuple(warnings),
+    )
+
+
+__all__ = [
+    "ExamVisionResult",
+    "extract_figures_deterministic",
+    "extract_pdf_text_pages",
+    "find_local_ollama_vision_model",
+    "render_pdf_pages",
+    "solve_exam_from_file",
+    "transcribe_image_with_ollama_vlm",
+]

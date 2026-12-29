@@ -439,9 +439,82 @@ def _solve_prob_chain(asks: str, full_text: str, label: str, inherited: tuple[st
     )
 
 
+_PROOF_THEOREM_MAP: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"(?i)\b(?:schwarz|clairaut|derivad[ae]s\s+creuad[ae]s|derivadas\s+cruzadas)\b"), "schwarz"),
+    (re.compile(r"(?i)\b(?:multiplicador(?:e?s)?\s+de\s+lagrange|teorema\s+5\.?17|teorema\s+de\s+lagrange)\b"), "lagrange_teorema_5_17"),
+    (re.compile(r"(?i)\b(?:funci[oó]n?\s+inversa|teorema\s+de\s+la\s+inversa)\b"), "funcion_inversa"),
+    (re.compile(r"(?i)\b(?:funci[oó]n?\s+impl[ií]cita|teorema\s+de\s+la\s+impl[ií]cita)\b"), "funcion_implicita"),
+    (re.compile(r"(?i)\b(?:prop(?:osici[oó]n?)?\s*3\.?15|parcial(?:e?s)?\s+cont[ií]nu[ae]s.*diferenciab)\b"), "prop_3_15"),
+    (re.compile(r"(?i)\b(?:prop(?:osici[oó]n?)?\s*5\.?15|criteri(?:o)?\s+de\s+la\s+hessiana|hessiana\s+definida\s+positiva)\b"), "prop_5_15_hessiana"),
+)
+
+_PROOF_VERB_RE = re.compile(
+    r"(?i)\b(?:demuestra|demostreu|demostrar|prueba\s+que|prova\s+que|verifica\s+la\s+identidad|comprueba\s+que|comproveu\s+que)\b"
+)
+
+
+def _try_formal_proof_or_identity(asks: str, label: str, inherited: tuple[str, ...]) -> ExamPartResult | None:
+    """Resuelve demostraciones axiomáticas catalogadas o verifica identidades simbólicas exactas con SymPy (fail-closed)."""
+    if not _PROOF_VERB_RE.search(asks):
+        return None
+    src = f"apartado {label})" if label else "demostrador"
+
+    # 1) Demostraciones axiomáticas de Cálculo Vectorial (Pau Martín 2022, Cap. 9)
+    for pat, th_id in _PROOF_THEOREM_MAP:
+        if pat.search(asks):
+            from academic_core.domain.circuits.mathlab.demostraciones_axiomaticas import demostracion_teorema
+
+            dem = demostracion_teorema(th_id)
+            steps = [ExamStep(title="Enunciado y lemas previos", formula=dem.enunciado, result="; ".join(dem.lemas_previos), source=src)]
+            for idx, paso in enumerate(dem.pasos, start=1):
+                steps.append(ExamStep(title=f"Paso axiomático {idx}", result=paso, source=src))
+            steps.append(ExamStep(title="Conclusión", result=dem.conclusion, source=src))
+            return ExamPartResult(
+                label=label, asks=asks, solved=True, domain="maths",
+                summary=f"{dem.nombre} — {dem.conclusion}",
+                values=(ExamQuantity("teorema", dem.nombre, dem.conclusion, source=src),),
+                steps=tuple(steps), inherited=inherited,
+            )
+
+    # 2) Verificación simbólica de identidad exacta: "Demuestra que <LHS> = <RHS>"
+    m_id = re.search(r"(?i)(?:demuestra|demostreu|prueba|prova|comprueba|comproveu|verifica)\s+(?:la\s+identidad\s+)?(?:que\s+)?([^.;?\n]+?)\s*=\s*([^.;?\n]+)", asks)
+    if m_id:
+        import sympy as sp
+
+        lhs_raw, rhs_raw = m_id[1].strip(), m_id[2].strip()
+        try:
+            lhs = sp.sympify(_to_ascii_expr(lhs_raw))
+            rhs = sp.sympify(_to_ascii_expr(rhs_raw))
+            diff = sp.simplify(sp.trigsimp(sp.expand(lhs - rhs)))
+            if diff != 0:
+                diff = sp.simplify(sp.cancel(sp.together(lhs - rhs)))
+            if diff == 0:
+                steps = (
+                    ExamStep(title="Planteamiento de la identidad", formula=f"{lhs_raw} = {rhs_raw}", result=f"Diferencia: ({lhs}) − ({rhs})", source=src),
+                    ExamStep(title="Simplificación simbólica exacta (SymPy)", formula="simplify(trigsimp(expand(LHS − RHS)))", result="0 (identidad verificada)", source=src),
+                )
+                return ExamPartResult(
+                    label=label, asks=asks, solved=True, domain="maths",
+                    summary=f"Identidad verificada simbólicamente: {lhs_raw} = {rhs_raw} (LHS − RHS = 0)",
+                    values=(ExamQuantity("identidad", "LHS − RHS", "0 (Q.E.D.)", source=src),),
+                    steps=steps, inherited=inherited,
+                )
+            return ExamPartResult(
+                label=label, asks=asks, solved=False, domain="maths",
+                inherited=inherited,
+                error=f"Identidad no verificada simbólicamente (diferencia residual: {diff} ≠ 0).",
+            )
+        except Exception:  # noqa: BLE001
+            return None
+    return None
+
+
 def _solve_math_part(asks: str, full_text: str, ctx: dict[str, str], label: str) -> ExamPartResult:
     low = asks.lower()
     inherited: list[str] = []
+
+    if (proof_res := _try_formal_proof_or_identity(asks, label, tuple(inherited))) is not None:
+        return proof_res
 
     if (pres := _solve_prob_chain(asks, full_text, label, tuple(inherited))) is not None:
         return pres

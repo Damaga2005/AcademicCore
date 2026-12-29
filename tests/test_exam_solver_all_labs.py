@@ -494,3 +494,66 @@ def test_fail_closed_when_unsolvable_or_noisy():
     from academic_core.application.exam_solver import split_exam_parts
     _stem, pts = split_exam_parts("Test. Selecciona la opción correcta: a) 0 b) 1 c) 2 d) 3")
     assert len(pts) == 1
+
+
+def test_formal_proofs_and_symbolic_identity_verification():
+    # 1. Demostraciones axiomáticas catalogadas (Cálculo Vectorial, Pau Martín 2022)
+    sol_th = solve_exam(
+        "a) Demuestra el teorema de Schwarz sobre derivadas cruzadas. "
+        "b) Demostreu el teorema dels multiplicadors de Lagrange.",
+        "maths",
+    )
+    assert sol_th.all_solved is True
+    assert len(sol_th.parts[0].steps) >= 7
+    assert "Q.E.D." in sol_th.parts[0].summary
+    assert "Q.E.D." in sol_th.parts[1].summary
+
+    # 2. Verificación simbólica exacta de identidades con SymPy
+    sol_id = solve_exam(
+        "a) Demuestra que sin(x)^2 + cos(x)^2 = 1. "
+        "b) Comprueba que (x + 1)^2 = x^2 + 2*x + 1.",
+        "maths",
+    )
+    assert sol_id.all_solved is True
+    assert "LHS − RHS = 0" in sol_id.parts[0].summary
+    assert "LHS − RHS = 0" in sol_id.parts[1].summary
+
+    # 3. Identidad FALSA debe fallar cerrado (jamás darla por demostrada)
+    sol_false = solve_exam("Demuestra que sin(x) = cos(x).", "maths")
+    assert sol_false.solved_count == 0
+
+
+def test_exam_pdf_vision_pipeline_text_and_scanned_fail_closed(tmp_path):
+    import fitz
+
+    from academic_core.application.exam_pdf_vision import solve_exam_from_file
+
+    # 1. PDF con texto limpio + glifos matemáticos
+    pdf_ok = tmp_path / "examen_ppe.pdf"
+    doc = fitz.open()
+    page = doc.new_page()
+    page.insert_text(
+        (50, 72),
+        "Un detector tiene P(F) = 0.02, P(A|F) = 0.95 y P(A|Fc) = 0.05.\n"
+        "a) Calcule la probabilidad total P(A).\n"
+        "b) Calcule la probabilidad a posteriori P(F|A) por Bayes.",
+    )
+    doc.save(str(pdf_ok))
+    doc.close()
+
+    res_ok = solve_exam_from_file(pdf_ok, domain="maths", use_vlm=False)
+    assert res_ok.pages_processed == 1
+    assert res_ok.solution.all_solved is True
+    assert res_ok.solution.parts[0].values[0].value == pytest.approx(0.068, rel=1e-6)
+    assert res_ok.solution.parts[1].values[-1].value == pytest.approx(19.0 / 68.0, rel=1e-6)
+
+    # 2. PDF escaneado sin texto y sin VLM -> falla cerrado limpiamente con aviso
+    pdf_blank = tmp_path / "escaneado_vacio.pdf"
+    doc2 = fitz.open()
+    doc2.new_page()
+    doc2.save(str(pdf_blank))
+    doc2.close()
+
+    res_blank = solve_exam_from_file(pdf_blank, domain="circuits", use_vlm=False)
+    assert res_blank.pages_processed == 1
+    assert res_blank.solution.solved_count == 0
