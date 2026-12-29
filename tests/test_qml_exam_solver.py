@@ -72,14 +72,31 @@ def test_exam_solver_editable_netlist_re_solves_circuit(qapp):
     assert bridge.view["netlistOk"] is False
     assert "masa 0" in bridge.view["netlistStatus"]
 
-    # Plantilla rápida de 1 clic ("divider") -> válida + zoom
+    # Validación en vivo: cortocircuito (2-2) y nodo abierto (grado 1)
+    bridge.setNetlist("V1 1 0 12\nR1 2 2 1k")
+    assert bridge.view["netlistOk"] is False
+    assert "Cortocircuito" in bridge.view["netlistStatus"]
+
+    bridge.setNetlist("V1 1 0 12\nR1 1 2 1k")
+    assert bridge.view["netlistOk"] is False
+    assert "Nodo abierto" in bridge.view["netlistStatus"]
+
+    # Plantilla rápida de 1 clic ("divider") + autonumerado (+ R -> R3) + Deshacer + Rotar 90° + Doble zoom
     bridge.insertNetlistSnippet("divider")
     assert bridge.view["netlistOk"] is True
     assert "3 comp." in bridge.view["netlistStatus"]
-    bridge.zoomIn()
-    assert bridge.view["zoomLabel"] == "125%"
+    bridge.insertNetlistSnippet("R")
+    assert "R3 " in bridge.view["netlist"]
+    assert bridge.view["canUndoNetlist"] is True
+    bridge.undoNetlist()
+    assert "R3 " not in bridge.view["netlist"]
+
+    bridge.rotateFigure()
+    assert bridge.view["rotation"] == 90
+    bridge.toggleDoubleZoom()
+    assert bridge.view["zoomLabel"] == "200%"
     bridge.resetZoom()
-    assert bridge.view["zoomLabel"] == "100%"
+    assert bridge.view["zoomLabel"] == "100%" and bridge.view["rotation"] == 0
 
     bridge.setText("a) Calcula las tensiones en los nodos.\nb) Calcula las corrientes de rama.")
     assert bridge.view["hasFigureEditor"] is True

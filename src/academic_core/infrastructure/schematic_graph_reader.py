@@ -194,10 +194,22 @@ def _unit_to_prefix(unit: str, ref_hint: str) -> str:
 
 
 def _guess_kind_from_geometry(patch_bin, cv2) -> str:
-    """Clasifica geométricamente un cuerpo de componente (círculo -> V, alargado -> R) sin ONNX."""
+    """Clasifica geométricamente un cuerpo de componente (círculo -> V, barras paralelas -> C, alargado -> R)."""
     contours, _ = cv2.findContours(patch_bin, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
     if not contours:
         return ""
+    # Condensador: 2 barras paralelas separadas por un hueco limpio con tamaños similares
+    if len(contours) == 2:
+        b0 = cv2.boundingRect(contours[0])
+        b1 = cv2.boundingRect(contours[1])
+        a0, a1 = b0[2] * b0[3], b1[2] * b1[3]
+        if min(a0, a1) >= 20 and max(a0, a1) <= 2.2 * min(a0, a1):
+            # Ambas placas son alargadas en la misma dirección
+            horiz_bars = (b0[2] > b0[3] * 1.6 and b1[2] > b1[3] * 1.6)
+            vert_bars = (b0[3] > b0[2] * 1.6 and b1[3] > b1[2] * 1.6)
+            if horiz_bars or vert_bars:
+                return "C"
+
     cnt = max(contours, key=cv2.contourArea)
     area = float(cv2.contourArea(cnt))
     perim = float(cv2.arcLength(cnt, True))
@@ -211,6 +223,30 @@ def _guess_kind_from_geometry(patch_bin, cv2) -> str:
     if aspect >= 1.45:
         return "R"
     return ""
+
+
+def _check_topology_fidelity(components: list[DetectedComponent]) -> tuple[float, list[str]]:
+    """Evalúa fidelidad topológica: grado >= 2 por nodo, existencia de fuente y ausencia de cortocircuitos."""
+    warns: list[str] = []
+    deg: dict[str, int] = {}
+    has_source = False
+    for c in components:
+        if c.kind in ("V", "I"):
+            has_source = True
+        if c.node_a == c.node_b:
+            warns.append(f"Cortocircuito detectado en {c.ref} ({c.node_a}-{c.node_b}).")
+        deg[c.node_a] = deg.get(c.node_a, 0) + 1
+        deg[c.node_b] = deg.get(c.node_b, 0) + 1
+    dangling = [n for n, d in deg.items() if d < 2]
+    if dangling:
+        warns.append(f"Nodo(s) con una sola conexión: {', '.join(sorted(dangling))}.")
+    if not has_source:
+        warns.append("No se detectó ninguna fuente (V/I) en el esquema.")
+    score = 1.0
+    if not has_source:
+        score -= 0.25
+    score -= 0.15 * len(dangling)
+    return max(0.0, round(score, 2)), warns
 
 
 def _extract_grouped_ocr_labels(image_bytes: bytes) -> list[tuple[float, float, str, str]]:
@@ -251,6 +287,27 @@ def _extract_grouped_ocr_labels(image_bytes: bytes) -> list[tuple[float, float, 
             x1 = max(w.caja.x1 for w in g)
             y1 = max(w.caja.y1 for w in g)
             out.append(((x0 + x1) / 2.0, (y0 + y1) / 2.0, pref, val))
+
+    # Emparejar etiquetas apiladas verticalmente ("R1" justo encima de "1 kΩ" sin referencia)
+    ref_only = []
+    for g in groups:
+        joined = " ".join(w.texto.strip() for w in g if w.texto.strip())
+        if mr := re.fullmatch(r"([RCLVI])\s*(\d+)", joined, re.I):
+            x0 = min(w.caja.x0 for w in g)
+            y0 = min(w.caja.y0 for w in g)
+            x1 = max(w.caja.x1 for w in g)
+            y1 = max(w.caja.y1 for w in g)
+            ref_only.append(((x0 + x1) / 2.0, (y0 + y1) / 2.0, mr[1].upper()))
+    if ref_only and out:
+        updated: list[tuple[float, float, str, str]] = []
+        for lx, ly, pref, val in out:
+            best_pref = pref
+            for rx, ry, rpref in ref_only:
+                if abs(rx - lx) <= 45 and 0 < (ly - ry) <= 40:
+                    best_pref = rpref
+                    break
+            updated.append((lx, ly, best_pref, val))
+        out = updated
     return out
 
 
@@ -399,6 +456,7 @@ def trace_schematic_graph(image_bytes: bytes, *, annotate: bool = True) -> Schem
             annotated_png=overlay,
         )
 
+    _fid_score, topo_warns = _check_topology_fidelity(found)
     netlist_lines = [f"{c.ref} {c.node_a} {c.node_b} {c.value}" for c in found]
     return SchematicGraphResult(
         netlist="\n".join(netlist_lines),
@@ -406,7 +464,7 @@ def trace_schematic_graph(image_bytes: bytes, *, annotate: bool = True) -> Schem
         components=tuple(found),
         used_onnx=used_onnx,
         onnx_model=str(onnx_path or ""),
-        warnings=(),
+        warnings=tuple(topo_warns),
         annotated_png=overlay,
     )
 

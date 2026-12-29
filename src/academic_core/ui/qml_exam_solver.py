@@ -137,18 +137,30 @@ _NETLIST_TEMPLATES: dict[str, str] = {
     "divider": "V1 1 0 12\nR1 1 2 1k\nR2 2 0 2k",
     "rc": "V1 1 0 10\nR1 1 2 1k\nC1 2 0 100n",
     "rlc": "V1 1 0 10\nR1 1 2 100\nL1 2 3 10m\nC1 3 0 1u",
+    "wheatstone": "V1 1 0 10\nR1 1 2 1k\nR2 2 0 2k\nR3 1 3 1k\nR4 3 0 3k\nR5 2 3 500",
 }
 
 
+def _next_auto_component(net: str, kind: str) -> str:
+    """Genera el siguiente componente autonumerado (p. ej. R3 si ya existen R1 y R2)."""
+    import re as _re
+
+    nums = [int(m[1]) for m in _re.finditer(rf"(?im)^\s*{kind}(\d+)\b", net or "")]
+    nxt = (max(nums) + 1) if nums else 1
+    defaults = {"V": "1 0 12", "R": "1 2 1k", "C": "2 0 10u", "L": "1 2 10m", "I": "0 1 10m"}
+    return f"{kind}{nxt} {defaults.get(kind, '1 0 1k')}"
+
+
 def _validate_netlist_live(net: str) -> tuple[bool, str]:
-    """Valida en tiempo real la netlist SPICE del editor (número de componentes, nodos y masa 0)."""
+    """Valida en tiempo real la netlist SPICE: sintaxis, masa 0, cortocircuitos y nodos abiertos."""
     from academic_core.application.circuit_exam_solver import _SPICE_LINE_RE
 
     raw_lines = [ln.strip() for ln in (net or "").splitlines() if ln.strip()]
     if not raw_lines:
         return False, ""
-    nodes: set[str] = set()
+    deg: dict[str, int] = {}
     bad_idx: list[int] = []
+    short_idx: list[tuple[int, str]] = []
     valid = 0
     for i, ln in enumerate(raw_lines, start=1):
         m = _SPICE_LINE_RE.match(ln)
@@ -156,15 +168,23 @@ def _validate_netlist_live(net: str) -> tuple[bool, str]:
             bad_idx.append(i)
         else:
             valid += 1
-            nodes.add(m[2])
-            nodes.add(m[3])
+            n1, n2 = m[2], m[3]
+            if n1 == n2:
+                short_idx.append((i, n1))
+            deg[n1] = deg.get(n1, 0) + 1
+            deg[n2] = deg.get(n2, 0) + 1
     if bad_idx:
         return False, f"⚠ Línea {bad_idx[0]} no válida (formato: R1 1 2 1k)"
+    if short_idx:
+        return False, f"⚠ Cortocircuito en línea {short_idx[0][0]} (nodo {short_idx[0][1]}-{short_idx[0][1]})"
     if valid < 2:
         return False, "⚠ Añade al menos 2 componentes"
-    if "0" not in nodes and "gnd" not in {n.lower() for n in nodes}:
+    if "0" not in deg and "gnd" not in {n.lower() for n in deg}:
         return False, "⚠ Falta el nodo de masa 0"
-    non_gnd = len([n for n in nodes if n.lower() not in ("0", "gnd")])
+    dangling = sorted(n for n, d in deg.items() if d < 2)
+    if dangling:
+        return False, f"⚠ Nodo abierto ({', '.join(dangling)}): solo 1 conexión"
+    non_gnd = len([n for n in deg if n.lower() not in ("0", "gnd")])
     return True, f"✓ {valid} comp. · {non_gnd} nodo(s) + GND"
 
 
@@ -185,7 +205,9 @@ class ExamSolverBridge(Bridge):
         self._crop_index = 0
         self._show_overlay = False
         self._zoom = 1.0
+        self._rotation = 0
         self._netlist = ""
+        self._netlist_history: list[str] = []
 
     @Property("QVariantMap", notify=changed)
     def view(self) -> dict:
@@ -218,7 +240,9 @@ class ExamSolverBridge(Bridge):
             "showOverlay": self._show_overlay and has_overlay,
             "zoom": self._zoom,
             "zoomLabel": f"{int(round(self._zoom * 100))}%",
+            "rotation": self._rotation,
             "netlist": self._netlist,
+            "canUndoNetlist": bool(self._netlist_history),
             "netlistOk": net_ok,
             "netlistStatus": net_status,
             "hasFigureEditor": bool(self._figure_crops or self._netlist),
@@ -256,7 +280,9 @@ class ExamSolverBridge(Bridge):
         self._crop_index = 0
         self._show_overlay = False
         self._zoom = 1.0
+        self._rotation = 0
         self._netlist = ""
+        self._netlist_history: list[str] = []
         self.changed.emit()
 
     @Slot(int)
@@ -264,11 +290,22 @@ class ExamSolverBridge(Bridge):
         if 0 <= index < len(self._figure_crops) and index != self._crop_index:
             self._crop_index = index
             self._zoom = 1.0
+            self._rotation = 0
             self.changed.emit()
 
     @Slot()
     def toggleOverlay(self) -> None:
         self._show_overlay = not self._show_overlay
+        self.changed.emit()
+
+    @Slot()
+    def rotateFigure(self) -> None:
+        self._rotation = (self._rotation + 90) % 360
+        self.changed.emit()
+
+    @Slot()
+    def toggleDoubleZoom(self) -> None:
+        self._zoom = 2.0 if self._zoom < 1.5 else 1.0
         self.changed.emit()
 
     @Slot()
@@ -284,20 +321,34 @@ class ExamSolverBridge(Bridge):
     @Slot()
     def resetZoom(self) -> None:
         self._zoom = 1.0
+        self._rotation = 0
         self.changed.emit()
 
     @Slot(str)
     def setNetlist(self, text: str) -> None:
         if text != self._netlist:
+            self._netlist_history.append(self._netlist)
+            if len(self._netlist_history) > 20:
+                self._netlist_history.pop(0)
             self._netlist = text
+            self.changed.emit()
+
+    @Slot()
+    def undoNetlist(self) -> None:
+        if self._netlist_history:
+            self._netlist = self._netlist_history.pop()
             self.changed.emit()
 
     @Slot(str)
     def insertNetlistSnippet(self, kind: str) -> None:
-        snippet = _NETLIST_TEMPLATES.get(kind, "")
+        if kind in ("V", "R", "C", "L", "I"):
+            snippet = _next_auto_component(self._netlist, kind)
+        else:
+            snippet = _NETLIST_TEMPLATES.get(kind, "")
         if not snippet:
             return
-        if kind in ("divider", "rc", "rlc") or not self._netlist.strip():
+        self._netlist_history.append(self._netlist)
+        if kind in ("divider", "rc", "rlc", "wheatstone") or not self._netlist.strip():
             self._netlist = snippet
         else:
             self._netlist = f"{self._netlist.rstrip()}\n{snippet}"

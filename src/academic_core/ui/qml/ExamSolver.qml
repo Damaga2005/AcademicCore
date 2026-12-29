@@ -209,6 +209,13 @@ PageFlick {
                     text: "+"
                     onClicked: examsolver.zoomIn()
                 }
+                AcButton {
+                    visible: root.v.activeCropUrl !== ""
+                    small: true
+                    kind: "ghost"
+                    text: "↻ 90°"
+                    onClicked: examsolver.rotateFigure()
+                }
             }
             GridLayout {
                 width: parent.width
@@ -218,7 +225,7 @@ PageFlick {
                 Rectangle {
                     visible: root.v.activeCropUrl !== ""
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 220
+                    Layout.preferredHeight: 230
                     radius: 8
                     color: Theme.inset
                     border.width: 1
@@ -234,8 +241,17 @@ PageFlick {
                             width: parent.contentWidth
                             height: parent.contentHeight
                             source: root.v.activeCropUrl
+                            rotation: root.v.rotation
                             fillMode: Image.PreserveAspectFit
                             asynchronous: true
+                            MouseArea {
+                                anchors.fill: parent
+                                onDoubleClicked: examsolver.toggleDoubleZoom()
+                                onWheel: wheel => {
+                                    if (wheel.angleDelta.y > 0) examsolver.zoomIn()
+                                    else if (wheel.angleDelta.y < 0) examsolver.zoomOut()
+                                }
+                            }
                         }
                     }
                 }
@@ -253,7 +269,8 @@ PageFlick {
                                 { id: "L", label: "+ L" },
                                 { id: "divider", label: "Divisor" },
                                 { id: "rc", label: "RC" },
-                                { id: "rlc", label: "RLC" }
+                                { id: "rlc", label: "RLC" },
+                                { id: "wheatstone", label: "Puente" }
                             ]
                             AcButton {
                                 required property var modelData
@@ -262,6 +279,13 @@ PageFlick {
                                 text: modelData.label
                                 onClicked: examsolver.insertNetlistSnippet(modelData.id)
                             }
+                        }
+                        AcButton {
+                            visible: root.v.canUndoNetlist
+                            small: true
+                            kind: "ghost"
+                            text: "Deshacer"
+                            onClicked: examsolver.undoNetlist()
                         }
                     }
                     Rectangle {
