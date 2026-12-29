@@ -319,7 +319,7 @@ def _ocr_tsv(ruta_tess: str, payload: bytes, idiomas: tuple[str | None, ...], ti
 def texto_documento_con_confianza(
     datos: bytes,
     *,
-    idiomas: tuple[str | None, ...] = ("spa+eng", "eng", None),
+    idiomas: tuple[str | None, ...] = ("spa+cat+eng", "spa+eng", "eng", None),
     preprocesar: bool = True,
     tiempo: float = 120.0,
 ) -> ResultadoOCR:
@@ -405,6 +405,16 @@ def texto_documento_con_confianza(
     if txt_c and (conf_c > mejor.confianza_media + 2.0 or (not mejor.texto and txt_c)):
         mejor = ResultadoOCR(txt_c, conf_c, bajas_c, "nitidez", ang_corr)
 
+    # Estrategia E: umbral adaptativo gaussiano + filtrado de ruido (sombras irregulares / lápiz / PC sin GPU)
+    if mejor.confianza_media < 76.0 or len(mejor.texto) < 8:
+        den = cv2.medianBlur(eq, 3)
+        adap = cv2.adaptiveThreshold(
+            den, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY, 31, 11
+        )
+        txt_e, conf_e, bajas_e = _ocr_tsv(ruta_tess, _pad(adap), idiomas, tiempo)
+        if txt_e and (conf_e > mejor.confianza_media + 2.0 or (not mejor.texto and txt_e)):
+            mejor = ResultadoOCR(txt_e, conf_e, bajas_e, "adaptativa_denoise", ang_corr)
+
     # Estrategia D: si la confianza es moderada/baja (< 84 %) o hay mezcla anómala de mayúsculas (boca abajo), probar 180°
     if (mejor.confianza_media < 84.0 or re.search(r"[a-z][A-Z]", mejor.texto)) and rot_gruesa == 0:
         img_180 = _rotar_recto(img_limpia, 180)
@@ -418,7 +428,7 @@ def texto_documento_con_confianza(
 def texto_documento(
     datos: bytes,
     *,
-    idiomas: tuple[str | None, ...] = ("spa+eng", "eng", None),
+    idiomas: tuple[str | None, ...] = ("spa+cat+eng", "spa+eng", "eng", None),
     preprocesar: bool = True,
     tiempo: float = 120.0,
 ) -> str:

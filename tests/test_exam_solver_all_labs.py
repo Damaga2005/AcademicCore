@@ -593,3 +593,26 @@ def test_exam_pdf_vision_pipeline_text_and_scanned_fail_closed(tmp_path):
     res_blank = solve_exam_from_file(pdf_blank, domain="circuits", use_vlm=False)
     assert res_blank.pages_processed == 1
     assert res_blank.solution.solved_count == 0
+
+    # 3. Foto simulada con sombra y desenfoque (100% CPU, sin VLM/GPU) -> OCR local + motor exacto
+    from academic_core.infrastructure import vision as _v
+    if _v.tesseract() is not None:
+        from PIL import Image, ImageDraw, ImageFilter, ImageFont
+
+        img_path = tmp_path / "foto_sombra_cpu.png"
+        im = Image.new("RGB", (960, 280), (210, 210, 205))
+        dr = ImageDraw.Draw(im)
+        try:
+            font = ImageFont.truetype("arial.ttf", 24)
+        except Exception:
+            font = ImageFont.load_default()
+        dr.text((28, 40), "Un detector tiene P(F) = 0.02, P(A|F) = 0.95 y P(A|Fc) = 0.05.", fill=(35, 35, 35), font=font)
+        dr.text((28, 100), "a) Calcule la probabilidad total P(A).", fill=(35, 35, 35), font=font)
+        dr.text((28, 160), "b) Calcule la probabilidad a posteriori P(F|A) por Bayes.", fill=(35, 35, 35), font=font)
+        im.filter(ImageFilter.GaussianBlur(radius=0.8)).save(img_path)
+
+        res_cpu = solve_exam_from_file(img_path, domain="maths", use_vlm=False)
+        assert res_cpu.used_vlm is False
+        assert res_cpu.solution.all_solved is True
+        assert res_cpu.solution.parts[0].values[0].value == pytest.approx(0.068, rel=1e-6)
+        assert res_cpu.solution.parts[1].values[-1].value == pytest.approx(19.0 / 68.0, rel=1e-6)

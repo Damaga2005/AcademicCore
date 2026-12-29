@@ -214,6 +214,28 @@ def transcribe_image_with_ollama_vlm(
         return "", chosen
 
 
+def ocr_image_cpu_local(image_bytes: bytes, domain: str = "auto") -> tuple[str, str]:
+    """Nivel 2 (100 % CPU, sin GPU ni Ollama): OCR local multi-estrategia + normalización científica."""
+    _dom_map = {
+        "circuits": "circuitos",
+        "physics": "fisica",
+        "maths": "matematicas",
+        "signals": "senales",
+        "digital": "digital",
+        "aerospace": "aero",
+    }
+    try:
+        from academic_core.application.statement_ocr import leer_enunciado_imagen
+
+        res = leer_enunciado_imagen(image_bytes, preprocesar=True, dominio=_dom_map.get(domain, "todos"))
+        txt = clean_pdf_math_unicode(res.texto or "").strip()
+        if txt and not is_ocr_garbage(txt):
+            return txt, f"OCR local CPU ({res.estrategia}, {res.confianza_media:.0f}% confianza)"
+    except Exception:  # noqa: BLE001
+        pass
+    return "", ""
+
+
 def solve_exam_from_file(
     path: str | Path,
     domain: str = "auto",
@@ -222,7 +244,7 @@ def solve_exam_from_file(
     max_pages: int = 3,
     ollama_host: str = "http://127.0.0.1:11434",
 ) -> ExamVisionResult:
-    """Lee un PDF o imagen de examen (texto + lectores deterministas de figuras + VLM local opcional) y resuelve con el motor."""
+    """Lee un PDF o imagen de examen en 3 niveles: texto PDF -> OCR local CPU + figuras -> VLM local opcional."""
     p = Path(path)
     if not p.exists():
         empty = ExamSolution(domain if domain != "auto" else "physics", ())
@@ -248,37 +270,61 @@ def solve_exam_from_file(
         if needs_vision:
             png_pages = render_pdf_pages(p, max_pages=min(max_pages, 2))
             for idx, png in enumerate(png_pages, start=1):
+                # Nivel 2 (rápido, solo CPU): OCR local multi-estrategia + lectores deterministas de figuras
+                if not raw_text or is_ocr_garbage(raw_text):
+                    ocr_txt, ocr_note = ocr_image_cpu_local(png, domain)
+                    if ocr_txt:
+                        combined_parts.append(ocr_txt)
+                        figure_notes.append(ocr_note)
                 fig_txt, notes = extract_figures_deterministic(png, domain)
                 figure_notes.extend(notes)
                 if fig_txt:
                     combined_parts.append(fig_txt)
-                if use_vlm and (not raw_text or is_ocr_garbage(raw_text) or not fig_txt):
+
+                # Comprobar si con Nivel 2 (CPU) ya se resuelve antes de gastar RAM/tiempo en VLM
+                pre_txt = clean_pdf_math_unicode("\n".join(s for s in combined_parts if s.strip())).strip()
+                pre_solved = solve_exam(pre_txt, domain=domain).solved_count > 0 if pre_txt else False
+
+                if use_vlm and not pre_solved:
                     vlm_txt, mdl = transcribe_image_with_ollama_vlm(png, host=ollama_host)
                     if mdl and vlm_txt:
                         used_vlm = True
                         vlm_model = mdl
                         combined_parts.append(vlm_txt)
-                    elif idx == 1 and not mdl:
+                    elif idx == 1 and not mdl and not pre_txt:
                         warnings.append(
-                            "Página escaneada o con figura sin modelo de visión local en Ollama "
-                            "(instala p. ej. `ollama pull qwen2.5vl:3b` para transcribir figuras/manuscritos)."
+                            "Página escaneada o con figura sin resolución por OCR CPU ni modelo de visión local en Ollama "
+                            "(instala p. ej. `ollama pull qwen2.5vl:3b` para manuscritos/figuras complejas)."
                         )
     elif ext in _IMAGE_EXTS:
         pages_processed = 1
         img_bytes = p.read_bytes()
-        fig_txt, notes = extract_figures_deterministic(img_bytes, domain)
-        figure_notes.extend(notes)
-        if fig_txt:
-            combined_parts.append(fig_txt)
-        if use_vlm:
+        # Nivel 2 (rápido, solo CPU, funciona en PCs modestos sin GPU ni Ollama)
+        ocr_txt, ocr_note = ocr_image_cpu_local(img_bytes, domain)
+        if ocr_txt:
+            combined_parts.append(ocr_txt)
+            figure_notes.append(ocr_note)
+        pre_txt = clean_pdf_math_unicode("\n".join(s for s in combined_parts if s.strip())).strip()
+        pre_solved = solve_exam(pre_txt, domain=domain).solved_count > 0 if pre_txt else False
+
+        if not pre_solved:
+            fig_txt, notes = extract_figures_deterministic(img_bytes, domain)
+            figure_notes.extend(notes)
+            if fig_txt:
+                combined_parts.append(fig_txt)
+                pre_txt = clean_pdf_math_unicode("\n".join(s for s in combined_parts if s.strip())).strip()
+                pre_solved = solve_exam(pre_txt, domain=domain).solved_count > 0 if pre_txt else False
+
+        # Nivel 3 (opcional): solo invocar VLM si el OCR local CPU + figuras no lograron resolver
+        if use_vlm and not pre_solved:
             vlm_txt, mdl = transcribe_image_with_ollama_vlm(img_bytes, host=ollama_host)
             if mdl and vlm_txt:
                 used_vlm = True
                 vlm_model = mdl
                 combined_parts.append(vlm_txt)
-            elif not mdl and not fig_txt:
+            elif not mdl and not pre_txt:
                 warnings.append(
-                    "No se detectó texto/figura determinista ni modelo de visión local en Ollama "
+                    "No se detectó texto/figura por OCR CPU ni modelo de visión local en Ollama "
                     "(instala p. ej. `ollama pull qwen2.5vl:3b`)."
                 )
     else:
@@ -307,6 +353,7 @@ __all__ = [
     "extract_figures_deterministic",
     "extract_pdf_text_pages",
     "find_local_ollama_vision_model",
+    "ocr_image_cpu_local",
     "render_pdf_pages",
     "solve_exam_from_file",
     "transcribe_image_with_ollama_vlm",
