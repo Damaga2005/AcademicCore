@@ -154,21 +154,39 @@ def find_local_ollama_vision_model(host: str = "http://127.0.0.1:11434", timeout
     return ""
 
 
+def _shrink_image_for_vlm(image_bytes: bytes, max_side: int = 1024) -> bytes:
+    """Reduce imágenes muy grandes a <= max_side px para acelerar el codificador visual local."""
+    try:
+        import io
+        from PIL import Image
+
+        with Image.open(io.BytesIO(image_bytes)) as im:
+            if max(im.size) <= max_side:
+                return image_bytes
+            im.thumbnail((max_side, max_side))
+            buf = io.BytesIO()
+            im.save(buf, format="PNG")
+            return buf.getvalue()
+    except Exception:  # noqa: BLE001
+        return image_bytes
+
+
 def transcribe_image_with_ollama_vlm(
     image_bytes: bytes,
     *,
     host: str = "http://127.0.0.1:11434",
     model: str = "",
-    timeout_s: float = 45.0,
+    timeout_s: float = 120.0,
 ) -> tuple[str, str]:
     """Transcribe texto manuscrito y datos de figuras usando un VLM local en Ollama (NO resuelve)."""
     chosen = model or find_local_ollama_vision_model(host=host)
     if not chosen:
         return "", ""
+    slim = _shrink_image_for_vlm(image_bytes)
     payload = {
         "model": chosen,
         "stream": False,
-        "options": {"temperature": 0.0, "num_ctx": 2048},
+        "options": {"temperature": 0.0, "num_ctx": 2048, "num_predict": 512},
         "messages": [
             {
                 "role": "user",
@@ -177,7 +195,7 @@ def transcribe_image_with_ollama_vlm(
                     "numéricos/componentes visibles en las figuras (resistencias, fuentes, cotas, ejes). "
                     "Devuelve solo texto plano limpio. NO resuelvas el ejercicio ni inventes datos."
                 ),
-                "images": [base64.b64encode(image_bytes).decode("ascii")],
+                "images": [base64.b64encode(slim).decode("ascii")],
             }
         ],
     }

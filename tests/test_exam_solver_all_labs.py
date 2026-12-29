@@ -522,6 +522,42 @@ def test_formal_proofs_and_symbolic_identity_verification():
     sol_false = solve_exam("Demuestra que sin(x) = cos(x).", "maths")
     assert sol_false.solved_count == 0
 
+    # 4. Catálogo ampliado de teoremas (Cálculo 1D, Álgebra Lineal, PPE, Vectorial)
+    sol_extra = solve_exam(
+        "a) Demuestra la desigualdad de Cauchy-Schwarz. "
+        "b) Demuestra la desigualdad de Chebyshev. "
+        "c) Demuestra el teorema de rango-nulidad.",
+        "maths",
+    )
+    assert sol_extra.all_solved is True
+    assert all("Q.E.D." in p.summary for p in sol_extra.parts)
+
+    # 5. Demostración por inducción (caso base + paso inductivo verificados en SymPy)
+    sol_ind = solve_exam(
+        "a) Demuestra por inducción que sum(k, k=1..n) = n*(n+1)/2. "
+        "b) Demuestra por inducción que sum(k^2, k=1..n) = n*(n+1)*(2*n+1)/6.",
+        "maths",
+    )
+    assert sol_ind.all_solved is True
+    assert len(sol_ind.parts[0].steps) == 3
+    assert len(sol_ind.parts[1].steps) == 3
+    # Inducción FALSA debe fallar cerrado
+    sol_ind_bad = solve_exam("Demuestra por inducción que sum(k, k=1..n) = n^2.", "maths")
+    assert sol_ind_bad.solved_count == 0
+
+    # 6. Demostración de solución de EDO + derivada + desigualdad por cuadrado perfecto
+    sol_ode_p = solve_exam(
+        "a) Demuestra que y(x) = cos(2*x) es solución de y'' + 4*y = 0. "
+        "b) Demuestra que d/dx(x^3*sin(x)) = 3*x^2*sin(x) + x^3*cos(x). "
+        "c) Demuestra que a^2 + b^2 >= 2*a*b.",
+        "maths",
+    )
+    assert sol_ode_p.all_solved is True
+    assert all("Q.E.D." in p.summary for p in sol_ode_p.parts)
+    # EDO FALSA debe fallar cerrado
+    sol_ode_bad = solve_exam("Demuestra que y(x) = cos(2*x) es solución de y'' + 9*y = 0.", "maths")
+    assert sol_ode_bad.solved_count == 0
+
 
 def test_exam_pdf_vision_pipeline_text_and_scanned_fail_closed(tmp_path):
     import fitz
