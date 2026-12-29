@@ -279,9 +279,9 @@ def transcribe_figure_structured_vlm(
         f"Analiza esta figura recortada de un examen de ingeniería (dominio: {domain}). "
         "Devuelve EXCLUSIVAMENTE un objeto JSON válido con estas claves:\n"
         '{"figure_type": "circuit|digital|signal|physics|math|other", '
-        '"netlist": "si es un circuito, líneas SPICE con nodo 0 como referencia (ej. V1 1 0 12\\nR1 1 2 1k\\nR2 2 0 2k), si no cadena vacía", '
-        '"statement_addendum": "valores numéricos, cotas, tabla de verdad o ecuaciones visibles en la figura"}\n'
-        "NO resuelvas el problema, NO inventes valores que no aparezcan en la imagen."
+        '"netlist": "SOLO si figure_type es circuit y todos los nodos/componentes son legibles con claridad, líneas SPICE con nodo 0 de referencia; en cualquier otro caso cadena vacía", '
+        '"statement_addendum": "valores numéricos, cotas, tabla de verdad o ecuaciones visibles en la figura, o cadena vacía si no hay ninguno"}\n'
+        "NO resuelvas el problema, NO inventes valores ni netlists que no aparezcan literalmente en la imagen."
     )
     payload = {
         "model": chosen,
@@ -304,11 +304,12 @@ def transcribe_figure_structured_vlm(
         if not isinstance(data, dict):
             return "", chosen
         parts_out: list[str] = []
+        fig_type = str(data.get("figure_type") or "").strip().lower()
         net = str(data.get("netlist") or "").strip()
-        if net:
+        if fig_type == "circuit" and net:
             parts_out.append(f"NETLIST:\n{net}\n")
         add = str(data.get("statement_addendum") or "").strip()
-        if add:
+        if add and not add.lower().startswith("no hay "):
             parts_out.append(clean_pdf_math_unicode(add))
         return "\n".join(parts_out).strip(), chosen
     except (urllib.error.URLError, TimeoutError, ValueError, OSError):
