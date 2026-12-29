@@ -129,6 +129,7 @@ def _serialize(sol: ExamSolution) -> dict:
 
 
 _NETLIST_TEMPLATES: dict[str, str] = {
+    # Circuitos
     "V": "V1 1 0 12",
     "R": "R1 1 2 1k",
     "C": "C1 2 0 10u",
@@ -138,7 +139,154 @@ _NETLIST_TEMPLATES: dict[str, str] = {
     "rc": "V1 1 0 10\nR1 1 2 1k\nC1 2 0 100n",
     "rlc": "V1 1 0 10\nR1 1 2 100\nL1 2 3 10m\nC1 3 0 1u",
     "wheatstone": "V1 1 0 10\nR1 1 2 1k\nR2 2 0 2k\nR3 1 3 1k\nR4 3 0 3k\nR5 2 3 500",
+    # Lógica digital
+    "dig_clz4": "Sea la función booleana F = Σm(1, 2, 3) de 4 variables.",
+    "dig_dontcare": "Sea F = Σm(4, 9) con inespecificaciones d(10, 11, 12, 13, 14, 15) de 4 variables.",
+    "dig_cmos": "Un circuito CMOS tiene C_L = 50 fF, V_DD = 1.2 V, f_clk = 500 MHz y α = 0.25.",
+    # Señales
+    "sig_sys": "Dado el sistema discreto y[n] = y[n-1] - 0.25*y[n-2] + x[n].",
+    "sig_dft": "Una señal se muestrea a fs = 10 kHz con N = 2000 muestras y bin k = 397.",
+    "sig_samp": "Una señal de audio de 4 kHz se cuantifica con 8 bits en 1 canal.",
+    # Física / EAFO
+    "phy_wave": "Una onda plana de frecuencia 1 GHz se propaga en un medio con índice de refracción n = 1.5.",
+    "phy_fall": "Se deja caer una piedra de 2 kg desde una torre durante 3 s.",
+    "phy_motor": "Un motor eleva una carga de 50 kg una altura de 20 m en 10 s a 230 V con rendimiento del 80%.",
+    # Matemáticas / PPE
+    "math_func": "Dada la función f(x) = x^3 - 3*x^2 + 2.",
+    "math_mat": "Sea la matriz A = [[2, 1], [1, 3]] y el vector b = [5, 10].",
+    "math_bayes": "Un detector tiene P(F) = 0.02, P(A|F) = 0.95 y P(A|Fc) = 0.05.",
+    "math_binom": "Sea X ~ B(10, 0.3).",
+    # Aeroespacial
+    "aero_leo": "Un satélite en órbita circular alrededor de la Tierra a 400 km de altitud.",
+    "aero_hoh": "Un satélite en órbita circular a 400 km realiza una transferencia de Hohmann hasta 35786 km.",
+    "aero_link": "Un satélite a 400 km transmite a 2 GHz con elevación de 90°.",
 }
+
+_LAB_EDITOR_SPEC: dict[str, dict] = {
+    "circuits": {
+        "title": "Figura detectada · Netlist SPICE editable",
+        "placeholder": "Netlist SPICE (ej.\nV1 1 0 12\nR1 1 2 1k\nR2 2 0 2k)",
+        "chips": [
+            {"id": "V", "label": "+ V"}, {"id": "R", "label": "+ R"}, {"id": "C", "label": "+ C"},
+            {"id": "L", "label": "+ L"}, {"id": "divider", "label": "Divisor"}, {"id": "rc", "label": "RC"},
+            {"id": "rlc", "label": "RLC"}, {"id": "wheatstone", "label": "Puente"},
+        ],
+        "asks": [
+            {"label": "V nodos", "ask": "Calcula las tensiones en los nodos."},
+            {"label": "I ramas", "ask": "Calcula las corrientes de rama."},
+            {"label": "Potencias", "ask": "Calcula las potencias disipadas."},
+            {"label": "Thévenin", "ask": "Calcula el equivalente de Thévenin."},
+        ],
+    },
+    "digital": {
+        "title": "Figura detectada · Función / tabla digital editable",
+        "placeholder": "Ej.: Sea F = Σm(1, 2, 3) de 4 variables.",
+        "chips": [
+            {"id": "dig_clz4", "label": "CLZ4 Σm"},
+            {"id": "dig_dontcare", "label": "Con X (d)"},
+            {"id": "dig_cmos", "label": "CMOS P_dyn"},
+        ],
+        "asks": [
+            {"label": "SOP mínima", "ask": "Obtén la forma mínima en suma de productos (SOP)."},
+            {"label": "Riesgos", "ask": "Analiza los riesgos estáticos."},
+            {"label": "Potencia CMOS", "ask": "Calcula la potencia dinámica CMOS."},
+        ],
+    },
+    "signals": {
+        "title": "Figura detectada · Sistema / señal editable",
+        "placeholder": "Ej.: y[n] = y[n-1] - 0.25*y[n-2] + x[n]  o  fs = 10 kHz, N = 2000, k = 397",
+        "chips": [
+            {"id": "sig_sys", "label": "y[n] cascada"},
+            {"id": "sig_dft", "label": "DFT (fs, N, k)"},
+            {"id": "sig_samp", "label": "Muestreo"},
+        ],
+        "asks": [
+            {"label": "Causalidad/BIBO", "ask": "Estudia su causalidad y estabilidad BIBO."},
+            {"label": "Respuesta h[n]", "ask": "Obtén la respuesta impulsional h[n]."},
+            {"label": "DFT Δf y f_k", "ask": "Calcula la resolución en frecuencia de la DFT y la frecuencia analógica del bin k."},
+        ],
+    },
+    "physics": {
+        "title": "Figura detectada · Datos físicos editables",
+        "placeholder": "Ej.: Onda plana f = 1 GHz, n = 1.5  o  m = 2 kg, t = 3 s",
+        "chips": [
+            {"id": "phy_wave", "label": "Onda plana"},
+            {"id": "phy_fall", "label": "Caída libre"},
+            {"id": "phy_motor", "label": "Motor + η"},
+        ],
+        "asks": [
+            {"label": "v y λ", "ask": "Calcula la velocidad de fase y la longitud de onda."},
+            {"label": "η y Brewster", "ask": "Calcula la impedancia intrínseca y, si incide hacia aire con n2 = 1.0, el ángulo de Brewster."},
+            {"label": "Energía y P", "ask": "Calcula la velocidad final, la altura y la energía cinética."},
+        ],
+    },
+    "maths": {
+        "title": "Figura detectada · Función / matriz / PPE editable",
+        "placeholder": "Ej.: f(x) = x^3 - 3*x^2 + 2  o  P(F)=0.02, P(A|F)=0.95, P(A|Fc)=0.05",
+        "chips": [
+            {"id": "math_func", "label": "f(x)"},
+            {"id": "math_mat", "label": "Matriz A, b"},
+            {"id": "math_bayes", "label": "Bayes PPE"},
+            {"id": "math_binom", "label": "Binomial"},
+        ],
+        "asks": [
+            {"label": "Tangente x=2", "ask": "Calcula la recta tangente en x = 2."},
+            {"label": "Extremos", "ask": "Halla los extremos relativos."},
+            {"label": "Bayes P(F|A)", "ask": "a) Calcule la probabilidad total P(A). b) Calcule P(F|A) por Bayes."},
+            {"label": "E[X] y σ", "ask": "Calcula la esperanza y la desviación típica."},
+        ],
+    },
+    "aerospace": {
+        "title": "Figura detectada · Datos orbitales / enlace editables",
+        "placeholder": "Ej.: Órbita circular h = 400 km, transferencia a 35786 km, f = 2 GHz",
+        "chips": [
+            {"id": "aero_leo", "label": "Órbita LEO"},
+            {"id": "aero_hoh", "label": "Hohmann"},
+            {"id": "aero_link", "label": "Enlace FSPL"},
+        ],
+        "asks": [
+            {"label": "v y período", "ask": "Calcula su velocidad orbital y su período."},
+            {"label": "Δv Hohmann", "ask": "Calcula los impulsos Δv y el tiempo de transferencia de Hohmann hasta 35786 km."},
+            {"label": "FSPL (dB)", "ask": "Calcula las pérdidas en espacio libre (FSPL) a 2 GHz con elevación de 90°."},
+        ],
+    },
+}
+
+
+def _validate_figure_data_live(data: str, domain: str) -> tuple[bool, str]:
+    """Valida en tiempo real los datos del editor según el laboratorio activo."""
+    clean = (data or "").strip()
+    if not clean:
+        return False, ""
+    dom = domain if domain in _LAB_EDITOR_SPEC else "circuits"
+    if dom == "circuits":
+        return _validate_netlist_live(clean)
+    if dom == "digital":
+        import re as _re
+        if _re.search(r"(?i)(?:Σm|∑m|ΠM|minterm|maxterm|cmos|f\s*=|0x[0-9a-f]+|0b[01]+)", clean):
+            return True, "✓ Datos digitales listos"
+        return False, "⚠ Indica F = Σm(...), expresión booleana o parámetros CMOS"
+    if dom == "signals":
+        import re as _re
+        if _re.search(r"(?i)(?:y\s*\[n\]|h\s*\[n\]|fs\s*=|hz|khz|mhz|bits|dft|n\s*=\s*\d+)", clean):
+            return True, "✓ Sistema / señal listos"
+        return False, "⚠ Indica y[n] = ..., fs/N/k (DFT) o frecuencia/bits"
+    if dom == "physics":
+        import re as _re
+        if _re.search(r"(?i)\d+(?:[.,]\d+)?\s*(?:m/s|kg|m|s|hz|khz|mhz|ghz|v|a|w|j|n|ω|ohm|°|rad|%)|\bn\s*=\s*\d", clean):
+            return True, "✓ Magnitudes físicas detectadas"
+        return False, "⚠ Incluye magnitudes con unidades (m, s, kg, Hz, n = …)"
+    if dom == "maths":
+        import re as _re
+        if _re.search(r"(?i)(?:[fgh]\s*\(\s*[a-z]\s*\)\s*=|\[\[|p\s*\(|b(?:inomial)?\s*\(|pois(?:son)?\s*\(|sum\s*\(|demuestra)", clean):
+            return True, "✓ Expresión matemática lista"
+        return False, "⚠ Indica f(x)=..., matriz A=[[...]] o P(...)=..."
+    if dom == "aerospace":
+        import re as _re
+        if _re.search(r"(?i)(?:\d+\s*km|\d+\s*(?:ghz|mhz)|hohmann|fspl|[oó]rbita|sat[eé]lite)", clean):
+            return True, "✓ Parámetros orbitales listos"
+        return False, "⚠ Indica altitud (km), frecuencia (GHz) o elevación (°)"
+    return True, "✓ Datos listos"
 
 
 def _next_auto_component(net: str, kind: str) -> str:
@@ -208,6 +356,7 @@ class ExamSolverBridge(Bridge):
         self._rotation = 0
         self._netlist = ""
         self._netlist_history: list[str] = []
+        self._editor_open = False
 
     @Property("QVariantMap", notify=changed)
     def view(self) -> dict:
@@ -219,7 +368,9 @@ class ExamSolverBridge(Bridge):
             active_url = self._figure_crops[self._crop_index]
         else:
             active_url = ""
-        net_ok, net_status = _validate_netlist_live(self._netlist)
+        active_dom = self._domain if self._domain in _LAB_EDITOR_SPEC else "circuits"
+        spec = _LAB_EDITOR_SPEC[active_dom]
+        net_ok, net_status = _validate_figure_data_live(self._netlist, active_dom)
         return {
             "text": self._text,
             "domain": self._domain,
@@ -245,7 +396,11 @@ class ExamSolverBridge(Bridge):
             "canUndoNetlist": bool(self._netlist_history),
             "netlistOk": net_ok,
             "netlistStatus": net_status,
-            "hasFigureEditor": bool(self._figure_crops or self._netlist),
+            "editorTitle": spec["title"],
+            "editorPlaceholder": spec["placeholder"],
+            "editorChips": spec["chips"],
+            "editorAsks": spec["asks"],
+            "hasFigureEditor": bool(self._editor_open or self._figure_crops or self._netlist),
         }
 
     @Slot(str)
@@ -339,6 +494,19 @@ class ExamSolverBridge(Bridge):
             self._netlist = self._netlist_history.pop()
             self.changed.emit()
 
+    @Slot()
+    def toggleFigureEditor(self) -> None:
+        self._editor_open = not self._editor_open
+        self.changed.emit()
+
+    @Slot()
+    def copyNetlist(self) -> None:
+        from PySide6.QtGui import QGuiApplication
+
+        cb = QGuiApplication.clipboard()
+        if cb is not None and self._netlist:
+            cb.setText(self._netlist)
+
     @Slot(str)
     def insertNetlistSnippet(self, kind: str) -> None:
         if kind in ("V", "R", "C", "L", "I"):
@@ -348,7 +516,7 @@ class ExamSolverBridge(Bridge):
         if not snippet:
             return
         self._netlist_history.append(self._netlist)
-        if kind in ("divider", "rc", "rlc", "wheatstone") or not self._netlist.strip():
+        if kind not in ("V", "R", "C", "L", "I") or not self._netlist.strip():
             self._netlist = snippet
         else:
             self._netlist = f"{self._netlist.rstrip()}\n{snippet}"
@@ -363,13 +531,17 @@ class ExamSolverBridge(Bridge):
         import re as _re
 
         net = (self._netlist or "").strip()
+        active_dom = self._domain if self._domain in _LAB_EDITOR_SPEC else "circuits"
         base = _re.sub(r"(?is)\bNETLIST\s*:.*?(?:\n\s*\n|$)", "", self._text or "").strip()
         if ask_phrase.strip():
             base = ask_phrase.strip()
         elif not base:
-            base = "a) Calcula las tensiones en los nodos.\nb) Calcula las corrientes de rama."
-        combined = f"NETLIST:\n{net}\n\n{base}".strip() if net else base
-        self.solve(combined, "circuits" if net and self._domain == "auto" else self._domain)
+            base = "a) Calcula las tensiones en los nodos.\nb) Calcula las corrientes de rama." if active_dom == "circuits" else ""
+        if active_dom == "circuits":
+            combined = f"NETLIST:\n{net}\n\n{base}".strip() if net else base
+        else:
+            combined = f"{net}\n{base}".strip() if net else base
+        self.solve(combined, active_dom if net and self._domain == "auto" else self._domain)
 
     @Slot(str, str)
     def solve(self, text: str, domain: str = "") -> None:

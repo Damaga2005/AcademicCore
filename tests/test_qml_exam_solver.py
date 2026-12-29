@@ -112,6 +112,22 @@ def test_exam_solver_editable_netlist_re_solves_circuit(qapp):
     _wait_done(bridge)
     assert bridge.view["allSolved"] is True
 
+    # Editor guiado adaptable en los otros 5 laboratorios (Digital, Señales, Física, Matemáticas, Aero)
+    for dom, chip_id, ask_idx in (
+        ("digital", "dig_clz4", 0),
+        ("signals", "sig_dft", 2),
+        ("physics", "phy_wave", 0),
+        ("maths", "math_bayes", 2),
+        ("aerospace", "aero_leo", 0),
+    ):
+        bridge.setDomain(dom)
+        bridge.insertNetlistSnippet(chip_id)
+        assert bridge.view["netlistOk"] is True, f"{dom}: {bridge.view['netlistStatus']}"
+        ask_phrase = bridge.view["editorAsks"][ask_idx]["ask"]
+        bridge.reSolveWithAsk(ask_phrase)
+        _wait_done(bridge)
+        assert bridge.view["allSolved"] is True, f"{dom} falló: {bridge.view['parts']}"
+
 
 def test_schematic_graph_reader_wire_nets_and_overlay():
     import io

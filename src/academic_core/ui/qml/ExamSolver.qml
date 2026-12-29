@@ -104,6 +104,13 @@ PageFlick {
             onClicked: examsolver.pickAndSolveFile()
         }
         AcButton {
+            objectName: "examToggleEditorButton"
+            kind: "ghost"
+            enabled: !root.v.busy
+            text: root.v.hasFigureEditor ? "Ocultar editor" : "Editor de figura"
+            onClicked: examsolver.toggleFigureEditor()
+        }
+        AcButton {
             objectName: "examClearButton"
             kind: "ghost"
             enabled: !root.v.busy && (root.v.text !== "" || root.v.hasResult)
@@ -149,7 +156,7 @@ PageFlick {
                 width: parent.width
                 spacing: 8
                 AcText {
-                    text: "Figura detectada · Netlist editable"
+                    text: root.v.editorTitle
                     font.pixelSize: 13
                     font.weight: Font.DemiBold
                     color: Theme.ink
@@ -262,16 +269,7 @@ PageFlick {
                         Layout.fillWidth: true
                         spacing: 6
                         Repeater {
-                            model: [
-                                { id: "V", label: "+ V" },
-                                { id: "R", label: "+ R" },
-                                { id: "C", label: "+ C" },
-                                { id: "L", label: "+ L" },
-                                { id: "divider", label: "Divisor" },
-                                { id: "rc", label: "RC" },
-                                { id: "rlc", label: "RLC" },
-                                { id: "wheatstone", label: "Puente" }
-                            ]
+                            model: root.v.editorChips
                             AcButton {
                                 required property var modelData
                                 small: true
@@ -286,6 +284,13 @@ PageFlick {
                             kind: "ghost"
                             text: "Deshacer"
                             onClicked: examsolver.undoNetlist()
+                        }
+                        AcButton {
+                            visible: root.v.netlist !== ""
+                            small: true
+                            kind: "ghost"
+                            text: "Copiar"
+                            onClicked: examsolver.copyNetlist()
                         }
                     }
                     Rectangle {
@@ -302,7 +307,7 @@ PageFlick {
                             anchors.margins: 8
                             wrapMode: TextEdit.Wrap
                             text: root.v.netlist
-                            placeholderText: "Netlist SPICE (ej.\nV1 1 0 12\nR1 1 2 1k\nR2 2 0 2k)"
+                            placeholderText: root.v.editorPlaceholder
                             placeholderTextColor: Theme.tertiary
                             color: Theme.ink
                             font.family: Theme.font
@@ -321,33 +326,16 @@ PageFlick {
                             text: "Re-resolver"
                             onClicked: examsolver.reSolveWithNetlist()
                         }
-                        AcButton {
-                            small: true
-                            kind: "ghost"
-                            enabled: !root.v.busy && root.v.netlistOk
-                            text: "V nodos"
-                            onClicked: examsolver.reSolveWithAsk("Calcula las tensiones en los nodos.")
-                        }
-                        AcButton {
-                            small: true
-                            kind: "ghost"
-                            enabled: !root.v.busy && root.v.netlistOk
-                            text: "I ramas"
-                            onClicked: examsolver.reSolveWithAsk("Calcula las corrientes de rama.")
-                        }
-                        AcButton {
-                            small: true
-                            kind: "ghost"
-                            enabled: !root.v.busy && root.v.netlistOk
-                            text: "Potencias"
-                            onClicked: examsolver.reSolveWithAsk("Calcula las potencias disipadas.")
-                        }
-                        AcButton {
-                            small: true
-                            kind: "ghost"
-                            enabled: !root.v.busy && root.v.netlistOk
-                            text: "Thévenin"
-                            onClicked: examsolver.reSolveWithAsk("Calcula el equivalente de Thévenin.")
+                        Repeater {
+                            model: root.v.editorAsks
+                            AcButton {
+                                required property var modelData
+                                small: true
+                                kind: "ghost"
+                                enabled: !root.v.busy && root.v.netlistOk
+                                text: modelData.label
+                                onClicked: examsolver.reSolveWithAsk(modelData.ask)
+                            }
                         }
                     }
                 }

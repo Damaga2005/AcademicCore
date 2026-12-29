@@ -222,6 +222,27 @@ def extract_figures_deterministic(image_bytes: bytes, domain: str) -> tuple[str,
             if dom == "signals":
                 notes.append(f"Lector determinista de Señales no concluyente: {exc}")
 
+    if dom in ("digital", "auto") and not snippets:
+        try:
+            from academic_core.application.table_ocr import leer_tabla_imagen
+            tbl = leer_tabla_imagen(image_bytes)
+            sigma = getattr(tbl, "sigma", "") or getattr(tbl, "resumen", "")
+            if sigma:
+                snippets.append(f"Tabla de verdad detectada: {sigma}")
+                notes.append("Tabla de verdad digital leída por visión determinista.")
+        except Exception as exc:  # noqa: BLE001
+            if dom == "digital":
+                notes.append(f"Lector determinista de Lógica digital no concluyente: {exc}")
+
+    if dom == "aerospace" and not snippets:
+        try:
+            txt_a, note_a = ocr_image_cpu_local(image_bytes, "aerospace")
+            if txt_a and any(k in txt_a.lower() for k in ("km", "ghz", "mhz", "db", "eirp", "órbita", "orbita", "elev")):
+                snippets.append(txt_a)
+                notes.append(f"Diagrama aeroespacial leído ({note_a}).")
+        except Exception:  # noqa: BLE001
+            pass
+
     return "\n".join(snippets).strip(), notes
 
 
