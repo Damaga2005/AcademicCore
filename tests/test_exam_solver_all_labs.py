@@ -209,6 +209,102 @@ def test_maths_matrix_chain_and_circuits_filter_chain():
     assert sol_c.parts[1].inherited
 
 
+def test_deep_multihop_minimal_data_all_six_labs():
+    # 1. Física (4 saltos desde pocos datos: m, h, t, V, η -> E_p -> P_útil -> P_eléc -> I; y luego E_Wh)
+    sol_f = solve_exam(
+        "Un motor eleva una carga de 50 kg una altura de 20 m en 10 s. "
+        "a) ¿Qué corriente consume a 230 V si su rendimiento es del 80%? "
+        "b) ¿Cuánta energía eléctrica en Wh consume en ese tiempo?",
+        "physics",
+    )
+    assert sol_f.all_solved is True
+    assert len(sol_f.parts[0].steps) >= 4
+    vf_a = {q.key: q.value for q in sol_f.parts[0].values}
+    # E_p = 50*9.8*20 = 9800 J; P_util = 980 W; P_elec = 1225 W; I = 1225/230 = 5.326087 A
+    assert vf_a["E_p"] == pytest.approx(9800.0, rel=1e-3)
+    assert vf_a["P_util"] == pytest.approx(980.0, rel=1e-3)
+    assert vf_a["P_elec"] == pytest.approx(1225.0, rel=1e-3)
+    assert vf_a["I"] == pytest.approx(1225.0 / 230.0, rel=1e-3)
+    vf_b = {q.key: q.value for q in sol_f.parts[1].values}
+    assert vf_b["E_Wh"] == pytest.approx(1225.0 * 10.0 / 3600.0, rel=1e-3)
+
+    # 2. Circuitos (pocos datos R, P, t -> I, V, E_Wh; y RF Z0, ZL, P_inc -> Γ, ROE, P_ref, P_trans)
+    sol_c = solve_exam(
+        "Una resistencia de 100 Ω disipa 4 W durante 5 minutos. "
+        "a) ¿Qué corriente, tensión y energía en Wh tiene? "
+        "b) Si ahora en una línea con Z0 = 50 Ω y ZL = 100 Ω la potencia incidente es 90 W, calcula el coeficiente de reflexión, ROE, potencia reflejada y potencia transmitida.",
+        "circuits",
+    )
+    assert sol_c.all_solved is True
+    vc_a = {q.key: q.value for q in sol_c.parts[0].values}
+    assert vc_a["I"] == pytest.approx(0.2, rel=1e-3)
+    assert vc_a["V"] == pytest.approx(20.0, rel=1e-3)
+    assert vc_a["E_Wh"] == pytest.approx(4.0 * 300.0 / 3600.0, rel=1e-3)
+    vc_b = {q.key: q.value for q in sol_c.parts[1].values}
+    assert vc_b["Gamma_L"] == pytest.approx(1.0 / 3.0, rel=1e-3)
+    assert vc_b["ROE"] == pytest.approx(2.0, rel=1e-3)
+    assert vc_b["P_ref"] == pytest.approx(10.0, rel=1e-3)
+    assert vc_b["P_trans"] == pytest.approx(80.0, rel=1e-3)
+
+    # 3. Matemáticas (5 pasos sin dar x0: tangente en punto de inflexión + extremos e integral en el mismo apartado)
+    sol_m = solve_exam(
+        "Dada f(x) = x^3 - 6*x^2 + 9*x + 1. "
+        "a) Halla la recta tangente en su punto de inflexión. "
+        "b) Halla los extremos relativos y la integral definida entre 0 y 3.",
+        "maths",
+    )
+    assert sol_m.all_solved is True
+    assert len(sol_m.parts[0].steps) >= 5
+    vm_a = {q.key: q.value for q in sol_m.parts[0].values}
+    assert vm_a["x_inf"] == pytest.approx(2.0)
+    assert vm_a["m"] == pytest.approx(-3.0)
+    assert "máximo local" in sol_m.parts[1].summary and "mínimo local" in sol_m.parts[1].summary
+    assert "Integral" in sol_m.parts[1].summary
+
+    # 4. Lógica digital (presupuesto temporal inverso 3 saltos + SOP/POS/riesgos en un mismo apartado)
+    sol_d = solve_exam(
+        "Un sistema con reloj a 50 MHz tiene t_cq = 2 ns, t_setup = 1.5 ns y puertas de retardo 1.5 ns por nivel. "
+        "a) ¿Cuál es el período, el retardo combinacional máximo y cuántos niveles lógicos caben como máximo? "
+        "b) Para F = Σm(0, 1, 2, 5, 6, 7) obtén la mínima SOP, la mínima POS y sus riesgos estáticos.",
+        "digital",
+    )
+    assert sol_d.all_solved is True
+    vd_a = {q.key: q.value for q in sol_d.parts[0].values}
+    assert vd_a["T_clk"] == pytest.approx(20.0)
+    assert vd_a["t_comb_max"] == pytest.approx(16.5)
+    assert vd_a["max_levels"] == pytest.approx(11.0)
+    vd_b = {q.key for q in sol_d.parts[1].values}
+    assert {"sop", "pos", "hazards"}.issubset(vd_b)
+
+    # 5. Señales (Nyquist + SQNR + R_b en un apartado -> Shannon B_min heredando R_b y SNR)
+    sol_s = solve_exam(
+        "Una señal de 4 kHz se cuantifica con 8 bits y se transmite por un canal con SNR = 30 dB. "
+        "a) Calcula la frecuencia mínima de Nyquist, la SQNR de cuantificación y la tasa de bits. "
+        "b) Calcula el ancho de banda mínimo de canal según Shannon.",
+        "signals",
+    )
+    assert sol_s.all_solved is True
+    vs_a = {q.key: q.value for q in sol_s.parts[0].values}
+    assert vs_a["f_nyq_hz"] == pytest.approx(8000.0)
+    assert vs_a["SQNR_dB"] == pytest.approx(49.92, rel=1e-3)
+    assert vs_a["R_b_bps"] == pytest.approx(64000.0)
+    vs_b = {q.key: q.value for q in sol_s.parts[1].values}
+    assert vs_b["B_min_hz"] == pytest.approx(64000.0 / math.log2(1001.0), rel=1e-3)
+
+    # 6. Aeroespacial (6 saltos enlazados: h, el -> d -> λ -> FSPL -> P_rx -> N0 -> C/N0 -> Eb/N0)
+    sol_a = solve_exam(
+        "Un satélite en órbita circular LEO a 500 km transmite a 2.2 GHz con EIRP = 20 dBW, G_rx = 15 dBi, T_sys = 500 K y tasa R_b = 1 Mbps con elevación de 30°. "
+        "a) Calcula su velocidad orbital y período. "
+        "b) Calcula la distancia oblicua, FSPL, P_rx, C/N0 y Eb/N0.",
+        "aerospace",
+    )
+    assert sol_a.all_solved is True
+    assert len(sol_a.parts[1].steps) >= 6
+    va_b = {q.key: q.value for q in sol_a.parts[1].values}
+    assert {"d_km", "FSPL_dB", "P_rx", "CN0_dBHz", "EbN0_dB"}.issubset(va_b.keys())
+    assert va_b["EbN0_dB"] == pytest.approx(va_b["CN0_dBHz"] - 60.0, abs=1e-6)
+
+
 def test_fail_closed_when_unsolvable():
     sol = solve_exam("Calcula el color del caballo blanco de Santiago.", "circuits")
     assert sol.all_solved is False

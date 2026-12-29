@@ -14,6 +14,7 @@ import re
 
 from academic_core.application import circuit_tools as CT
 from academic_core.application import statement_tools as ST
+from academic_core.application.deductive_chain import Law, deduce
 from academic_core.application.exam_solver import (
     ExamPartResult,
     ExamQuantity,
@@ -22,6 +23,108 @@ from academic_core.application.exam_solver import (
     has_local_override,
     split_exam_parts,
 )
+
+# Base deductiva multi-salto para Circuitos / RF / Potencia cuando hay pocos datos iniciales
+_CIRCUIT_LAWS: tuple[Law, ...] = (
+    Law("I_from_PR", "Corriente a partir de potencia y resistencia", ("P", "R"), "I", "I", "A", "I = √(P / R)",
+        lambda s: math.sqrt(s["P"] / s["R"]) if s["R"] > 0 and s["P"] >= 0 else None),
+    Law("V_from_IR", "Tensión por ley de Ohm", ("I", "R"), "V", "V", "V", "V = I · R",
+        lambda s: s["I"] * s["R"]),
+    Law("I_from_VR", "Corriente por ley de Ohm", ("V", "R"), "I", "I", "A", "I = V / R",
+        lambda s: s["V"] / s["R"] if s["R"] > 0 else None),
+    Law("R_from_VI", "Resistencia por ley de Ohm", ("V", "I"), "R", "R", "Ω", "R = V / I",
+        lambda s: s["V"] / s["I"] if s["I"] > 0 else None),
+    Law("P_from_VI", "Potencia disipada", ("V", "I"), "P", "P", "W", "P = V · I",
+        lambda s: s["V"] * s["I"]),
+    Law("E_J_from_Pt", "Energía disipada en julios", ("P", "t"), "E_J", "E", "J", "E = P · t",
+        lambda s: s["P"] * s["t"] if s["t"] >= 0 else None),
+    Law("E_Wh_from_EJ", "Energía en vatios-hora (Wh)", ("E_J",), "E_Wh", "E (Wh)", "Wh", "E_Wh = E / 3600",
+        lambda s: s["E_J"] / 3600.0),
+    Law("Vth_div", "Tensión de Thévenin del divisor", ("Vin", "R1", "R2"), "Vth", "V_th", "V", "V_th = V_in · R2 / (R1 + R2)",
+        lambda s: s["Vin"] * s["R2"] / (s["R1"] + s["R2"]) if (s["R1"] + s["R2"]) > 0 else None),
+    Law("Rth_par", "Resistencia de Thévenin (R1 ‖ R2)", ("R1", "R2"), "Rth", "R_th", "Ω", "R_th = R1·R2 / (R1 + R2)",
+        lambda s: s["R1"] * s["R2"] / (s["R1"] + s["R2"]) if (s["R1"] + s["R2"]) > 0 else None),
+    Law("I_L_th", "Corriente en la carga RL", ("Vth", "Rth", "RL"), "I_L", "I_L", "A", "I_L = V_th / (R_th + R_L)",
+        lambda s: s["Vth"] / (s["Rth"] + s["RL"]) if (s["Rth"] + s["RL"]) > 0 else None),
+    Law("V_L_th", "Tensión en la carga RL", ("I_L", "RL"), "V_L", "V_L", "V", "V_L = I_L · R_L",
+        lambda s: s["I_L"] * s["RL"]),
+    Law("P_L_th", "Potencia entregada a la carga", ("V_L", "I_L"), "P_L", "P_L", "W", "P_L = V_L · I_L",
+        lambda s: s["V_L"] * s["I_L"]),
+    Law("P_max_th", "Máxima potencia transferible (RL = Rth)", ("Vth", "Rth"), "P_max", "P_max", "W", "P_max = V_th² / (4·R_th)",
+        lambda s: (s["Vth"] ** 2) / (4.0 * s["Rth"]) if s["Rth"] > 0 else None),
+    Law("Gamma_rf", "Coeficiente de reflexión en carga", ("Z0", "ZL"), "Gamma_L", "Γ_L", "", "Γ_L = (Z_L − Z_0) / (Z_L + Z_0)",
+        lambda s: (s["ZL"] - s["Z0"]) / (s["ZL"] + s["Z0"]) if (s["ZL"] + s["Z0"]) != 0 else None),
+    Law("ROE_rf", "Relación de onda estacionaria (ROE/VSWR)", ("Gamma_L",), "ROE", "ROE", "", "ROE = (1 + |Γ_L|) / (1 − |Γ_L|)",
+        lambda s: (1.0 + abs(s["Gamma_L"])) / (1.0 - abs(s["Gamma_L"])) if abs(s["Gamma_L"]) < 1.0 else None),
+    Law("RL_dB_rf", "Pérdidas de retorno (Return Loss)", ("Gamma_L",), "RL_dB", "RL", "dB", "RL = −20·log10(|Γ_L|)",
+        lambda s: -20.0 * math.log10(abs(s["Gamma_L"])) if abs(s["Gamma_L"]) > 0 else None),
+    Law("P_ref_rf", "Potencia reflejada en la carga", ("Gamma_L", "P_inc"), "P_ref", "P_ref", "W", "P_ref = |Γ_L|² · P_inc",
+        lambda s: (abs(s["Gamma_L"]) ** 2) * s["P_inc"] if s["P_inc"] >= 0 else None),
+    Law("P_trans_rf", "Potencia transmitida a la carga", ("Gamma_L", "P_inc"), "P_trans", "P_trans", "W", "P_trans = (1 − |Γ_L|²) · P_inc",
+        lambda s: (1.0 - abs(s["Gamma_L"]) ** 2) * s["P_inc"] if s["P_inc"] >= 0 else None),
+)
+
+_UNIT_MULT = {"p": 1e-12, "n": 1e-9, "u": 1e-6, "µ": 1e-6, "μ": 1e-6, "m": 1e-3, "": 1.0, "k": 1e3, "M": 1e6, "G": 1e9}
+
+
+def _to_si(raw: str) -> float | None:
+    m = re.match(r"\s*([-+]?\d+(?:[.,]\d+)?)\s*([pnuµμmkMG]?)", raw.strip())
+    if not m:
+        return None
+    return float(m[1].replace(",", ".")) * _UNIT_MULT.get(m[2], 1.0)
+
+
+def _extract_circuit_known(text: str, existing: dict[str, float]) -> dict[str, float]:
+    out = dict(existing)
+    for k, raw in _extract_named(text).items():
+        val = _to_si(raw)
+        if val is None:
+            continue
+        kmap = {"vin": "Vin", "r1": "R1", "r2": "R2", "rl": "RL", "r": "R", "vth": "Vth", "rth": "Rth", "z0": "Z0", "zl": "ZL", "v": "V", "i": "I"}
+        if k in kmap:
+            out[kmap[k]] = val
+    s = text.replace(",", ".")
+    if "R" not in out and (m := re.search(r"resistencia\s+de\s+(\d+(?:\.\d+)?)\s*([pnuµμmkMG]?)[Ωω]", s, re.I)):
+        out["R"] = float(m[1]) * _UNIT_MULT.get(m[2], 1.0)
+    if m := re.search(r"(\d+(?:\.\d+)?)\s*(k|m)?W\b", s):
+        val = float(m[1]) * (1e3 if m[2] == "k" else 1e-3 if m[2] == "m" else 1.0)
+        if re.search(r"incidente|p_?inc", s, re.I):
+            out["P_inc"] = val
+        else:
+            out["P"] = val
+    if m := re.search(r"(\d+(?:\.\d+)?)\s*(min(?:utos?)?|h(?:oras?)?|s(?:egundos?)?)\b", s, re.I):
+        u = m[2].lower()
+        sc = 60.0 if u.startswith("min") else 3600.0 if u.startswith("h") else 1.0
+        out["t"] = float(m[1]) * sc
+    return out
+
+
+def _detect_circuit_targets(asks: str) -> list[str]:
+    low = asks.lower()
+    targets: list[str] = []
+    checks = (
+        ("Vth", r"v_?th|tensi[oó]n\s+de\s+th[eé]venin|equivalente\s+de\s+th[eé]venin"),
+        ("Rth", r"r_?th|resistencia\s+de\s+th[eé]venin|equivalente\s+de\s+th[eé]venin"),
+        ("I_L", r"i_?l\b|corriente\s+en\s+(?:la\s+)?carga"),
+        ("V_L", r"v_?l\b|tensi[oó]n\s+en\s+(?:la\s+)?carga"),
+        ("P_L", r"p_?l\b|potencia\s+en\s+(?:la\s+)?carga"),
+        ("P_max", r"m[aá]xima\s+potencia"),
+        ("V", r"\btensi[oó]n\b|\bvoltaje\b"),
+        ("I", r"\bcorriente\b|\bintensidad\b"),
+        ("R", r"\bresistencia\b"),
+        ("P", r"\bpotencia\b(?!\s+(?:incidente|reflejada|transmitida|en\s+la\s+carga|m[aá]xima))"),
+        ("E_Wh", r"\bwh\b|vatios[- ]?hora"),
+        ("E_J", r"\benerg[ií]a\b(?!\s+en\s+wh)"),
+        ("Gamma_L", r"reflexi[oó]n|gamma"),
+        ("ROE", r"\broe\b|\bvswr\b|onda\s+estacionaria"),
+        ("RL_dB", r"p[eé]rdidas?\s+de\s+retorno|return\s+loss"),
+        ("P_ref", r"potencia\s+reflejada|p_?ref"),
+        ("P_trans", r"potencia\s+transmitida|p_?trans|potencia\s+entregada\s+a\s+la\s+carga"),
+    )
+    for key, pat in checks:
+        if re.search(pat, low):
+            targets.append(key)
+    return targets
 
 _NAMED_VAL = re.compile(
     r"\b(V_?(?:in|dd|th|cc|s|fs|g|ref)|R_?(?:1|2|th|L|D|S|g)?|Z_?(?:0|L)|C|L|f|I_?(?:D|L)?|K|V_?(?:th|t|T))\s*=\s*"
@@ -241,24 +344,70 @@ def _solve_filter_chain(asks: str, params: dict[str, str], label: str, inherited
     )
 
 
-def _solve_circuit_part(asks: str, full_text: str, params: dict[str, str], accumulated_notes: list[str], label: str) -> ExamPartResult:
+def _solve_circuit_part(
+    asks: str, full_text: str, params: dict[str, str], known_si: dict[str, float], accumulated_notes: list[str], label: str
+) -> ExamPartResult:
     override = has_local_override(asks)
     local = _extract_named(asks)
     work_params = dict(params)
     work_params.update(local)
+    work_si = _extract_circuit_known(asks, {} if override else known_si)
+    if override:
+        for k, v in _extract_circuit_known(full_text, {}).items():
+            work_si.setdefault(k, v)
     inherited = tuple(accumulated_notes) if (accumulated_notes and not override) else ()
+    src = f"apartado {label})" if label else "motor"
 
-    # 1) Cadenas multi-paso específicas de examen
+    # 1) Si el apartado pide varias magnitudes encadenadas (p.ej. R, P, t -> I, V, E_Wh; o Z0, ZL, P_inc -> Γ, ROE, P_ref, P_trans),
+    #    resolverlas todas de una vez con el motor deductivo encadenado
+    targets = _detect_circuit_targets(asks)
+    if len(targets) >= 2 and any(t in ("E_J", "E_Wh", "P_ref", "P_trans", "I", "V", "I_L", "P_L") for t in targets):
+        ded = deduce(work_si, targets, _CIRCUIT_LAWS, part_source=src)
+        if not ded.missing and ded.steps:
+            if not override:
+                for q in ded.quantities:
+                    if isinstance(q.value, (int, float)):
+                        known_si[q.key] = float(q.value)
+            for q in ded.quantities:
+                if q.key in ded.reached:
+                    accumulated_notes.append(f"{q.label} = {q.formatted()}")
+            summary = "; ".join(f"{q.label} = {q.formatted()}" for q in ded.quantities if q.key in ded.reached)
+            return ExamPartResult(
+                label=label, asks=asks, solved=True, domain="circuits",
+                summary=summary, values=ded.quantities, steps=ded.steps, inherited=inherited,
+            )
+
+    # 2) Cadenas multi-paso con calculadoras reales de circuit_tools
     for solver in (_solve_thevenin_chain, _solve_rf_chain, _solve_filter_chain):
         res = solver(asks, work_params, label, inherited)
         if res is not None:
             if not override:
                 params.update(work_params)
+                known_si.update(work_si)
             for q in res.values:
                 accumulated_notes.append(f"{q.label} = {q.formatted()}")
+                if isinstance(q.value, (int, float)):
+                    known_si[q.key] = float(q.value)
             return res
 
-    # 2) Respaldo general: statement_tools.read sobre el enunciado (y enriquecido con datos heredados si hace falta)
+    # 3) Respaldo deductivo multi-salto para cadenas de 2-5 pasos con pocos datos
+    if targets:
+        ded = deduce(work_si, targets, _CIRCUIT_LAWS, part_source=src)
+        if not ded.missing and ded.steps:
+            if not override:
+                for q in ded.quantities:
+                    if isinstance(q.value, (int, float)):
+                        known_si[q.key] = float(q.value)
+            for q in ded.quantities:
+                if q.key in ded.reached:
+                    accumulated_notes.append(f"{q.label} = {q.formatted()}")
+            summary = "; ".join(f"{q.label} = {q.formatted()}" for q in ded.quantities if q.key in ded.reached)
+            return ExamPartResult(
+                label=label, asks=asks, solved=True, domain="circuits",
+                summary=summary, values=ded.quantities, steps=ded.steps, inherited=inherited,
+            )
+
+    # 4) Respaldo general: statement_tools.read sobre el enunciado
     candidates = [full_text]
     if accumulated_notes and not override:
         candidates.append(f"{full_text} Datos previos: {'; '.join(accumulated_notes)}.")
@@ -270,7 +419,6 @@ def _solve_circuit_part(asks: str, full_text: str, params: dict[str, str], accum
         out = CT.run(recipe.tool, values)
         if out.error:
             continue
-        src = f"apartado {label})" if label else "motor"
         qs = tuple(_quantities_from_tool(out, source=src))
         steps = tuple(_steps_from_tool(recipe.tool, out, source=src))
         if not override:
@@ -295,8 +443,9 @@ def solve_exam_circuits(text: str) -> ExamSolution:
     """Resuelve un ejercicio completo de Circuitos (uno o varios apartados encadenados) con traza paso a paso."""
     stem, found_parts = split_exam_parts(text)
     params = _extract_named(stem or text)
+    known_si = _extract_circuit_known(stem or text, {})
     accumulated_notes: list[str] = []
-    results = tuple(_solve_circuit_part(p.asks, p.text, params, accumulated_notes, p.label) for p in found_parts)
+    results = tuple(_solve_circuit_part(p.asks, p.text, params, known_si, accumulated_notes, p.label) for p in found_parts)
     return ExamSolution("circuits", results)
 
 

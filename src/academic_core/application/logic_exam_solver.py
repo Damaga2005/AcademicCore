@@ -14,6 +14,7 @@ import re
 from academic_core.application import logic_calcs as LC
 from academic_core.application import logic_table as LT
 from academic_core.application import statement_logic as SL
+from academic_core.application.deductive_chain import Law, deduce
 from academic_core.application.exam_solver import (
     ExamPartResult,
     ExamQuantity,
@@ -22,6 +23,19 @@ from academic_core.application.exam_solver import (
     split_exam_parts,
 )
 from academic_core.errors import AcademicCoreError
+
+import math
+
+_TIMING_LAWS: tuple[Law, ...] = (
+    Law("T_from_fclk", "Período de reloj desde la frecuencia", ("f_clk_mhz",), "T_clk", "T_clk", "ns", "T = 1 / f_clk",
+        lambda s: 1000.0 / s["f_clk_mhz"] if s["f_clk_mhz"] > 0 else None),
+    Law("tcomb_max", "Retardo combinacional máximo admisible", ("T_clk", "t_cq", "t_setup", "t_skew"), "t_comb_max", "t_comb_max", "ns", "t_comb_max = T − t_cq − t_setup − t_skew",
+        lambda s: s["T_clk"] - s["t_cq"] - s["t_setup"] - s["t_skew"] if (s["T_clk"] - s["t_cq"] - s["t_setup"] - s["t_skew"]) > 0 else None),
+    Law("max_levels", "Número máximo de niveles lógicos", ("t_comb_max", "t_gate"), "max_levels", "Niveles máx.", "niveles", "N_max = floor(t_comb_max / t_gate)",
+        lambda s: float(math.floor(s["t_comb_max"] / s["t_gate"])) if s["t_gate"] > 0 else None),
+)
+_CLK_MHZ_RE = re.compile(r"(\d+(?:[.,]\d+)?)\s*([GM])Hz\b", re.I)
+_GATE_NS_RE = re.compile(r"(?:puertas?\s+de\s+retardo|retardo\s+por\s+(?:puerta|nivel)|t_?gate\s*=)\s*(\d+(?:[.,]\d+)?)\s*(ps|ns)", re.I)
 
 _MINTERMS_RE = re.compile(r"(?:Σ|sum|m)\s*m?\s*\(\s*([\d,\s]+)\s*\)", re.I)
 _DONTCARE_RE = re.compile(r"(?:d|Σd|x)\s*\(\s*([\d,\s]+)\s*\)", re.I)
@@ -79,13 +93,39 @@ def _extract_times_ns(text: str) -> dict[str, float]:
             out["t_cd"] = val
         elif raw_k == "tskew":
             out["t_skew"] = val
+    if cm := _CLK_MHZ_RE.search(text):
+        val = float(cm[1].replace(",", "."))
+        out["f_clk_mhz"] = val * 1000.0 if cm[2].upper() == "G" else val
+    if gm := _GATE_NS_RE.search(text):
+        val = float(gm[1].replace(",", "."))
+        out["t_gate"] = val * 1e-3 if gm[2].lower() == "ps" else val
     return out
 
 
 def _solve_timing_part(asks: str, times: dict[str, float], label: str, inherited: tuple[str, ...]) -> ExamPartResult | None:
     low = asks.lower()
-    if not re.search(r"f_?max|frecuencia\s+m[aá]xima|per[ií]odo\s+m[ií]nimo|t_?min|setup|hold|margen|temporizaci[oó]n", low):
+    if not re.search(r"f_?max|frecuencia\s+m[aá]xima|per[ií]odo|t_?min|setup|hold|margen|temporizaci[oó]n|retardo\s+combinacional|niveles?\s+l[oó]gic", low):
         return None
+    # Modo inverso / presupuesto temporal multi-salto: f_clk -> T_clk -> t_comb_max -> niveles máximos
+    if "f_clk_mhz" in times and all(k in times for k in ("t_cq", "t_setup")) and re.search(r"per[ií]odo|retardo\s+combinacional|niveles?\s+l[oó]gic", low):
+        known = dict(times)
+        known.setdefault("t_skew", 0.0)
+        targets: list[str] = []
+        if re.search(r"per[ií]odo", low):
+            targets.append("T_clk")
+        if re.search(r"retardo\s+combinacional", low):
+            targets.append("t_comb_max")
+        if re.search(r"niveles?", low):
+            targets.append("max_levels")
+        if targets:
+            src = f"apartado {label})" if label else "motor"
+            ded = deduce(known, targets, _TIMING_LAWS, part_source=src)
+            if not ded.missing and ded.steps:
+                summary = "; ".join(f"{q.label} = {q.formatted()}" for q in ded.quantities if q.key in ded.reached)
+                return ExamPartResult(
+                    label=label, asks=asks, solved=True, domain="digital",
+                    summary=summary, values=ded.quantities, steps=ded.steps, inherited=inherited,
+                )
     if not all(k in times for k in ("t_cq", "t_comb", "t_setup")):
         return None
 
@@ -156,29 +196,36 @@ def _solve_boolean_part(asks: str, table: LT.Table, label: str, inherited: tuple
         ExamQuantity("pi", "Maxterms", study.pi, source="cálculo previo"),
     ]
 
+    want_sop = bool(re.search(r"\bsop\b|suma de productos|\bnand\b", low))
     want_pos = bool(re.search(r"\bpos\b|producto de sumas|\bnor\b", low))
     want_hazards = bool(re.search(r"riesgo|glitch|azar", low))
-    form_key = "pos" if want_pos and "pos" in study.forms else "sop"
-    form = study.forms.get(form_key)
-    if form and form.answers:
-        ans = form.answers[0]
-        steps.append(ExamStep(
-            title=f"Minimización exacta ({form_key.upper()} — Quine-McCluskey + Petrick)",
-            formula=form.seal,
-            result=f"F = {ans.text} ({len(ans.groups)} términos, {ans.literals} literales)",
-            source=src,
-        ))
-        qs.append(ExamQuantity(form_key, f"Mínima {form_key.upper()}", ans.text, source=src))
-        if want_hazards:
-            glitches = form.glitches[0] if form.glitches else ()
-            cures = form.cures[0] if form.cures else ()
-            g_txt = f"{len(glitches)} riesgo(s) estático(s)" if glitches else "Sin riesgos estáticos"
-            if cures:
-                g_txt += f"; término(s) de consenso: {', '.join(str(c) for c in cures)}"
-            steps.append(ExamStep(title="Análisis de riesgos estáticos", result=g_txt, source=src))
-            qs.append(ExamQuantity("hazards", "Riesgos estáticos", g_txt, source=src))
+    form_keys = []
+    if want_sop or not want_pos:
+        form_keys.append("sop")
+    if want_pos and "pos" in study.forms:
+        form_keys.append("pos")
 
-    summary = "; ".join(f"{q.label} = {q.formatted()}" for q in qs[-2:])
+    for fk in form_keys:
+        form = study.forms.get(fk)
+        if form and form.answers:
+            ans = form.answers[0]
+            steps.append(ExamStep(
+                title=f"Minimización exacta ({fk.upper()} — Quine-McCluskey + Petrick)",
+                formula=form.seal,
+                result=f"F = {ans.text} ({len(ans.groups)} términos, {ans.literals} literales)",
+                source=src,
+            ))
+            qs.append(ExamQuantity(fk, f"Mínima {fk.upper()}", ans.text, source=src))
+            if want_hazards and fk == form_keys[0]:
+                glitches = form.glitches[0] if form.glitches else ()
+                cures = form.cures[0] if form.cures else ()
+                g_txt = f"{len(glitches)} riesgo(s) estático(s)" if glitches else "Sin riesgos estáticos"
+                if cures:
+                    g_txt += f"; término(s) de consenso: {', '.join(str(c) for c in cures)}"
+                steps.append(ExamStep(title="Análisis de riesgos estáticos", result=g_txt, source=src))
+                qs.append(ExamQuantity("hazards", "Riesgos estáticos", g_txt, source=src))
+
+    summary = "; ".join(f"{q.label} = {q.formatted()}" for q in qs[2:] or qs)
     return ExamPartResult(
         label=label, asks=asks, solved=True, domain="digital",
         summary=summary, values=tuple(qs), steps=tuple(steps), inherited=inherited,

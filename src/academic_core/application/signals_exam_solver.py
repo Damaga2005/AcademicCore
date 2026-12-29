@@ -13,6 +13,7 @@ import re
 
 from academic_core.application import discrete_system as DS
 from academic_core.application import sampling_study as SS
+from academic_core.application.deductive_chain import Law, deduce
 from academic_core.application.exam_solver import (
     ExamPartResult,
     ExamQuantity,
@@ -20,6 +21,24 @@ from academic_core.application.exam_solver import (
     ExamStep,
     split_exam_parts,
 )
+
+_SIGNALS_LAWS: tuple[Law, ...] = (
+    Law("f_nyq", "Frecuencia mínima de Nyquist", ("f_max_hz",), "f_nyq_hz", "f_Nyquist", "Hz", "f_N = 2 · f_max",
+        lambda s: 2.0 * s["f_max_hz"] if s["f_max_hz"] > 0 else None),
+    Law("sqnr_pcm", "Relación señal a ruido de cuantificación (SQNR)", ("n_bits",), "SQNR_dB", "SQNR", "dB", "SQNR = 6,02·N + 1,76 dB",
+        lambda s: 6.02 * s["n_bits"] + 1.76 if s["n_bits"] >= 1 else None),
+    Law("rb_from_fm", "Tasa de bits (con f_m dada)", ("f_m_hz", "n_bits", "channels"), "R_b_bps", "R_b", "bps", "R_b = f_m · N_bits · canales",
+        lambda s: s["f_m_hz"] * s["n_bits"] * s["channels"] if s["f_m_hz"] > 0 else None),
+    Law("rb_from_nyq", "Tasa de bits (a frecuencia de Nyquist)", ("f_nyq_hz", "n_bits", "channels"), "R_b_bps", "R_b", "bps", "R_b = f_N · N_bits · canales",
+        lambda s: s["f_nyq_hz"] * s["n_bits"] * s["channels"] if "f_m_hz" not in s and s["f_nyq_hz"] > 0 else None),
+    Law("snr_lin", "SNR en escala lineal", ("SNR_dB",), "SNR_lin", "SNR (lineal)", "", "SNR = 10^(SNR_dB / 10)",
+        lambda s: 10.0 ** (s["SNR_dB"] / 10.0)),
+    Law("shannon_B_min", "Ancho de banda mínimo de canal (Shannon)", ("R_b_bps", "SNR_lin"), "B_min_hz", "B_min", "Hz", "B_min = R_b / log2(1 + SNR)",
+        lambda s: s["R_b_bps"] / math.log2(1.0 + s["SNR_lin"]) if s["SNR_lin"] > 0 else None),
+    Law("shannon_C", "Capacidad de canal de Shannon", ("B_chan_hz", "SNR_lin"), "C_bps", "Capacidad C", "bps", "C = B · log2(1 + SNR)",
+        lambda s: s["B_chan_hz"] * math.log2(1.0 + s["SNR_lin"]) if s["B_chan_hz"] > 0 and s["SNR_lin"] > 0 else None),
+)
+_SNR_DB_RE = re.compile(r"\bSNR\s*(?:de|=)?\s*([-+]?\d+(?:[.,]\d+)?)\s*dB\b", re.I)
 
 _SYS_RE = re.compile(r"((?:y\[n\]|h\[n\]|H\(z\))\s*=\s*(?:\.(?=\d)|[^.;?\n])+)")
 _INP_RE = re.compile(r"(x\[n\]\s*=\s*(?:\.(?=\d)|[^.;?\n])+)")
@@ -111,8 +130,36 @@ def _solve_discrete_part(asks: str, sys_expr: str, label: str, inherited: tuple[
 
 def _solve_sampling_part(asks: str, ctx: dict[str, float], label: str, inherited: tuple[str, ...]) -> ExamPartResult | None:
     low = asks.lower()
-    if not re.search(r"nyquist|muestre|alias|bit ?rate|tasa de bits|bits por segundo|bps|frecuencia m[ií]nima", low):
+    if not re.search(r"nyquist|muestre|alias|bit ?rate|tasa de bits|bits por segundo|bps|frecuencia m[ií]nima|sqnr|cuantific|shannon|capacidad|ancho de banda m[ií]nimo", low):
         return None
+
+    # Si pide SQNR, Shannon o varias magnitudes encadenadas (Nyquist + SQNR + tasa de bits + B_min), usar el motor deductivo
+    targets: list[str] = []
+    if re.search(r"nyquist|frecuencia\s+(?:de\s+muestreo|m[ií]nima)", low):
+        targets.append("f_nyq_hz")
+    if re.search(r"sqnr|cuantific", low):
+        targets.append("SQNR_dB")
+    if re.search(r"bit ?rate|tasa\s+de\s+bits|bits\s+por\s+segundo|\bbps\b", low):
+        targets.append("R_b_bps")
+    if re.search(r"ancho\s+de\s+banda\s+m[ií]nimo|shannon", low) and not re.search(r"capacidad", low):
+        targets.append("B_min_hz")
+    if re.search(r"capacidad", low):
+        targets.append("C_bps")
+
+    if targets and (len(targets) >= 2 or any(t in ("SQNR_dB", "B_min_hz", "C_bps") for t in targets)) and not re.search(r"alias|solap", low):
+        known = dict(ctx)
+        known.setdefault("channels", 1.0)
+        src = f"apartado {label})" if label else "motor"
+        ded = deduce(known, targets, _SIGNALS_LAWS, part_source=src)
+        if not ded.missing and ded.steps:
+            for q in ded.quantities:
+                if isinstance(q.value, (int, float)):
+                    ctx[q.key] = float(q.value)
+            summary = "; ".join(f"{q.label} = {q.formatted()}" for q in ded.quantities if q.key in ded.reached)
+            return ExamPartResult(
+                label=label, asks=asks, solved=True, domain="signals",
+                summary=summary, values=ded.quantities, steps=ded.steps, inherited=inherited,
+            )
 
     steps: list[ExamStep] = []
     qs: list[ExamQuantity] = []
@@ -205,6 +252,8 @@ def _update_sampling_ctx(text: str, ctx: dict[str, float]) -> None:
             ctx["channels"] = float(cm[1])
         elif cm[2]:
             ctx["channels"] = 2.0 if "est" in cm[2].lower() else 1.0
+    if sm := _SNR_DB_RE.search(text):
+        ctx["SNR_dB"] = float(sm[1].replace(",", "."))
 
 
 def solve_exam_signals(text: str) -> ExamSolution:

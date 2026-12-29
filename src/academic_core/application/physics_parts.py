@@ -11,6 +11,7 @@ from dataclasses import dataclass
 
 from academic_core.application import physics_desk as P
 from academic_core.application import physics_detect as D
+from academic_core.application.deductive_chain import Law, deduce
 from academic_core.application.exam_solver import (
     ExamPartResult,
     ExamQuantity,
@@ -21,6 +22,115 @@ from academic_core.application.exam_solver import (
 )
 from academic_core.application.statement_parts import Part, parts
 from academic_core.errors import UnsupportedError, ValidationError
+
+import math
+import re
+
+# Base de leyes físicas para deducción multi-salto (3, 4, 5+ pasos previos con pocos datos)
+_PHYSICS_LAWS: tuple[Law, ...] = (
+    Law("caida_v_t", "Velocidad final en caída libre", ("g", "t", "is_free_fall"), "v", "v", "m/s", "v = g·t",
+        lambda s: s["g"] * s["t"] if s["t"] >= 0 else None),
+    Law("caida_h_t", "Altura en caída libre", ("g", "t", "is_free_fall"), "h", "h", "m", "h = ½·g·t²",
+        lambda s: 0.5 * s["g"] * s["t"] ** 2 if s["t"] >= 0 else None),
+    Law("caida_v_h", "Velocidad desde altura de caída", ("g", "h", "is_free_fall"), "v", "v", "m/s", "v = √(2·g·h)",
+        lambda s: math.sqrt(2.0 * s["g"] * s["h"]) if s["g"] > 0 and s["h"] >= 0 else None),
+    Law("caida_t_h", "Tiempo de caída desde altura h", ("g", "h", "is_free_fall"), "t", "t", "s", "t = √(2·h/g)",
+        lambda s: math.sqrt(2.0 * s["h"] / s["g"]) if s["g"] > 0 and s["h"] >= 0 else None),
+    Law("ep_mgh", "Energía potencial gravitatoria", ("m", "g", "h"), "E_p", "E_p", "J", "E_p = m·g·h",
+        lambda s: s["m"] * s["g"] * s["h"]),
+    Law("ek_mv2", "Energía cinética", ("m", "v"), "E_k", "E_k", "J", "E_k = ½·m·v²",
+        lambda s: 0.5 * s["m"] * s["v"] ** 2),
+    Law("v_from_ek", "Velocidad a partir de energía cinética", ("E_k", "m"), "v", "v", "m/s", "v = √(2·E_k/m)",
+        lambda s: math.sqrt(2.0 * s["E_k"] / s["m"]) if s["m"] > 0 and s["E_k"] >= 0 else None),
+    Law("p_lin", "Cantidad de movimiento (momento lineal)", ("m", "v"), "p_lin", "p", "kg·m/s", "p = m·v",
+        lambda s: s["m"] * s["v"]),
+    Law("F_ma", "Segunda ley de Newton", ("m", "a"), "F", "F", "N", "F = m·a",
+        lambda s: s["m"] * s["a"]),
+    Law("W_Fd", "Trabajo mecánico", ("F", "d"), "W", "W", "J", "W = F·d",
+        lambda s: s["F"] * s["d"]),
+    Law("P_util_Ep", "Potencia mecánica útil", ("E_p", "t"), "P_util", "P_útil", "W", "P_útil = E_p / t",
+        lambda s: s["E_p"] / s["t"] if s["t"] > 0 else None),
+    Law("P_util_Ek", "Potencia media desarrollada", ("E_k", "t"), "P_util", "P_media", "W", "P = E_k / t",
+        lambda s: s["E_k"] / s["t"] if s["t"] > 0 else None),
+    Law("P_util_W", "Potencia a partir de trabajo", ("W", "t"), "P_util", "P_útil", "W", "P = W / t",
+        lambda s: s["W"] / s["t"] if s["t"] > 0 else None),
+    Law("P_elec_eta", "Potencia eléctrica absorbida (con rendimiento)", ("P_util", "eta"), "P_elec", "P_eléc", "W", "P_eléc = P_útil / η",
+        lambda s: s["P_util"] / s["eta"] if 0 < s["eta"] <= 1.0 else None),
+    Law("P_util_from_elec", "Potencia útil desde potencia eléctrica", ("P_elec", "eta"), "P_util", "P_útil", "W", "P_útil = P_eléc · η",
+        lambda s: s["P_elec"] * s["eta"] if 0 < s["eta"] <= 1.0 else None),
+    Law("I_from_PV", "Corriente eléctrica consumida", ("P_elec", "V"), "I", "I", "A", "I = P_eléc / V",
+        lambda s: s["P_elec"] / s["V"] if s["V"] > 0 else None),
+    Law("I_from_PutilV", "Corriente eléctrica (sin pérdidas)", ("P_util", "V"), "I", "I", "A", "I = P / V",
+        lambda s: s["P_util"] / s["V"] if s["V"] > 0 and "eta" not in s else None),
+    Law("R_from_VI", "Resistencia equivalente (ley de Ohm)", ("V", "I"), "R", "R", "Ω", "R = V / I",
+        lambda s: s["V"] / s["I"] if s["I"] > 0 else None),
+    Law("E_elec_Pt", "Energía eléctrica consumida", ("P_elec", "t"), "E_elec", "E_eléc", "J", "E_eléc = P_eléc · t",
+        lambda s: s["P_elec"] * s["t"] if s["t"] >= 0 else None),
+    Law("E_elec_Wh", "Energía eléctrica en Wh", ("E_elec",), "E_Wh", "E (Wh)", "Wh", "E_Wh = E_eléc / 3600",
+        lambda s: s["E_elec"] / 3600.0),
+)
+
+_PHYS_NUM = r"(\d+(?:[.,]\d+)?)"
+
+
+def _extract_physics_known(text: str, existing: dict[str, float]) -> dict[str, float]:
+    out = dict(existing)
+    out.setdefault("g", 9.8)
+    s = text.replace(",", ".")
+    if re.search(r"deja\s+caer|ca[ií]da\s+libre|se\s+suelta|cae\s+desde", s, re.I):
+        out["is_free_fall"] = 1.0
+    if m := re.search(rf"{_PHYS_NUM}\s*kg\b", s, re.I):
+        out["m"] = float(m[1])
+    elif m := re.search(rf"{_PHYS_NUM}\s*g\b(?!\s*/)", s):
+        out["m"] = float(m[1]) * 1e-3
+    if m := re.search(rf"(?:altura\s+(?:de\s+)?|desde\s+|eleva[^.\d]{{0,30}}|sube[^.\d]{{0,30}}|h\s*=\s*){_PHYS_NUM}\s*(km|cm|m)\b", s, re.I):
+        sc = {"km": 1e3, "m": 1.0, "cm": 1e-2}[m[2].lower()]
+        out["h"] = float(m[1]) * sc
+    if m := re.search(rf"{_PHYS_NUM}\s*(min(?:utos?)?|h(?:oras?)?|s(?:egundos?)?)\b", s, re.I):
+        u = m[2].lower()
+        sc = 60.0 if u.startswith("min") else 3600.0 if u.startswith("h") else 1.0
+        out["t"] = float(m[1]) * sc
+    if m := re.search(rf"{_PHYS_NUM}\s*m/s[²2]\b", s, re.I):
+        out["a"] = float(m[1])
+    elif m := re.search(rf"{_PHYS_NUM}\s*m/s\b", s, re.I):
+        out["v"] = float(m[1])
+    if m := re.search(rf"{_PHYS_NUM}\s*(k?V)\b", s):
+        out["V"] = float(m[1]) * (1e3 if m[2].startswith("k") else 1.0)
+    if m := re.search(rf"{_PHYS_NUM}\s*(k?W)\b", s):
+        val = float(m[1]) * (1e3 if m[2].startswith("k") else 1.0)
+        if re.search(r"el[eé]ctric|absorbid|consum", s, re.I):
+            out["P_elec"] = val
+        else:
+            out["P_util"] = val
+    if m := re.search(rf"(?:rendimiento|eficiencia|η)\s*(?:es\s+del|de|=)?\s*{_PHYS_NUM}\s*(%?)", s, re.I):
+        val = float(m[1])
+        out["eta"] = val / 100.0 if (m[2] == "%" or val > 1.0) else val
+    return out
+
+
+def _detect_physics_targets(asks: str) -> list[str]:
+    low = asks.lower()
+    targets: list[str] = []
+    checks = (
+        ("E_p", r"energ[ií]a\s+potencial|trabajo\s+de\s+elevaci[oó]n"),
+        ("E_k", r"energ[ií]a\s+cin[eé]tica"),
+        ("v", r"velocidad"),
+        ("t", r"cu[aá]nto\s+tarda|tiempo\s+(?:de\s+ca[ií]da|que\s+tarda)"),
+        ("h", r"altura"),
+        ("p_lin", r"momento\s+lineal|cantidad\s+de\s+movimiento"),
+        ("P_util", r"potencia\s+(?:mec[aá]nica|[uú]til|media|desarrollada)"),
+        ("P_elec", r"potencia\s+(?:el[eé]ctrica|absorbida|consumida)"),
+        ("I", r"corriente|intensidad"),
+        ("R", r"resistencia"),
+        ("E_Wh", r"\bwh\b|vatios[- ]?hora"),
+        ("E_elec", r"energ[ií]a\s+el[eé]ctrica"),
+    )
+    for key, pat in checks:
+        if re.search(pat, low):
+            targets.append(key)
+    if not targets and re.search(r"\bpotencia\b", low):
+        targets.append("P_util")
+    return targets
 
 
 @dataclass(frozen=True)
@@ -158,26 +268,90 @@ def solve_chained_parts(text: str) -> list[ChainedPart]:
 
 def solve_exam_physics(text: str) -> ExamSolution:
     """Resuelve un ejercicio completo de Física (uno o varios apartados encadenados) con traza paso a paso."""
-    _stem, found_parts = split_exam_parts(text)
+    stem, found_parts = split_exam_parts(text)
     accumulated: list[str] = []
+    known_si = _extract_physics_known(stem or text, {})
     results: list[ExamPartResult] = []
     for p in found_parts:
-        reading, solved, inherited, pre_steps = _solve_single_physics(p.text, accumulated, has_local_override(p.asks))
+        override = has_local_override(p.asks)
+        local_known = _extract_physics_known(p.asks, {} if override else known_si)
+        if override:
+            # Mantener constantes/datos del enunciado base que el override no reescribe
+            for k, v in _extract_physics_known(stem, {}).items():
+                local_known.setdefault(k, v)
+        targets = _detect_physics_targets(p.asks)
+
+        # 1) Si el apartado pide una cadena multi-salto entre temas (energía -> potencia -> corriente / Wh),
+        #    probar primero el motor deductivo encadenado si resuelve todos los objetivos pedidos.
+        src = f"apartado {p.label})" if p.label else "motor"
+        ded_res: ExamPartResult | None = None
+        if targets and any(t in ("P_util", "P_elec", "I", "E_elec", "E_Wh", "p_lin") for t in targets):
+            ded = deduce(local_known, targets, _PHYSICS_LAWS, part_source=src)
+            if not ded.missing and ded.steps:
+                inh = tuple(accumulated) if (accumulated and not override) else ()
+                summary = "; ".join(f"{q.label} = {q.formatted()}" for q in ded.quantities if q.key in ded.reached)
+                if not override:
+                    for q in ded.quantities:
+                        if isinstance(q.value, (int, float)):
+                            known_si[q.key] = float(q.value)
+                for q in ded.quantities:
+                    if q.key in ded.reached:
+                        accumulated.append(f"{q.label} = {q.formatted()}")
+                ded_res = ExamPartResult(
+                    label=p.label, asks=p.asks, solved=True, domain="physics",
+                    summary=summary, values=ded.quantities, steps=ded.steps, inherited=inh,
+                )
+
+        if ded_res is not None:
+            results.append(ded_res)
+            continue
+
+        # 2) Motor simbólico-numérico principal de Física (despeje_de_formulas + puentes)
+        reading, solved, inherited, pre_steps = _solve_single_physics(p.text, accumulated, override)
         if solved is not None:
-            src = f"apartado {p.label})" if p.label else "motor"
             qs = tuple(_quantities_from_solved(solved, source=src))
             steps = tuple(pre_steps + _steps_from_solved(solved, source=src))
             summary = "; ".join(f"{q.label} = {q.formatted()}" for q in qs[:4])
             accumulated.extend(format_results(solved))
+            # Sincronizar magnitudes halladas con el estado deductivo para apartados posteriores
+            _sync_map = {
+                "velocidad_final_m_s": "v", "altura_en_caida_m": "h", "tiempo_s": "t",
+                "energia_cinetica_J": "E_k", "energia_potencial_J": "E_p",
+            }
+            if not override:
+                known_si.update(local_known)
+                for q in qs:
+                    if q.key in _sync_map and isinstance(q.value, (int, float)):
+                        known_si[_sync_map[q.key]] = float(q.value)
             results.append(ExamPartResult(
                 label=p.label, asks=p.asks, solved=True, domain="physics",
                 summary=summary, values=qs, steps=steps, inherited=inherited,
             ))
-        else:
-            results.append(ExamPartResult(
-                label=p.label, asks=p.asks, solved=False, domain="physics",
-                inherited=inherited, error="No se pudo resolver este apartado con los datos disponibles.",
-            ))
+            continue
+
+        # 3) Respaldo deductivo multi-salto si el motor principal no pudo con 1 solo salto
+        if targets:
+            ded = deduce(local_known, targets, _PHYSICS_LAWS, part_source=src)
+            if not ded.missing and ded.steps:
+                inh = tuple(accumulated) if (accumulated and not override) else ()
+                summary = "; ".join(f"{q.label} = {q.formatted()}" for q in ded.quantities if q.key in ded.reached)
+                if not override:
+                    for q in ded.quantities:
+                        if isinstance(q.value, (int, float)):
+                            known_si[q.key] = float(q.value)
+                for q in ded.quantities:
+                    if q.key in ded.reached:
+                        accumulated.append(f"{q.label} = {q.formatted()}")
+                results.append(ExamPartResult(
+                    label=p.label, asks=p.asks, solved=True, domain="physics",
+                    summary=summary, values=ded.quantities, steps=ded.steps, inherited=inh,
+                ))
+                continue
+
+        results.append(ExamPartResult(
+            label=p.label, asks=p.asks, solved=False, domain="physics",
+            inherited=inherited, error="No se pudo resolver este apartado con los datos disponibles.",
+        ))
     return ExamSolution("physics", tuple(results))
 
 

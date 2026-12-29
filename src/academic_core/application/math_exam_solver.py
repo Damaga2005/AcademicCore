@@ -331,6 +331,37 @@ def _solve_math_part(asks: str, full_text: str, ctx: dict[str, str], label: str)
                         if q.key == "df":
                             ctx["df"] = str(q.value)
                     return res
+            elif re.search(r"punto\s+de\s+inflexi[oó]n", low):
+                # Cadena de 5 pasos sin dar x0: f'(x) -> f''(x) -> f''(x)=0 -> x0 -> f(x0), f'(x0) -> recta
+                import sympy as sp
+
+                try:
+                    d1 = MS.solve("derivar", {"expr": expr, "var": var})
+                    fp_str = _primary_text(d1)
+                    d2 = MS.solve("derivar", {"expr": _to_ascii_expr(fp_str).replace("**", "^"), "var": var}) if fp_str else None
+                    fpp_str = _primary_text(d2) if d2 else ""
+                    if fp_str and fpp_str:
+                        sym = sp.Symbol(var)
+                        roots = [sp.simplify(r) for r in sp.solve(sp.Eq(sp.sympify(_to_ascii_expr(fpp_str)), 0), sym) if r.is_real is not False]
+                        if len(roots) == 1:
+                            x0_str = str(roots[0])
+                            res = _solve_tangent_or_normal(
+                                expr, var, x0_str, normal=("normal" in low), label=label, inherited=tuple(inherited),
+                            )
+                            if res is not None:
+                                pre = (
+                                    ExamStep(title=f"Segunda derivada f''({var})", formula=f"f'({var}) = {fp_str}", result=f"f''({var}) = {fpp_str}", source="cálculo previo"),
+                                    ExamStep(title="Hallar punto de inflexión f''(x) = 0", formula=f"{fpp_str} = 0", result=f"{var}_0 = {x0_str}", source="cálculo previo"),
+                                )
+                                ctx["df"], ctx["d2f"] = fp_str, fpp_str
+                                return ExamPartResult(
+                                    label=res.label, asks=asks, solved=True, domain="maths",
+                                    summary=f"Inflexión en {var}={x0_str}; {res.summary}",
+                                    values=(ExamQuantity("x_inf", "x_inflexión", float(roots[0].evalf()), source="cálculo previo"), *res.values),
+                                    steps=(*pre, *res.steps), inherited=res.inherited,
+                                )
+                except Exception:  # noqa: BLE001
+                    pass
 
         if re.search(r"\b(extremos?|puntos?\s+cr[ií]ticos?|m[aá]ximos?\s+y\s+m[ií]nimos?)\b", low):
             res = _solve_extrema(expr, var, label, tuple(inherited))
@@ -338,6 +369,24 @@ def _solve_math_part(asks: str, full_text: str, ctx: dict[str, str], label: str)
                 for q in res.values:
                     if q.key in ("df", "d2f"):
                         ctx[q.key] = str(q.value)
+                # Si el mismo apartado también pide la integral / área definida, encadenarla en el mismo apartado
+                if re.search(r"\bintegral\b|\b[aá]rea\b", low) and (bm := _BOUNDS_RE.search(asks)):
+                    ig_guesses = MD.detect(f"integral definida de {expr} entre {bm[1]} y {bm[2]}")
+                    if ig_guesses:
+                        try:
+                            ig = MS.solve(ig_guesses[0].op, ig_guesses[0].entry)
+                            ig_txt = _primary_text(ig)
+                            if ig_txt:
+                                src = f"apartado {label})" if label else "motor"
+                                return ExamPartResult(
+                                    label=res.label, asks=asks, solved=True, domain="maths",
+                                    summary=f"{res.summary}; Integral[{bm[1]}, {bm[2]}] = {ig_txt}",
+                                    values=(*res.values, ExamQuantity("integral", "Integral", ig_txt, source=src)),
+                                    steps=(*res.steps, *_steps_from_math(ig, source=src)),
+                                    inherited=res.inherited,
+                                )
+                        except AcademicCoreError:
+                            pass
                 return res
 
         if re.search(r"\bsegunda\s+derivada\b|\bf''\b", low):

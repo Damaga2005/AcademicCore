@@ -5,6 +5,7 @@ Historial resumido de AcademicCore. El detalle completo de commits históricos a
 ## 2026-12-29 — Resolución tipo examen en los 6 laboratorios, calculadoras ADC/REBT, IA local en QML y validación ETSETB
 
 - **Resolución tipo examen (cálculos previos + apartados encadenados `a) -> b) -> c)`) en los 6 laboratorios**:
+  - Motor deductivo general `application/deductive_chain.py` (encadenamiento hacia adelante con poda mínima del árbol de pasos: deduce automáticamente 3, 4, 5 y hasta 6 cálculos previos desde pocos datos iniciales y resuelve múltiples objetivos en un mismo apartado, *fail-closed* si falta algún dato).
   - Núcleo común `application/exam_solver.py` (`ExamStep`, `ExamQuantity`, `ExamPartResult`, `ExamSolution`, `solve_exam(text, domain="auto")`, soporte de hipótesis locales *override* y comportamiento *fail-closed* por apartado).
   - **Física** (`application/physics_parts.py`): `solve_exam_physics` con deducción multi-paso entre temas (puentes cinemática/energía/Ohm/ondas) y encadenado de apartados.
   - **Matemáticas** (`application/math_exam_solver.py`): `solve_exam_math` con pasos previos en recta tangente/normal (`f(x0) -> f'(x) -> m -> recta`), extremos y clasificación (`f' -> raíces -> f''`) e integrales encadenadas por contexto simbólico.

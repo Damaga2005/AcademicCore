@@ -12,6 +12,7 @@ import math
 import re
 from decimal import Decimal
 
+from academic_core.application.deductive_chain import Law, deduce
 from academic_core.application.exam_solver import (
     ExamPartResult,
     ExamQuantity,
@@ -27,7 +28,32 @@ _KM_RE = re.compile(r"(\d+(?:[.,]\d+)?)\s*km\b", re.I)
 _FREQ_RE = re.compile(r"(\d+(?:[.,]\d+)?)\s*([MGk])Hz\b", re.I)
 _DB_RE = re.compile(r"\b(P_?tx|EIRP|G_?tx|G_?rx)\s*=\s*([-+]?\d+(?:[.,]\d+)?)\s*(dBW|dBm|dBi|dB)?", re.I)
 _EL_RE = re.compile(r"(?:elevaci[oó]n|el)\s*(?:de|=)?\s*(\d+(?:[.,]\d+)?)\s*°?", re.I)
+_TSYS_RE = re.compile(r"\bT_?sys\s*(?:de|=)?\s*(\d+(?:[.,]\d+)?)\s*K\b", re.I)
+_RB_RE = re.compile(r"\b(?:R_?b|tasa)\s*(?:de|=)?\s*(\d+(?:[.,]\d+)?)\s*([MGk]?)bps\b", re.I)
 _C_LIGHT = 299_792_458.0
+_K_BOLTZ = 1.380649e-23
+
+_AERO_LINK_LAWS: tuple[Law, ...] = (
+    Law("slant_range", "Distancia oblicua (slant range)", ("h_m", "el_deg", "R_body_m"), "d_m", "d", "m",
+        "d = −R·sin(el) + √((R·sin(el))² + 2Rh + h²)",
+        lambda s: -s["R_body_m"] * math.sin(math.radians(s["el_deg"])) + math.sqrt((s["R_body_m"] * math.sin(math.radians(s["el_deg"]))) ** 2 + 2.0 * s["R_body_m"] * s["h_m"] + s["h_m"] ** 2)),
+    Law("d_km", "Distancia oblicua en km", ("d_m",), "d_km", "Distancia d", "km", "d_km = d / 1000",
+        lambda s: s["d_m"] / 1000.0),
+    Law("lambda_rf", "Longitud de onda λ", ("f_hz",), "lam_m", "λ", "m", "λ = c / f",
+        lambda s: _C_LIGHT / s["f_hz"] if s["f_hz"] > 0 else None),
+    Law("fspl", "Pérdidas en espacio libre (FSPL)", ("d_m", "lam_m"), "FSPL_dB", "FSPL", "dB", "FSPL = 20·log10(4πd/λ)",
+        lambda s: 20.0 * math.log10(4.0 * math.pi * s["d_m"] / s["lam_m"]) if s["d_m"] > 0 and s["lam_m"] > 0 else None),
+    Law("eirp_from_ptx", "PIRE / EIRP", ("ptx", "gtx"), "eirp", "EIRP", "dBW", "EIRP = P_tx + G_tx",
+        lambda s: s["ptx"] + s["gtx"]),
+    Law("prx_friis", "Potencia recibida (Friis)", ("eirp", "grx", "FSPL_dB"), "P_rx", "P_rx", "dBW", "P_rx = EIRP + G_rx − FSPL",
+        lambda s: s["eirp"] + s["grx"] - s["FSPL_dB"]),
+    Law("n0_thermal", "Densidad espectral de ruido N0", ("T_sys_K",), "N0_dBW_Hz", "N_0", "dBW/Hz", "N_0 = 10·log10(k_B · T_sys)",
+        lambda s: 10.0 * math.log10(_K_BOLTZ * s["T_sys_K"]) if s["T_sys_K"] > 0 else None),
+    Law("cn0", "Relación portadora a densidad de ruido C/N0", ("P_rx", "N0_dBW_Hz"), "CN0_dBHz", "C/N_0", "dB-Hz", "C/N_0 = P_rx − N_0",
+        lambda s: s["P_rx"] - s["N0_dBW_Hz"]),
+    Law("ebn0", "Relación energía de bit a ruido Eb/N0", ("CN0_dBHz", "R_b_bps"), "EbN0_dB", "E_b/N_0", "dB", "E_b/N_0 = C/N_0 − 10·log10(R_b)",
+        lambda s: s["CN0_dBHz"] - 10.0 * math.log10(s["R_b_bps"]) if s["R_b_bps"] > 0 else None),
+)
 
 
 def _body(text: str) -> tuple[str, Decimal, Decimal]:
@@ -164,61 +190,47 @@ def _solve_hohmann_part(asks: str, ctx: dict[str, float], body_name: str, mu: De
 
 def _solve_link_part(asks: str, ctx: dict[str, float], r_body: Decimal, label: str, inherited: tuple[str, ...]) -> ExamPartResult | None:
     low = asks.lower()
-    if not re.search(r"fspl|p[eé]rdidas? en espacio libre|enlace|potencia recibida|p_?rx|distancia oblicua|slant", low):
+    if not re.search(r"fspl|p[eé]rdidas? en espacio libre|enlace|potencia recibida|p_?rx|distancia oblicua|slant|c/n0|eb/n0", low):
         return None
     if "f_hz" not in ctx:
         return None
-    d_m = ctx.get("d_km", 0.0) * 1000.0
-    steps: list[ExamStep] = []
-    if d_m <= 0 and "h1_km" in ctx:
-        # Distancia oblicua desde altitud h y ángulo de elevación el (por defecto cénit = 90°)
-        h_m = ctx["h1_km"] * 1000.0
-        el_deg = ctx.get("el_deg", 90.0)
-        re_m = float(r_body)
-        el_rad = math.radians(el_deg)
-        d_m = -re_m * math.sin(el_rad) + math.sqrt((re_m * math.sin(el_rad)) ** 2 + 2.0 * re_m * h_m + h_m ** 2)
-        steps.append(ExamStep(
-            title="Distancia oblicua (slant range)",
-            formula="d = −R·sin(el) + √((R·sin(el))² + 2Rh + h²)",
-            substitution=f"h = {ctx['h1_km']:g} km, el = {el_deg:g}°",
-            result=f"d = {d_m/1000:.2f} km",
-            source="cálculo previo",
-        ))
-    if d_m <= 0:
+
+    known: dict[str, float] = {"f_hz": ctx["f_hz"], "R_body_m": float(r_body)}
+    if "d_km" in ctx and ctx["d_km"] > 0:
+        known["d_m"] = ctx["d_km"] * 1000.0
+    elif "h1_km" in ctx:
+        known["h_m"] = ctx["h1_km"] * 1000.0
+        known["el_deg"] = ctx.get("el_deg", 90.0)
+    else:
         return None
+    for k in ("eirp", "ptx", "gtx", "grx", "T_sys_K", "R_b_bps"):
+        if k in ctx:
+            known[k] = ctx[k]
+    if "eirp" in known and "grx" not in known:
+        known["grx"] = 0.0
 
-    f_hz = ctx["f_hz"]
-    lam = _C_LIGHT / f_hz
-    fspl_db = 20.0 * math.log10(4.0 * math.pi * d_m / lam)
+    targets: list[str] = []
+    if re.search(r"distancia\s+oblicua|slant", low):
+        targets.append("d_km")
+    if re.search(r"fspl|espacio\s+libre", low):
+        targets.append("FSPL_dB")
+    if re.search(r"p_?rx|potencia\s+recibida", low):
+        targets.append("P_rx")
+    if re.search(r"c/n0|c/n_0", low):
+        targets.append("CN0_dBHz")
+    if re.search(r"eb/n0|e_b/n_0", low):
+        targets.append("EbN0_dB")
+    if not targets:
+        targets.append("FSPL_dB")
+
     src = f"apartado {label})" if label else "motor"
-    steps.append(ExamStep(
-        title="Pérdidas en espacio libre (FSPL)",
-        formula="FSPL = 20·log10(4πd/λ), λ = c/f",
-        substitution=f"d = {d_m/1000:.2f} km, f = {f_hz/1e9:.4g} GHz",
-        result=f"FSPL = {fspl_db:.2f} dB",
-        source=src,
-    ))
-    qs = [
-        ExamQuantity("d_km", "Distancia d", d_m / 1000.0, "km", source="cálculo previo"),
-        ExamQuantity("FSPL_dB", "FSPL", fspl_db, "dB", source=src),
-    ]
-    if "ptx" in ctx or "eirp" in ctx:
-        eirp = ctx.get("eirp", ctx.get("ptx", 0.0) + ctx.get("gtx", 0.0))
-        grx = ctx.get("grx", 0.0)
-        prx = eirp + grx - fspl_db
-        steps.append(ExamStep(
-            title="Potencia recibida (Friis)",
-            formula="P_rx = EIRP + G_rx − FSPL",
-            substitution=f"{eirp:g} + {grx:g} − {fspl_db:.2f}",
-            result=f"P_rx = {prx:.2f} dBW",
-            source=src,
-        ))
-        qs.append(ExamQuantity("P_rx", "P_rx", prx, "dBW", source=src))
-
-    summary = "; ".join(f"{q.label} = {q.formatted()}" for q in qs)
+    ded = deduce(known, targets, _AERO_LINK_LAWS, part_source=src)
+    if ded.missing or not ded.steps:
+        return None
+    summary = "; ".join(f"{q.label} = {q.formatted()}" for q in ded.quantities if q.key in ded.reached)
     return ExamPartResult(
         label=label, asks=asks, solved=True, domain="aerospace",
-        summary=summary, values=tuple(qs), steps=tuple(steps), inherited=inherited,
+        summary=summary, values=ded.quantities, steps=ded.steps, inherited=inherited,
     )
 
 
@@ -243,6 +255,11 @@ def _update_aero_ctx(text: str, ctx: dict[str, float]) -> None:
         ctx["el_deg"] = float(em[1].replace(",", "."))
     for dm in _DB_RE.finditer(text):
         ctx[dm[1].replace("_", "").lower()] = float(dm[2].replace(",", "."))
+    if tm := _TSYS_RE.search(text):
+        ctx["T_sys_K"] = float(tm[1].replace(",", "."))
+    if rm := _RB_RE.search(text):
+        sc = {"": 1.0, "k": 1e3, "m": 1e6, "g": 1e9}[rm[2].lower()]
+        ctx["R_b_bps"] = float(rm[1].replace(",", ".")) * sc
 
 
 def solve_exam_aero(text: str) -> ExamSolution:
