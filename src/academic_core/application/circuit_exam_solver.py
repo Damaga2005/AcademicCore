@@ -505,6 +505,95 @@ def _solve_filter_chain(asks: str, params: dict[str, str], label: str, inherited
     )
 
 
+def _solve_multiswitch_transient_part(
+    asks: str, full_text: str, work_si: dict[str, float], label: str, inherited: tuple[str, ...],
+) -> ExamPartResult | None:
+    """Transitorio RC a tramos con conmutación múltiple sin netlist (continuidad v_C(t_k^-) = v_C(t_k^+))."""
+    low = asks.lower()
+    if not re.search(r"v\s*\(\s*\d|i\s*\(\s*\d|conmuta|interruptor", full_text, re.I):
+        return None
+    if "R" not in work_si or "C" not in work_si:
+        return None
+    r_val, c_val = work_si["R"], work_si["C"]
+    if r_val <= 0 or c_val <= 0:
+        return None
+    tau = r_val * c_val
+
+    s = full_text.replace(",", ".")
+    v0 = 0.0
+    if m0 := re.search(r"v\s*\(\s*0\s*\)\s*=\s*([-+]?\d+(?:\.\d+)?)\s*V?", s, re.I):
+        v0 = float(m0[1])
+    vs0 = work_si.get("V")
+    if ms0 := re.search(r"V_?s(?:0|1)?\s*=\s*([-+]?\d+(?:\.\d+)?)\s*V\b", s, re.I):
+        vs0 = float(ms0[1])
+    if vs0 is None:
+        return None
+
+    # Detectar eventos de conmutación: "en t = 0.1 s ... V_s2 = 0 V" o "en t = 50 ms ... cambia a 0 V"
+    t_scale = {"s": 1.0, "ms": 1e-3, "us": 1e-6, "µs": 1e-6}
+    events: list[tuple[float, float]] = [(0.0, vs0)]
+    for em in re.finditer(
+        r"(?:en\s+t\s*=\s*|a\s+los\s+)(\d+(?:\.\d+)?)\s*(ms|us|µs|s)\b[^.;]{0,55}?(?:V_?s\d?\s*=\s*|cambia\s+a\s+|conmuta\s+a\s+)([-+]?\d+(?:\.\d+)?)\s*V\b",
+        s,
+        re.I,
+    ):
+        tk = float(em[1]) * t_scale[em[2].lower()]
+        vk = float(em[3])
+        if tk > 0:
+            events.append((tk, vk))
+    events.sort(key=lambda item: item[0])
+
+    # Instantes pedidos en asks: v(0.1 s), v(0.2 s), i(0.2 s)
+    eval_reqs: list[tuple[str, float]] = []
+    for qm in re.finditer(r"\b([vi])\s*\(\s*(\d+(?:\.\d+)?)\s*(ms|us|µs|s)?\s*\)", asks.replace(",", "."), re.I):
+        tk = float(qm[2]) * t_scale[(qm[3] or "s").lower()]
+        if tk > 0:
+            eval_reqs.append((qm[1].lower(), tk))
+    if not eval_reqs:
+        return None
+
+    def _eval_at(t_target: float) -> tuple[float, float, list[ExamStep]]:
+        v_cur = v0
+        local_steps: list[ExamStep] = []
+        for idx, (t_start, v_inf) in enumerate(events):
+            t_next = events[idx + 1][0] if idx + 1 < len(events) else float("inf")
+            if t_target <= t_start:
+                break
+            dt = min(t_target, t_next) - t_start
+            v_end = v_inf + (v_cur - v_inf) * math.exp(-dt / tau)
+            local_steps.append(ExamStep(
+                title=f"Tramo {idx + 1}: t ∈ [{t_start:g}, {min(t_target, t_next):g}] s (V_s = {v_inf:g} V)",
+                formula="v(t) = V_s + (v(t_k) − V_s)·exp(−Δt/τ)",
+                substitution=f"τ = {tau:.4g} s, v(t_k) = {v_cur:.4g} V, Δt = {dt:.4g} s",
+                result=f"v = {v_end:.5g} V",
+                source="cálculo previo",
+            ))
+            v_cur = v_end
+            if t_target <= t_next:
+                i_end = (v_inf - v_cur) / r_val
+                return v_cur, i_end, local_steps
+        return v_cur, (events[-1][1] - v_cur) / r_val, local_steps
+
+    src = f"apartado {label})" if label else "motor"
+    all_steps: list[ExamStep] = [
+        ExamStep(title="Constante de tiempo RC", formula="τ = R · C", substitution=f"R = {r_val:g} Ω, C = {c_val:g} F", result=f"τ = {tau:.4g} s", source="cálculo previo")
+    ]
+    qs: list[ExamQuantity] = []
+    for kind, t_eval in eval_reqs:
+        v_val, i_val, st_list = _eval_at(t_eval)
+        all_steps.extend(st_list)
+        if kind == "v":
+            qs.append(ExamQuantity(f"v_{t_eval:g}", f"v({t_eval:g} s)", v_val, "V", source=src))
+        else:
+            qs.append(ExamQuantity(f"i_{t_eval:g}", f"i({t_eval:g} s)", i_val, "A", source=src))
+
+    summary = "; ".join(f"{q.label} = {q.formatted()}" for q in qs)
+    return ExamPartResult(
+        label=label, asks=asks, solved=True, domain="circuits",
+        summary=summary, values=tuple(qs), steps=tuple(all_steps), inherited=inherited,
+    )
+
+
 def _solve_circuit_part(
     asks: str, full_text: str, params: dict[str, str], known_si: dict[str, float], accumulated_notes: list[str], label: str
 ) -> ExamPartResult:
@@ -518,6 +607,9 @@ def _solve_circuit_part(
             work_si.setdefault(k, v)
     inherited = tuple(accumulated_notes) if (accumulated_notes and not override) else ()
     src = f"apartado {label})" if label else "motor"
+
+    if (sw_res := _solve_multiswitch_transient_part(asks, full_text, work_si, label, inherited)) is not None:
+        return sw_res
 
     # 1) Si el apartado pide varias magnitudes encadenadas (p.ej. R, P, t -> I, V, E_Wh; o Z0, ZL, P_inc -> Γ, ROE, P_ref, P_trans),
     #    resolverlas todas de una vez con el motor deductivo encadenado

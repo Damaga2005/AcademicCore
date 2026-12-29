@@ -370,6 +370,67 @@ def _solve_signals_extended_part(asks: str, ctx: dict[str, float], label: str, i
     )
 
 
+def _solve_monte_carlo_part(asks: str, ctx: dict[str, float], label: str, inherited: tuple[str, ...]) -> ExamPartResult | None:
+    """Simulación Monte Carlo determinista (NumPy, semilla fija) de BER en canal AWGN (BPSK/QPSK/16-QAM)."""
+    low = asks.lower()
+    if not re.search(r"monte\s*carlo", low) or "EbN0_dB" not in ctx:
+        return None
+    import numpy as np
+
+    ebn0_db = ctx["EbN0_dB"]
+    ebn0_lin = 10.0 ** (ebn0_db / 10.0)
+    m_mod = int(ctx.get("M_mod", 2))
+    n_bits = 40_000
+    if nm := re.search(r"\bN\s*=\s*(\d+)\s*(?:bits|s[ií]mbolos|muestras)?", asks, re.I):
+        n_bits = max(1_000, min(200_000, int(nm[1])))
+
+    rng = np.random.default_rng(42)
+    src = f"apartado {label})" if label else "motor"
+    if m_mod <= 4:
+        # BPSK / QPSK tienen la misma BER por bit en AWGN (canales I/Q ortogonales)
+        bits = rng.integers(0, 2, size=n_bits)
+        tx = 2.0 * bits - 1.0
+        sigma = math.sqrt(1.0 / (2.0 * ebn0_lin))
+        rx = tx + rng.normal(0.0, sigma, size=n_bits)
+        errors = int(np.sum((rx >= 0.0) != (bits == 1)))
+        ber_teo = 0.5 * math.erfc(math.sqrt(ebn0_lin))
+        mod_name = "QPSK" if m_mod == 4 else "BPSK"
+    else:
+        # 16-QAM cuadrada con mapeo Gray por eje (2 bits I + 2 bits Q)
+        n_sym = max(1_000, n_bits // 4)
+        n_bits = n_sym * 4
+        levels = np.array([-3.0, -1.0, 1.0, 3.0])
+        gray_bits = np.array([[0, 0], [0, 1], [1, 1], [1, 0]])
+        idx_i = rng.integers(0, 4, size=n_sym)
+        idx_q = rng.integers(0, 4, size=n_sym)
+        # Es_avg = 10, k = 4 => Eb = Es/4 = 2.5 => N0 = Eb / ebn0_lin, sigma_axis = sqrt(N0 / 2)
+        sigma = math.sqrt(2.5 / (2.0 * ebn0_lin))
+        rx_i = levels[idx_i] + rng.normal(0.0, sigma, size=n_sym)
+        rx_q = levels[idx_q] + rng.normal(0.0, sigma, size=n_sym)
+        dec_i = np.argmin(np.abs(rx_i[:, None] - levels[None, :]), axis=1)
+        dec_q = np.argmin(np.abs(rx_q[:, None] - levels[None, :]), axis=1)
+        errors = int(np.sum(gray_bits[idx_i] != gray_bits[dec_i]) + np.sum(gray_bits[idx_q] != gray_bits[dec_q]))
+        ber_teo = (4.0 / 4.0) * (1.0 - 0.25) * 0.5 * math.erfc(math.sqrt(3.0 * 4.0 * ebn0_lin / 30.0))
+        mod_name = "16-QAM"
+
+    ber_mc = errors / n_bits
+    ctx["BER_mc"] = ber_mc
+    steps = (
+        ExamStep(title=f"Configuración Monte Carlo AWGN ({mod_name})", formula=f"Eb/N0 = {ebn0_db:g} dB, N = {n_bits} bits (seed=42)", result=f"Errores detectados = {errors}", source="cálculo previo"),
+        ExamStep(title="Estimación BER Monte Carlo vs teórica", formula="BER_MC = errores / N", result=f"BER_MC = {ber_mc:.4e} (teórica = {ber_teo:.4e})", source=src),
+    )
+    qs = (
+        ExamQuantity("BER_mc", "BER Monte Carlo", ber_mc, source=src),
+        ExamQuantity("BER_teo", "BER teórica", ber_teo, source=src),
+        ExamQuantity("n_errors", "Errores", float(errors), "bits", source="cálculo previo"),
+    )
+    return ExamPartResult(
+        label=label, asks=asks, solved=True, domain="signals",
+        summary=f"BER_MC = {ber_mc:.4e}; BER_teo = {ber_teo:.4e}",
+        values=qs, steps=steps, inherited=inherited,
+    )
+
+
 def solve_exam_signals(text: str) -> ExamSolution:
     """Resuelve un ejercicio de Señales y Sistemas (uno o varios apartados encadenados) con traza paso a paso."""
     stem, found_parts = split_exam_parts(text)
@@ -390,7 +451,11 @@ def solve_exam_signals(text: str) -> ExamSolution:
         if sys_expr:
             res = _solve_discrete_part(p.asks, sys_expr, p.label, inh)
         if res is None:
-            res = _solve_signals_extended_part(p.asks, ctx, p.label, inh) or _solve_sampling_part(p.asks, ctx, p.label, inh)
+            res = (
+                _solve_monte_carlo_part(p.asks, ctx, p.label, inh)
+                or _solve_signals_extended_part(p.asks, ctx, p.label, inh)
+                or _solve_sampling_part(p.asks, ctx, p.label, inh)
+            )
         if res is None:
             res = ExamPartResult(
                 label=p.label, asks=p.asks, solved=False, domain="signals",

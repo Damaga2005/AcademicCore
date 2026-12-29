@@ -184,6 +184,79 @@ def solve_advanced_math_part(
             except Exception:  # noqa: BLE001
                 pass
 
+    # 5) Integrales de línea parametrizadas ∫_C F(r(t))·r'(t) dt y de superficie ∬_S F(r(u,v))·(r_u × r_v) du dv
+    if re.search(r"integral\s+de\s+l[ií]nea|circulaci[oó]n|trabajo.*campo|integral\s+de\s+superficie|flujo.*superficie", low):
+        vf_re = re.compile(r"[FG]\s*(?:\(\s*x\s*,\s*y\s*,\s*z\s*\))?\s*=\s*\(\s*([^,()]+)\s*,\s*([^,()]+)\s*,\s*([^,()]+)\s*\)")
+        vf_m = vf_re.search(asks) or vf_re.search(full_text)
+        if vf_m:
+            ctx["vf_x"], ctx["vf_y"], ctx["vf_z"] = vf_m[1].strip(), vf_m[2].strip(), vf_m[3].strip()
+        if all(k in ctx for k in ("vf_x", "vf_y", "vf_z")):
+            x, y, z, t, u, v = sp.symbols("x y z t u v", real=True)
+            loc = {"x": x, "y": y, "z": z, "t": t, "u": u, "v": v, "sin": sp.sin, "cos": sp.cos, "exp": sp.exp, "pi": sp.pi, "sqrt": sp.sqrt}
+
+            def _sym(expr_s: str) -> sp.Expr:
+                return sp.sympify(re.sub(r"(\d)\s*([a-zA-Z(])", r"\1*\2", expr_s.replace("^", "**")), locals=loc)
+
+            # 5a) Integral de superficie: r(u, v) = (rx, ry, rz), u en [u0, u1], v en [v0, v1]
+            rs_m = re.search(r"r\s*\(\s*u\s*,\s*v\s*\)\s*=\s*\(\s*([^,()]+)\s*,\s*([^,()]+)\s*,\s*([^,()]+)\s*\)", full_text)
+            if rs_m and re.search(r"superficie|flujo", low):
+                u_m = re.search(r"\bu\s*(?:en|∈|entre|=)\s*\[?\s*([^,\]]+?)\s*(?:,|y)\s*([^\].\s;]+)\s*\]?", full_text, re.I)
+                v_m = re.search(r"\bv\s*(?:en|∈|entre|=)\s*\[?\s*([^,\]]+?)\s*(?:,|y)\s*([^\].\s;]+)\s*\]?", full_text, re.I)
+                if u_m and v_m:
+                    try:
+                        rx, ry, rz = _sym(rs_m[1]), _sym(rs_m[2]), _sym(rs_m[3])
+                        fx, fy, fz = _sym(ctx["vf_x"]), _sym(ctx["vf_y"]), _sym(ctx["vf_z"])
+                        sub_r = {x: rx, y: ry, z: rz}
+                        f_vec = sp.Matrix([fx.subs(sub_r), fy.subs(sub_r), fz.subs(sub_r)])
+                        ru = sp.Matrix([sp.diff(rx, u), sp.diff(ry, u), sp.diff(rz, u)])
+                        rv = sp.Matrix([sp.diff(rx, v), sp.diff(ry, v), sp.diff(rz, v)])
+                        normal = ru.cross(rv)
+                        integrand = sp.simplify(f_vec.dot(normal))
+                        val_sp = sp.simplify(sp.integrate(integrand, (u, _sym(u_m[1]), _sym(u_m[2])), (v, _sym(v_m[1]), _sym(v_m[2]))))
+                        val_num = float(val_sp.evalf()) if val_sp.is_number else str(val_sp)
+                        ctx["flux_S"] = str(val_sp)
+                        steps_s = (
+                            ExamStep(title="Vector normal r_u × r_v", formula="r_u × r_v", result=str(tuple(normal)), source="cálculo previo"),
+                            ExamStep(title="Integrando de flujo F(r(u,v))·(r_u × r_v)", formula="∬ F·dS", result=str(integrand), source="cálculo previo"),
+                            ExamStep(title="Integral de superficie exacta", formula="∬_S F·dS", result=f"Φ = {val_sp}", source=src),
+                        )
+                        return ExamPartResult(
+                            label=label, asks=asks, solved=True, domain="maths",
+                            summary=f"Φ = {val_sp}",
+                            values=(ExamQuantity("flux_S", "Flujo ∬_S F·dS", val_num, source=src),),
+                            steps=steps_s, inherited=inherited,
+                        )
+                    except Exception:  # noqa: BLE001
+                        pass
+
+            # 5b) Integral de línea: r(t) = (rx, ry, rz), t en [a, b]
+            rt_m = re.search(r"r\s*\(\s*t\s*\)\s*=\s*\(\s*([^,()]+)\s*,\s*([^,()]+)\s*,\s*([^,()]+)\s*\)", full_text)
+            t_m = re.search(r"\bt\s*(?:en|∈|entre|=)\s*\[?\s*([^,\]]+?)\s*(?:,|y)\s*([^\].\s;]+)\s*\]?", full_text, re.I)
+            if rt_m and t_m:
+                try:
+                    rx, ry, rz = _sym(rt_m[1]), _sym(rt_m[2]), _sym(rt_m[3])
+                    fx, fy, fz = _sym(ctx["vf_x"]), _sym(ctx["vf_y"]), _sym(ctx["vf_z"])
+                    sub_r = {x: rx, y: ry, z: rz}
+                    f_vec = sp.Matrix([fx.subs(sub_r), fy.subs(sub_r), fz.subs(sub_r)])
+                    dr = sp.Matrix([sp.diff(rx, t), sp.diff(ry, t), sp.diff(rz, t)])
+                    integrand = sp.simplify(f_vec.dot(dr))
+                    val_sp = sp.simplify(sp.integrate(integrand, (t, _sym(t_m[1]), _sym(t_m[2]))))
+                    val_num = float(val_sp.evalf()) if val_sp.is_number else str(val_sp)
+                    ctx["line_int"] = str(val_sp)
+                    steps_l = (
+                        ExamStep(title="Derivada de la curva r'(t)", formula="r'(t)", result=str(tuple(dr)), source="cálculo previo"),
+                        ExamStep(title="Integrando F(r(t))·r'(t)", formula="∫ F·dr", result=str(integrand), source="cálculo previo"),
+                        ExamStep(title="Integral de línea exacta", formula="∫_C F·dr", result=f"W = {val_sp}", source=src),
+                    )
+                    return ExamPartResult(
+                        label=label, asks=asks, solved=True, domain="maths",
+                        summary=f"∫_C F·dr = {val_sp}",
+                        values=(ExamQuantity("line_int", "∫_C F·dr", val_num, source=src),),
+                        steps=steps_l, inherited=inherited,
+                    )
+                except Exception:  # noqa: BLE001
+                    pass
+
     return None
 
 

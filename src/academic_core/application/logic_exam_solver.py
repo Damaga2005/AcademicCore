@@ -351,6 +351,83 @@ def _solve_boolean_part(asks: str, table: LT.Table, label: str, inherited: tuple
     )
 
 
+_FSM_TRANS_RE = re.compile(
+    r"\b([A-Za-z]\w*)\s*(?:--\s*([01])(?:/([01]))?\s*-->|,\s*([01])\s*->)\s*([A-Za-z]\w*)(?:/([01]))?",
+)
+
+
+def _solve_fsm_prose_part(asks: str, full_text: str, label: str, inherited: tuple[str, ...]) -> ExamPartResult | None:
+    """Analiza y simula una máquina de estados finitos (FSM Mealy/Moore) descrita en prosa."""
+    low = asks.lower()
+    if not re.search(r"\bfsm\b|m[aá]quina\s+de\s+estados|biestables|secuencia\s+de\s+estados|salida\s+para\s+la\s+entrada|simula", low):
+        return None
+    transitions: dict[tuple[str, str], tuple[str, str | None]] = {}
+    states_order: list[str] = []
+    for m in _FSM_TRANS_RE.finditer(full_text):
+        st_from = m[1]
+        inp = m[2] or m[4]
+        out_bit = m[3] or m[6]
+        st_to = m[5]
+        if st_from not in states_order:
+            states_order.append(st_from)
+        if st_to not in states_order:
+            states_order.append(st_to)
+        transitions[(st_from, inp)] = (st_to, out_bit)
+    if len(transitions) < 2:
+        return None
+
+    n_states = len(states_order)
+    n_ff = max(1, math.ceil(math.log2(n_states)))
+    has_trans_out = any(v[1] is not None for v in transitions.values())
+    fsm_kind = "Mealy" if has_trans_out else "Moore"
+    src = f"apartado {label})" if label else "motor"
+
+    steps: list[ExamStep] = [
+        ExamStep(
+            title=f"Estructura de la FSM ({fsm_kind})",
+            formula="N_FF = ⌈log₂(N_estados)⌉",
+            result=f"{n_states} estados ({', '.join(states_order)}), mínimo {n_ff} biestable(s)",
+            source="cálculo previo" if re.search(r"entrada\s+[01]{2,}|secuencia|simula", low) else src,
+        ),
+    ]
+    qs: list[ExamQuantity] = [
+        ExamQuantity("fsm_states", "Número de estados", float(n_states), source=src),
+        ExamQuantity("fsm_ff", "Biestables mínimos", float(n_ff), "FF", source=src),
+        ExamQuantity("fsm_type", "Tipo de FSM", fsm_kind, source=src),
+    ]
+
+    if seq_m := re.search(r"(?:entrada|secuencia)\s*(?:de\s+bits\s*)?(?:x\s*=\s*)?([01]{2,})", asks, re.I):
+        seq = seq_m[1]
+        cur = states_order[0]
+        trace = [cur]
+        outs: list[str] = []
+        for bit in seq:
+            nxt = transitions.get((cur, bit))
+            if nxt is None:
+                return None
+            cur, ob = nxt
+            trace.append(cur)
+            if ob is not None:
+                outs.append(ob)
+        trace_str = " → ".join(trace)
+        out_str = "".join(outs)
+        steps.append(ExamStep(
+            title=f"Simulación FSM para entrada {seq}",
+            formula=f"Inicio en {states_order[0]}",
+            result=f"Estados: {trace_str}" + (f"; Salida: {out_str}" if out_str else ""),
+            source=src,
+        ))
+        qs.append(ExamQuantity("fsm_trace", "Secuencia de estados", trace_str, source=src))
+        if out_str:
+            qs.append(ExamQuantity("fsm_out", "Secuencia de salida", out_str, source=src))
+
+    summary = "; ".join(f"{q.label} = {q.formatted()}" for q in qs[-2:] if qs)
+    return ExamPartResult(
+        label=label, asks=asks, solved=True, domain="digital",
+        summary=summary, values=tuple(qs), steps=tuple(steps), inherited=inherited,
+    )
+
+
 def solve_exam_digital(text: str) -> ExamSolution:
     """Resuelve un ejercicio de Lógica digital (uno o varios apartados encadenados) con traza paso a paso."""
     stem, found_parts = split_exam_parts(text)
@@ -368,7 +445,11 @@ def solve_exam_digital(text: str) -> ExamSolution:
         ctx_times.update(_extract_times_ns(p.asks))
         inh = tuple(inherited_notes)
 
-        res = _solve_timing_part(p.asks, ctx_times, p.label, inh) or _solve_digital_deductive_part(p.asks, ctx_times, p.label, inh)
+        res = (
+            _solve_fsm_prose_part(p.asks, p.text, p.label, inh)
+            or _solve_timing_part(p.asks, ctx_times, p.label, inh)
+            or _solve_digital_deductive_part(p.asks, ctx_times, p.label, inh)
+        )
         if res is None and ctx_table is not None:
             res = _solve_boolean_part(p.asks, ctx_table, p.label, inh)
         if res is None:
