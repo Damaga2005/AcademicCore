@@ -13,7 +13,7 @@ from __future__ import annotations
 import math
 import re
 
-import numpy as np
+from typing import Any
 
 from academic_core.application.exam_solver import ExamPartResult, ExamQuantity, ExamStep
 
@@ -52,6 +52,7 @@ def _parse_netlist_elements(block: str) -> list[tuple[str, str, str, float]]:
 
 def _build_mna(elems: list[tuple[str, str, str, float]]):
     """Construye (G, C_mat, b, node_idx, ind_idx) para MNA lineal: C_mat * dx/dt + G * x = b."""
+    import numpy as np
     nodes = sorted({nd for _, n1, n2, _ in elems for nd in (n1, n2) if nd not in ("0", "GND", "gnd")})
     n_idx = {nd: i for i, nd in enumerate(nodes)}
     v_srcs = [e for e in elems if e[0].startswith("V")]
@@ -122,14 +123,15 @@ def _build_mna(elems: list[tuple[str, str, str, float]]):
 
 
 def _integrate_trapezoidal(
-    G: np.ndarray,
-    C_mat: np.ndarray,
-    b: np.ndarray,
-    x0: np.ndarray,
+    G: Any,
+    C_mat: Any,
+    b: Any,
+    x0: Any,
     t_dur: float,
     n_steps: int = 400,
     diodes: list[tuple[int | None, int | None, float]] | None = None,
-) -> np.ndarray | None:
+) -> Any:
+    import numpy as np
     if t_dur <= 0:
         return x0.copy()
     if diodes:
@@ -230,6 +232,7 @@ def solve_switched_netlist_transient(
         t_prev = t_end
 
     def _eval_at(t_target: float) -> tuple[dict[str, float], dict[str, float]] | None:
+        import numpy as np
         prev_node_v: dict[str, float] = {}
         prev_ind_i: dict[str, float] = {}
         cur_v: dict[str, float] = {}

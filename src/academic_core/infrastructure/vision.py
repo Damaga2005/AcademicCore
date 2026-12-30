@@ -268,22 +268,43 @@ def _rotar_recto(gris, grados: int):
     return gris
 
 
+def _suffix_imagen(payload: bytes) -> str:
+    if payload.startswith(b"\xff\xd8\xff"):
+        return ".jpg"
+    if payload.startswith(b"BM"):
+        return ".bmp"
+    if payload.startswith((b"II*\x00", b"MM\x00*")):
+        return ".tiff"
+    return ".png"
+
+
 def _ocr_tsv(ruta_tess: str, payload: bytes, idiomas: tuple[str | None, ...], tiempo: float) -> tuple[str, float, tuple[str, ...]]:
     """Ejecuta Tesseract en modo TSV para obtener texto + confianza media + palabras dudosas (<60%)."""
     tmp = None
     try:
-        with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as fh:
+        with tempfile.NamedTemporaryFile(suffix=_suffix_imagen(payload), delete=False) as fh:
             fh.write(payload)
             tmp = fh.name
+        extra_tess = _tess_base_args(ruta_tess)[1:]
         mejor_texto, mejor_conf, mejor_bajas = "", -1.0, ()
+        hubo_exito = False
+        ultimo_err = ""
         for lang in idiomas:
-            cmd = [*_tess_base_args(ruta_tess), tmp, "stdout", "--oem", "3", "--psm", "6"] + (["-l", lang] if lang else []) + ["-c", "tessedit_create_tsv=1", "-c", "tessedit_create_txt=0"]
+            cmd = [ruta_tess, tmp, "stdout", *extra_tess, "--oem", "3", "--psm", "6"] + (["-l", lang] if lang else []) + ["-c", "tessedit_create_tsv=1", "-c", "tessedit_create_txt=0"]
             try:
                 p = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=tiempo, check=False)
             except subprocess.TimeoutExpired:
+                ultimo_err = "tiempo agotado"
                 break
-            if p.returncode != 0 or not p.stdout.strip():
+            if p.returncode != 0:
+                ultimo_err = (p.stderr or p.stdout or "").strip()
                 continue
+            hubo_exito = True
+            raw = p.stdout.strip()
+            if not raw:
+                continue
+            if not raw.startswith("level\tpage_num\t"):
+                return raw, 50.0, ()
             lineas_map: dict[tuple[str, str, str], list[str]] = {}
             confs: list[float] = []
             bajas: list[str] = []
@@ -310,6 +331,8 @@ def _ocr_tsv(ruta_tess: str, payload: bytes, idiomas: tuple[str | None, ...], ti
                 if media > mejor_conf:
                     mejor_texto, mejor_conf, mejor_bajas = texto, media, tuple(bajas[:12])
                 break
+        if not hubo_exito:
+            raise InfrastructureError(f"OCR: tesseract falló ({ultimo_err or 'sin datos'})")
         return mejor_texto, max(0.0, mejor_conf), mejor_bajas
     finally:
         if tmp is not None:

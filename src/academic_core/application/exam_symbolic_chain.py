@@ -12,14 +12,7 @@ from __future__ import annotations
 
 import math
 import re
-
-import sympy as sp
-from sympy.parsing.sympy_parser import (
-    convert_xor,
-    implicit_multiplication_application,
-    parse_expr,
-    standard_transformations,
-)
+from typing import Any
 
 from academic_core.application.exam_solver import (
     ExamPartResult,
@@ -30,7 +23,28 @@ from academic_core.application.exam_solver import (
     split_exam_parts,
 )
 
-_TRANSFORMS = standard_transformations + (implicit_multiplication_application, convert_xor)
+_ALLOWED_FUNC_NAMES = frozenset({"sqrt", "sin", "cos", "tan", "exp", "log", "ln", "abs", "pi", "E"})
+_SP_CACHE: tuple[Any, Any, Any, dict[str, Any]] | None = None
+
+
+def _sp_tools() -> tuple[Any, Any, Any, dict[str, Any]]:
+    global _SP_CACHE
+    if _SP_CACHE is None:
+        import sympy as sp
+        from sympy.parsing.sympy_parser import (
+            convert_xor,
+            implicit_multiplication_application,
+            parse_expr,
+            standard_transformations,
+        )
+        transforms = standard_transformations + (implicit_multiplication_application, convert_xor)
+        allowed = {
+            "sqrt": sp.sqrt, "sin": sp.sin, "cos": sp.cos, "tan": sp.tan,
+            "exp": sp.exp, "log": sp.log, "ln": sp.log, "abs": sp.Abs,
+            "pi": sp.pi, "E": sp.E,
+        }
+        _SP_CACHE = (sp, parse_expr, transforms, allowed)
+    return _SP_CACHE
 
 # Palabras reservadas que nunca son nombres de variables algebraicas en enunciados en español/catalán
 _STOP_WORDS = frozenset({
@@ -54,13 +68,6 @@ _ASK_VAR_RE = re.compile(
     re.I,
 )
 
-_ALLOWED_FUNCS = {
-    "sqrt": sp.sqrt, "sin": sp.sin, "cos": sp.cos, "tan": sp.tan,
-    "exp": sp.exp, "log": sp.log, "ln": sp.log, "abs": sp.Abs,
-    "pi": sp.pi, "E": sp.E,
-}
-
-
 def _clean_expr_str(raw: str) -> str:
     s = raw.strip().rstrip(".")
     # Quitar prosa inicial antes de la expresión ("En un sistema se cumple 2*x + y" -> "2*x + y")
@@ -68,7 +75,7 @@ def _clean_expr_str(raw: str) -> str:
     while len(toks) > 1:
         t0 = toks[0].lower()
         t1 = toks[1]
-        is_prose = t0 in _STOP_WORDS or (t0.isalpha() and len(t0) >= 3 and t0 not in _ALLOWED_FUNCS)
+        is_prose = t0 in _STOP_WORDS or (t0.isalpha() and len(t0) >= 3 and t0 not in _ALLOWED_FUNC_NAMES)
         if is_prose and not re.match(r"^[\+\-\*/\^·]", t1):
             toks.pop(0)
         else:
@@ -77,28 +84,30 @@ def _clean_expr_str(raw: str) -> str:
     return s.strip()
 
 
-def _parse_side(raw: str) -> sp.Expr | None:
+def _parse_side(raw: str) -> Any:
     s = _clean_expr_str(raw)
     if not s or len(s) > 80:
         return None
     if re.search(r"[^\w\s\+\-\*/\^\.\(\)]", s):
         return None
     # Rechazar frases en lenguaje natural ("una carga AC tiene V_rms"), permitiendo variables de 1 letra (x, y, e, u...)
-    words = [w for w in re.findall(r"[A-Za-z_][A-Za-z0-9_]*", s) if w not in _ALLOWED_FUNCS]
+    words = [w for w in re.findall(r"[A-Za-z_][A-Za-z0-9_]*", s) if w not in _ALLOWED_FUNC_NAMES]
     if any(len(w) > 6 or (len(w) >= 2 and w.lower() in _STOP_WORDS) for w in words):
         return None
     try:
-        local_dict = dict(_ALLOWED_FUNCS)
+        sp, parse_expr, transforms, allowed = _sp_tools()
+        local_dict = dict(allowed)
         for w in words:
             local_dict[w] = sp.Symbol(w, real=True)
-        return parse_expr(s, local_dict=local_dict, transformations=_TRANSFORMS)
+        return parse_expr(s, local_dict=local_dict, transformations=transforms)
     except Exception:  # noqa: BLE001
         return None
 
 
-def _extract_equations(text: str) -> tuple[list[sp.Eq], dict[str, float]]:
+def _extract_equations(text: str) -> tuple[list[Any], dict[str, float]]:
     """Separa ecuaciones algebraicas ``Eq(lhs, rhs)`` y asignaciones numéricas ``var = número``."""
-    eqs: list[sp.Eq] = []
+    sp, _, _, _ = _sp_tools()
+    eqs: list[Any] = []
     assigns: dict[str, float] = {}
     for m in _EQ_CANDIDATE_RE.finditer(text):
         lhs = _parse_side(m[1])
@@ -138,12 +147,13 @@ def _extract_targets(asks: str, known_syms: set[str]) -> list[str]:
 
 
 def _solve_symbolic_system(
-    equations: list[sp.Eq],
+    equations: list[Any],
     known: dict[str, float],
     targets: list[str],
     part_source: str,
 ) -> tuple[dict[str, float], list[ExamStep]]:
     """Resuelve iterativamente por sustitución y SymPy ``solve`` (incluyendo despeje inverso y sistemas)."""
+    sp, _, _, _ = _sp_tools()
     vals = dict(known)
     steps: list[ExamStep] = []
     target_set = set(targets)

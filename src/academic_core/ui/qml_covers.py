@@ -5,8 +5,8 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from typing import Any
 
-import numpy as np
 from PySide6.QtCore import QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QImage, QPainter, QPainterPath
 from PySide6.QtQuick import QQuickImageProvider
@@ -45,8 +45,10 @@ def _top(raw: bytes, name: str) -> QImage:
     return shown
 
 
-def _sample_rgb(image: QImage) -> np.ndarray:
+def _sample_rgb(image: QImage) -> Any:
     """Matriz (36, 48, 3) uint8 de la miniatura escalada para _blank y _colours."""
+    import numpy as np
+
     small = image.scaled(
         48, 36, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation
     ).convertToFormat(QImage.Format.Format_RGBA8888)
@@ -54,8 +56,10 @@ def _sample_rgb(image: QImage) -> np.ndarray:
     return arr[:, :, :3].copy()
 
 
-def _blank(image: QImage, rgb: np.ndarray | None = None) -> bool:
+def _blank(image: QImage, rgb: Any = None) -> bool:
     """Casi toda igual: un escaneado en blanco o una portada sin nada dentro de lo que se ve."""
+    import numpy as np
+
     if rgb is None:
         rgb = _sample_rgb(image)
     # QColor.lightness() == (max(r, g, b) + min(r, g, b)) // 2
@@ -66,8 +70,10 @@ def _blank(image: QImage, rgb: np.ndarray | None = None) -> bool:
     return int(np.count_nonzero(np.abs(greys - usual) > 12)) < 0.02 * greys.size
 
 
-def _colours(image: QImage, rgb: np.ndarray | None = None) -> list[str]:
+def _colours(image: QImage, rgb: Any = None) -> list[str]:
     """El color de cada tercio, sin que lo aclare el papel: cada punto cuenta según lo vivo que es. Una hoja de texto no da ninguno: lo pone el tema."""
+    import numpy as np
+
     if rgb is None:
         rgb = _sample_rgb(image)
     rgb_f = rgb.astype(np.float64)
