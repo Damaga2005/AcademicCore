@@ -253,6 +253,22 @@ def test_schematic_graph_reader_wire_nets_and_overlay():
     _clean, _bin, deg = _preprocess_and_deskew(tilted_rot, cv2, np)
     assert 2.0 <= abs(deg) <= 5.0, f"Deskew esperado ~3.5°, obtenido {deg}"
 
+    # 7. Simulación a mano alzada (trazo tembloroso + etiqueta pequeña solapada) + inclinación fuerte 18°
+    wobbly_v = np.zeros((48, 48), dtype=np.uint8)
+    pts_w = [
+        [int(24 + 14 * np.cos(a) + (2 if i % 2 == 0 else -1)), int(24 + 15 * np.sin(a) + (1 if i % 3 == 0 else -1))]
+        for i, a in enumerate(np.linspace(0, 2 * np.pi, 18, endpoint=False))
+    ]
+    cv2.polylines(wobbly_v, [np.array(pts_w, np.int32)], True, 255, 2)
+    cv2.rectangle(wobbly_v, (2, 2), (6, 6), 255, -1)  # ruido/texto pequeño aislado
+    got_w, score_w = classify_symbol_crop_cpu(wobbly_v)
+    assert got_w == "V" and score_w >= 0.55, f"Mano alzada V falló: {got_w} ({score_w})"
+
+    rot_18 = cv2.getRotationMatrix2D((210.0, 130.0), -18.0, 1.0)
+    tilted_18 = cv2.warpAffine(tilted, rot_18, (420, 260), borderMode=cv2.BORDER_CONSTANT, borderValue=220)
+    _c18, _b18, deg18 = _preprocess_and_deskew(tilted_18, cv2, np)
+    assert 15.0 <= abs(deg18) <= 21.0, f"Deskew esperado ~18°, obtenido {deg18}"
+
 
 def test_exam_solver_unit_aware_check_and_archive_to_library_and_project(core, qapp):
     from academic_core.ui.qml_exam_solver import ExamSolverBridge

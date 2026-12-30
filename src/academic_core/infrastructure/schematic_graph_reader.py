@@ -261,15 +261,15 @@ def _preprocess_and_deskew(gris, cv2, np) -> tuple[object, object, float]:
         for ln in np.asarray(lines).reshape(-1, 4):
             dx, dy = float(ln[2] - ln[0]), float(ln[3] - ln[1])
             ang = float(np.degrees(np.arctan2(dy, dx)))
-            # Normalizar respecto a eje horizontal (0°) o vertical (±90°)
+            # Normalizar respecto a eje horizontal (0°) o vertical (±90°), hasta ±45°
             for ref in (-90.0, 0.0, 90.0, 180.0, -180.0):
                 diff = ang - ref
-                if -8.0 <= diff <= 8.0:
+                if -45.0 <= diff <= 45.0:
                     angles.append(diff)
                     break
         if len(angles) >= 2:
             med = float(np.median(angles))
-            if 0.4 <= abs(med) <= 8.0:
+            if 0.4 <= abs(med) <= 45.0:
                 deskew_deg = round(med, 2)
                 rot_m = cv2.getRotationMatrix2D((w / 2.0, h / 2.0), med, 1.0)
                 work = cv2.warpAffine(work, rot_m, (w, h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=255)
@@ -280,25 +280,65 @@ def _preprocess_and_deskew(gris, cv2, np) -> tuple[object, object, float]:
 _CANON_TEMPLATES_CACHE: dict[str, list] | None = None
 
 
+def _strip_small_text_blobs(crop_bin, cv2, np):
+    """Elimina manchas pequeñas aisladas (texto/etiquetas solapadas) conservando el cuerpo principal del símbolo."""
+    n_cc, labels, stats, _ = cv2.connectedComponentsWithStats(crop_bin, connectivity=8)
+    if n_cc <= 2:
+        return crop_bin
+    areas = [int(stats[i, cv2.CC_STAT_AREA]) for i in range(1, n_cc)]
+    max_a = max(areas) if areas else 0
+    if max_a < 40:
+        return crop_bin
+    cleaned = np.zeros_like(crop_bin)
+    h, w = crop_bin.shape[:2]
+    for i in range(1, n_cc):
+        area = int(stats[i, cv2.CC_STAT_AREA])
+        bw = int(stats[i, cv2.CC_STAT_WIDTH])
+        bh = int(stats[i, cv2.CC_STAT_HEIGHT])
+        # Conservar el cuerpo principal y trazos estructurales (>= 18 % del mayor o placas/barras largas)
+        if area >= max(18, int(max_a * 0.18)) or max(bw, bh) >= int(min(h, w) * 0.45):
+            cleaned[labels == i] = 255
+    return cleaned if int(np.count_nonzero(cleaned)) >= 15 else crop_bin
+
+
+def _chamfer_similarity(bin_a, bin_b, cv2, np) -> float:
+    """Similitud Chamfer simétrica en [0, 1]: tolera trazos a mano alzada deformados o desplazados."""
+    inv_a = (bin_a == 0).astype(np.uint8) * 255
+    inv_b = (bin_b == 0).astype(np.uint8) * 255
+    dt_a = cv2.distanceTransform(inv_a, cv2.DIST_L2, 3)
+    dt_b = cv2.distanceTransform(inv_b, cv2.DIST_L2, 3)
+    pts_a = bin_a > 0
+    pts_b = bin_b > 0
+    if not np.any(pts_a) or not np.any(pts_b):
+        return 0.0
+    d_ab = float(np.mean(dt_b[pts_a]))
+    d_ba = float(np.mean(dt_a[pts_b]))
+    mean_d = 0.5 * (d_ab + d_ba)
+    return float(np.exp(-mean_d / 6.5))
+
+
 def classify_symbol_crop_cpu(crop_bin) -> tuple[str, float]:
-    """Clasifica un recorte binario de símbolo eléctrico en CPU mediante correlación normalizada multi-plantilla."""
+    """Clasifica un recorte binario en CPU combinando correlación NCC + similitud Chamfer (tolerante a mano alzada)."""
     global _CANON_TEMPLATES_CACHE
     cv2, np = _vision._cv()
     if crop_bin is None or crop_bin.size == 0:
         return "", 0.0
     if _CANON_TEMPLATES_CACHE is None:
         _CANON_TEMPLATES_CACHE = _build_canonical_symbol_templates(cv2, np)
-    resized = cv2.resize(crop_bin.astype(np.uint8), (48, 48), interpolation=cv2.INTER_AREA)
-    if int(np.count_nonzero(resized)) < 15:
+    cleaned = _strip_small_text_blobs(crop_bin.astype(np.uint8), cv2, np)
+    resized = cv2.resize(cleaned, (48, 48), interpolation=cv2.INTER_AREA)
+    _, resized_bin = cv2.threshold(resized, 64, 255, cv2.THRESH_BINARY)
+    if int(np.count_nonzero(resized_bin)) < 15:
         return "", 0.0
     best_kind, best_score = "", 0.0
     for kind, tmpls in _CANON_TEMPLATES_CACHE.items():
         for tmpl in tmpls:
-            res = cv2.matchTemplate(resized, tmpl, cv2.TM_CCOEFF_NORMED)
-            score = float(res[0, 0])
+            ncc = float(cv2.matchTemplate(resized_bin, tmpl, cv2.TM_CCOEFF_NORMED)[0, 0])
+            chamf = _chamfer_similarity(resized_bin, tmpl, cv2, np)
+            score = max(ncc, 0.35 * max(0.0, ncc) + 0.65 * chamf)
             if score > best_score:
                 best_kind, best_score = kind, score
-    return (best_kind, best_score) if best_score >= 0.32 else ("", best_score)
+    return (best_kind, round(best_score, 3)) if best_score >= 0.42 else ("", round(best_score, 3))
 
 
 def _run_onnx_yolov8(
