@@ -106,15 +106,15 @@ def test_bonito_no_pierde_el_factor_de_menos_uno():
 
 def test_plazo_detiene_el_calculo():
     with pytest.raises(Exception, match="TIMEOUT"):
-        calc("laplace", {"calculo": "inversa", "F": "1/(s^6+s^4+s^2+2)"},
-             limites=C.Limites(timeout_segundos=0.05))
+        calc("primitiva", {"expr": "exp(sin(x))*cos(x^2)"},
+             limites=C.Limites(timeout_segundos=0.1))
 
 
 def test_cancelador_desde_otro_hilo():
     k = C.Cancelador()
-    threading.Timer(0.05, k.cancelar).start()
+    threading.Timer(0.1, k.cancelar).start()
     with pytest.raises(Exception, match="cancelado"):
-        C.calcular(C.Peticion("laplace", {"calculo": "inversa", "F": "1/(s^6+s^4+s^2+2)"}), k)
+        C.calcular(C.Peticion("primitiva", {"expr": "exp(sin(x))*cos(x^2)"}), k)
     # y un cálculo corto con cancelador no se ve afectado
     assert C.calcular(C.Peticion("derivar", "x^2"), C.Cancelador()).exacto_expr is not None
 
