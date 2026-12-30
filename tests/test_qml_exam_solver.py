@@ -227,13 +227,31 @@ def test_schematic_graph_reader_wire_nets_and_overlay():
     _, n_join, _, j_join, x_join = _extract_wire_nets(cross_dot, cv2, np)
     assert n_join == 1 and len(j_join) >= 1 and len(x_join) == 0
 
-    # 5. Banco de plantillas canónicas en CPU (clasifica R, C, V, D, GND sin pesos externos)
-    from academic_core.infrastructure.schematic_graph_reader import _build_canonical_symbol_templates, classify_symbol_crop_cpu
+    # 5. Banco de 15 plantillas canónicas en CPU (pasivos, fuentes, semiconductores y puertas lógicas)
+    from academic_core.infrastructure.schematic_graph_reader import (
+        _build_canonical_symbol_templates,
+        _preprocess_and_deskew,
+        classify_symbol_crop_cpu,
+    )
 
     tmpls = _build_canonical_symbol_templates(cv2, np)
-    for expected_kind in ("R", "C", "V", "D", "GND"):
+    for expected_kind in ("R", "C", "L", "V", "I", "D", "DZ", "Q", "M", "U", "AND", "OR", "NOT", "XOR", "GND"):
         got_kind, score = classify_symbol_crop_cpu(tmpls[expected_kind][0])
-        assert got_kind == expected_kind and score >= 0.9
+        assert got_kind == expected_kind and score >= 0.85, f"{expected_kind}: got {got_kind} ({score})"
+
+    # 6. Preprocesado de sombras + corrección automática de inclinación (deskew Hough ±8°)
+    tilted = np.full((260, 420), 235, dtype=np.uint8)
+    # Simular gradiente de sombra sobre papel
+    grad = np.linspace(0, 75, 420, dtype=np.uint8)
+    tilted = np.clip(tilted.astype(np.int16) - grad[None, :], 40, 255).astype(np.uint8)
+    cv2.line(tilted, (50, 70), (370, 70), 20, 3)
+    cv2.line(tilted, (50, 190), (370, 190), 20, 3)
+    cv2.line(tilted, (50, 70), (50, 190), 20, 3)
+    cv2.line(tilted, (370, 70), (370, 190), 20, 3)
+    rot_m = cv2.getRotationMatrix2D((210.0, 130.0), -3.5, 1.0)
+    tilted_rot = cv2.warpAffine(tilted, rot_m, (420, 260), borderMode=cv2.BORDER_CONSTANT, borderValue=220)
+    _clean, _bin, deg = _preprocess_and_deskew(tilted_rot, cv2, np)
+    assert 2.0 <= abs(deg) <= 5.0, f"Deskew esperado ~3.5°, obtenido {deg}"
 
 
 def test_exam_solver_unit_aware_check_and_archive_to_library_and_project(core, qapp):

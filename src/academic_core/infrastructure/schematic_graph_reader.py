@@ -88,6 +88,7 @@ class DetectedComponent:
     node_b: str
     value: str
     bbox: tuple[int, int, int, int]  # (x0, y0, x1, y1)
+    node_c: str = ""
 
 
 @dataclass(frozen=True)
@@ -100,6 +101,8 @@ class SchematicGraphResult:
     warnings: tuple[str, ...] = ()
     annotated_png: bytes = b""
     materials: tuple[str, ...] = ()
+    confidence: float = 0.0
+    deskew_deg: float = 0.0
 
     @property
     def ok(self) -> bool:
@@ -133,9 +136,15 @@ def find_onnx_schematic_model() -> Path | None:
 
 
 def _build_canonical_symbol_templates(cv2, np) -> dict[str, list]:
-    """Genera plantillas binarias canónicas IEEE/IEC (0° y 90°) para clasificación de símbolos en CPU."""
+    """Genera plantillas binarias canónicas IEEE/IEC y puertas lógicas (0°/90°/180°/270°) para CPU."""
     sz = 48
-    out: dict[str, list] = {"R": [], "C": [], "L": [], "V": [], "D": [], "U": [], "GND": []}
+    out: dict[str, list] = {}
+
+    def _rot4(img):
+        r90 = cv2.rotate(img, cv2.ROTATE_90_CLOCKWISE)
+        r180 = cv2.rotate(img, cv2.ROTATE_180)
+        r270 = cv2.rotate(img, cv2.ROTATE_90_COUNTERCLOCKWISE)
+        return [img, r90, r180, r270]
 
     # R europeo (rectángulo) y americano (zigzag)
     r_box = np.zeros((sz, sz), dtype=np.uint8)
@@ -157,23 +166,72 @@ def _build_canonical_symbol_templates(cv2, np) -> dict[str, list]:
         cv2.ellipse(l_img, (cx, 26), (5, 8), 0, 180, 360, 255, 2)
     out["L"] = [l_img, cv2.rotate(l_img, cv2.ROTATE_90_CLOCKWISE)]
 
-    # V / fuente circular
+    # V fuente DC (círculo) e I fuente de corriente (círculo con flecha)
     v_img = np.zeros((sz, sz), dtype=np.uint8)
     cv2.circle(v_img, (24, 24), 15, 255, 2)
     out["V"] = [v_img]
 
-    # D diodo (triángulo + barra cátodo)
+    i_img = v_img.copy()
+    cv2.line(i_img, (24, 33), (24, 15), 255, 2)
+    cv2.polylines(i_img, [np.array([[19, 20], [24, 14], [29, 20]], np.int32)], False, 255, 2)
+    out["I"] = _rot4(i_img)
+
+    # D diodo (triángulo + barra cátodo) y DZ Zener (barra con alas)
     d_img = np.zeros((sz, sz), dtype=np.uint8)
     tri = np.array([[14, 14], [14, 34], [30, 24]], np.int32)
     cv2.polylines(d_img, [tri], True, 255, 2)
     cv2.line(d_img, (32, 13), (32, 35), 255, 2)
-    out["D"] = [d_img, cv2.rotate(d_img, cv2.ROTATE_90_CLOCKWISE), cv2.rotate(d_img, cv2.ROTATE_180)]
+    out["D"] = _rot4(d_img)
+
+    dz_img = d_img.copy()
+    cv2.line(dz_img, (32, 13), (37, 10), 255, 2)
+    cv2.line(dz_img, (32, 35), (27, 38), 255, 2)
+    out["DZ"] = _rot4(dz_img)
+
+    # Q transistor BJT (barra base + colector/emisor oblicuos)
+    q_img = np.zeros((sz, sz), dtype=np.uint8)
+    cv2.line(q_img, (18, 12), (18, 36), 255, 3)
+    cv2.line(q_img, (8, 24), (18, 24), 255, 2)
+    cv2.line(q_img, (18, 18), (34, 10), 255, 2)
+    cv2.line(q_img, (18, 30), (34, 38), 255, 2)
+    out["Q"] = [q_img, cv2.flip(q_img, 1)]
+
+    # M transistor MOSFET (puerta aislada + canal paralelo)
+    m_img = np.zeros((sz, sz), dtype=np.uint8)
+    cv2.line(m_img, (16, 12), (16, 36), 255, 2)
+    cv2.line(m_img, (22, 12), (22, 36), 255, 2)
+    cv2.line(m_img, (6, 24), (16, 24), 255, 2)
+    cv2.line(m_img, (22, 14), (36, 14), 255, 2)
+    cv2.line(m_img, (22, 34), (36, 34), 255, 2)
+    out["M"] = [m_img, cv2.flip(m_img, 1)]
 
     # U operacional (triángulo grande)
     u_img = np.zeros((sz, sz), dtype=np.uint8)
     tri_u = np.array([[8, 8], [8, 40], [40, 24]], np.int32)
     cv2.polylines(u_img, [tri_u], True, 255, 2)
-    out["U"] = [u_img]
+    out["U"] = [u_img, cv2.flip(u_img, 1)]
+
+    # Puertas lógicas digitales: AND, OR, NOT, XOR
+    and_img = np.zeros((sz, sz), dtype=np.uint8)
+    cv2.line(and_img, (10, 12), (10, 36), 255, 2)
+    cv2.line(and_img, (10, 12), (24, 12), 255, 2)
+    cv2.line(and_img, (10, 36), (24, 36), 255, 2)
+    cv2.ellipse(and_img, (24, 24), (12, 12), 0, -90, 90, 255, 2)
+    out["AND"] = [and_img]
+
+    or_img = np.zeros((sz, sz), dtype=np.uint8)
+    cv2.ellipse(or_img, (6, 24), (10, 14), 0, -65, 65, 255, 2)
+    cv2.ellipse(or_img, (14, 24), (24, 14), 0, -85, 85, 255, 2)
+    out["OR"] = [or_img]
+
+    not_img = np.zeros((sz, sz), dtype=np.uint8)
+    cv2.polylines(not_img, [np.array([[10, 12], [10, 36], [30, 24]], np.int32)], True, 255, 2)
+    cv2.circle(not_img, (35, 24), 4, 255, 2)
+    out["NOT"] = [not_img]
+
+    xor_img = or_img.copy()
+    cv2.ellipse(xor_img, (2, 24), (10, 14), 0, -65, 65, 255, 2)
+    out["XOR"] = [xor_img]
 
     # GND (3 barras decrecientes)
     g_img = np.zeros((sz, sz), dtype=np.uint8)
@@ -183,6 +241,40 @@ def _build_canonical_symbol_templates(cv2, np) -> dict[str, list]:
     cv2.line(g_img, (20, 36), (28, 36), 255, 2)
     out["GND"] = [g_img]
     return out
+
+
+def _preprocess_and_deskew(gris, cv2, np) -> tuple[object, object, float]:
+    """Aplana iluminación irregular (sombras de foto) y corrige inclinación leve (±8°) por líneas Hough."""
+    h, w = gris.shape[:2]
+    # 1) Aplanamiento de fondo solo si hay gradiente de iluminación real (no degrada capturas digitales limpias)
+    k = max(31, (min(h, w) // 8) | 1)
+    bg = cv2.GaussianBlur(gris, (k, k), 0)
+    bg_range = int(np.max(bg)) - int(np.min(bg))
+    work = cv2.divide(gris, np.maximum(bg, 1), scale=255) if bg_range >= 25 else gris
+    _, bin_inv = cv2.threshold(work, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
+
+    # 2) Estimación de inclinación (deskew) a partir de segmentos rectos de cables
+    deskew_deg = 0.0
+    lines = cv2.HoughLinesP(bin_inv, 1, np.pi / 180.0, threshold=max(30, min(w, h) // 8), minLineLength=max(25, min(w, h) // 8), maxLineGap=6)
+    if lines is not None and len(lines) >= 2:
+        angles: list[float] = []
+        for ln in np.asarray(lines).reshape(-1, 4):
+            dx, dy = float(ln[2] - ln[0]), float(ln[3] - ln[1])
+            ang = float(np.degrees(np.arctan2(dy, dx)))
+            # Normalizar respecto a eje horizontal (0°) o vertical (±90°)
+            for ref in (-90.0, 0.0, 90.0, 180.0, -180.0):
+                diff = ang - ref
+                if -8.0 <= diff <= 8.0:
+                    angles.append(diff)
+                    break
+        if len(angles) >= 2:
+            med = float(np.median(angles))
+            if 0.4 <= abs(med) <= 8.0:
+                deskew_deg = round(med, 2)
+                rot_m = cv2.getRotationMatrix2D((w / 2.0, h / 2.0), med, 1.0)
+                work = cv2.warpAffine(work, rot_m, (w, h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=255)
+                _, bin_inv = cv2.threshold(work, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
+    return work, bin_inv, deskew_deg
 
 
 _CANON_TEMPLATES_CACHE: dict[str, list] | None = None
@@ -604,10 +696,10 @@ def trace_schematic_graph(image_bytes: bytes, *, annotate: bool = True) -> Schem
     if h < 40 or w < 40:
         return SchematicGraphResult("", 0, (), False, "", ("Imagen demasiado pequeña para un esquema.",))
 
-    _, bin_inv = cv2.threshold(gris, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
+    gris_clean, bin_inv, deskew_deg = _preprocess_and_deskew(gris, cv2, np)
     net_labels, num_nets, pos_by_net, junction_pts, crossover_pts = _extract_wire_nets(bin_inv, cv2, np)
     if num_nets < 2:
-        return SchematicGraphResult("", num_nets, (), False, "", ("No se detectaron al menos 2 nodos de cable conectados.",))
+        return SchematicGraphResult("", num_nets, (), False, "", ("No se detectaron al menos 2 nodos de cable conectados.",), deskew_deg=deskew_deg)
 
     # Asignar nodo 0 (GND) buscando símbolo de tierra o riel más bajo
     gnd_net = _find_ground_net(bin_inv, net_labels, pos_by_net, cv2, np)
@@ -664,6 +756,14 @@ def trace_schematic_graph(image_bytes: bytes, *, annotate: bool = True) -> Schem
         rx1, ry1 = min(w, x1 + margin), min(h, y1 + margin)
         patch = net_labels[ry0:ry1, rx0:rx1]
         touched = sorted({int(v) for v in np.unique(patch) if int(v) > 0})
+        if len(touched) == 3 and pref_hint in ("Q", "M", "U"):
+            pref = pref_hint
+            ref_counters[pref] = ref_counters.get(pref, 0) + 1
+            ref = f"{pref}{ref_counters[pref]}"
+            na, nb, nc = node_name[touched[0]], node_name[touched[1]], node_name[touched[2]]
+            model_val = {"Q": "NPN", "M": "NMOS", "U": "OPAMP"}[pref]
+            found.append(DetectedComponent(ref=ref, kind=pref, node_a=na, node_b=nb, value=model_val, bbox=(x0, y0, x1, y1), node_c=nc))
+            continue
         if len(touched) != 2:
             continue
         cx, cy = (x0 + x1) / 2.0, (y0 + y1) / 2.0
@@ -691,7 +791,7 @@ def trace_schematic_graph(image_bytes: bytes, *, annotate: bool = True) -> Schem
         found.append(DetectedComponent(ref=ref, kind=pref, node_a=na, node_b=nb, value=val, bbox=(x0, y0, x1, y1)))
 
     overlay = _render_annotated_overlay(
-        gris, node_name, pos_by_net, found, cv2,
+        gris_clean, node_name, pos_by_net, found, cv2,
         junction_pts=junction_pts, crossover_pts=crossover_pts,
     ) if annotate else b""
 
@@ -700,10 +800,14 @@ def trace_schematic_graph(image_bytes: bytes, *, annotate: bool = True) -> Schem
             "", num_nets, tuple(found), used_onnx, str(onnx_path or ""),
             ("Grafo de cables OpenCV insuficiente (< 2 componentes emparejados con nodos y valores).",),
             annotated_png=overlay,
+            deskew_deg=deskew_deg,
         )
 
-    _fid_score, topo_warns = _check_topology_fidelity(found)
-    netlist_lines = [f"{c.ref} {c.node_a} {c.node_b} {c.value}" for c in found]
+    fid_score, topo_warns = _check_topology_fidelity(found)
+    netlist_lines = [
+        f"{c.ref} {c.node_a} {c.node_b} {c.node_c} {c.value}" if c.node_c else f"{c.ref} {c.node_a} {c.node_b} {c.value}"
+        for c in found
+    ]
     return SchematicGraphResult(
         netlist="\n".join(netlist_lines),
         node_count=num_nets,
@@ -712,12 +816,15 @@ def trace_schematic_graph(image_bytes: bytes, *, annotate: bool = True) -> Schem
         onnx_model=str(onnx_path or ""),
         warnings=tuple(topo_warns),
         annotated_png=overlay,
+        confidence=fid_score,
+        deskew_deg=deskew_deg,
     )
 
 
 __all__ = [
     "DetectedComponent",
     "SchematicGraphResult",
+    "classify_symbol_crop_cpu",
     "extract_materials_from_text",
     "find_onnx_schematic_model",
     "trace_schematic_graph",
