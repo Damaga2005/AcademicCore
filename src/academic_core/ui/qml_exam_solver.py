@@ -417,6 +417,10 @@ class ExamSolverBridge(Bridge):
         self._ollama_ready = False
         self._ollama_model = ""
         self._quick_tool_result = ""
+        self._subjects_cache: list[dict] | None = None
+        self._projects_cache: list[dict] | None = None
+        self._physical_ok = True
+        self._physical_alerts: list[str] = []
 
     @Property("QVariantMap", notify=changed)
     def view(self) -> dict:
@@ -467,8 +471,8 @@ class ExamSolverBridge(Bridge):
             "preStepCount": sum(
                 1 for p in res.get("parts", []) for st in p.get("steps", []) if st.get("isPre")
             ),
-            "physicalOk": check_physical_bounds(self._last_solution)[0] if self._last_solution is not None else True,
-            "physicalAlerts": list(check_physical_bounds(self._last_solution)[1]) if self._last_solution is not None else [],
+            "physicalOk": self._physical_ok,
+            "physicalAlerts": list(self._physical_alerts),
             "liveStats": self._compute_live_stats(),
             "ollamaReady": self._ollama_ready,
             "ollamaModel": self._ollama_model,
@@ -571,29 +575,46 @@ class ExamSolverBridge(Bridge):
         return out
 
     def _list_subjects(self) -> list[dict]:
+        if self._subjects_cache is not None:
+            return self._subjects_cache
         if self._core is None:
-            return []
+            self._subjects_cache = []
+            return self._subjects_cache
         try:
             from academic_core.application import subject_overview as so
 
-            return [{"id": str(r.id), "name": str(r.name)} for r in so.rows(self._core)[:40]]
+            self._subjects_cache = [{"id": str(r.id), "name": str(r.name)} for r in so.rows(self._core)[:40]]
+            return self._subjects_cache
         except Exception:  # noqa: BLE001
-            return []
+            self._subjects_cache = []
+            return self._subjects_cache
 
     def _list_projects(self) -> list[dict]:
+        if self._projects_cache is not None:
+            return self._projects_cache
         if self._core is None:
-            return []
+            self._projects_cache = []
+            return self._projects_cache
         try:
             projs = getattr(self._core, "projects", None)
             if projs is None:
-                return []
+                self._projects_cache = []
+                return self._projects_cache
             items = projs.all() if hasattr(projs, "all") else []
-            return [
+            self._projects_cache = [
                 {"id": str(getattr(p, "stable_id", None) or getattr(p, "id", "")), "name": str(getattr(p, "name", ""))}
                 for p in items[:40]
             ]
+            return self._projects_cache
         except Exception:  # noqa: BLE001
-            return []
+            self._projects_cache = []
+            return self._projects_cache
+
+    @Slot()
+    def refreshArchiveTargets(self) -> None:
+        self._subjects_cache = None
+        self._projects_cache = None
+        self.changed.emit()
 
     def _probe_ollama(self) -> tuple[bool, str]:
         import json as _json
@@ -1191,6 +1212,11 @@ class ExamSolverBridge(Bridge):
         self._netlist = res.extracted_netlist or ""
         self._last_solution = res.solution if res.solution.parts else None
         self._result = _serialize(res.solution) if res.solution.parts else None
+        if self._last_solution is not None:
+            ok_p, alerts_p = check_physical_bounds(self._last_solution)
+            self._physical_ok, self._physical_alerts = ok_p, list(alerts_p)
+        else:
+            self._physical_ok, self._physical_alerts = True, []
         if res.solution.parts:
             self._record_recent(res.solution)
         notes = list(res.warnings)
@@ -1206,6 +1232,8 @@ class ExamSolverBridge(Bridge):
         self._elapsed_ms = int(round((_t.monotonic() - self._solve_t0) * 1000.0)) if self._solve_t0 > 0 else 0
         self._last_solution = sol
         self._result = _serialize(sol)
+        ok_p, alerts_p = check_physical_bounds(sol)
+        self._physical_ok, self._physical_alerts = ok_p, list(alerts_p)
         self._record_recent(sol)
         self.changed.emit()
 

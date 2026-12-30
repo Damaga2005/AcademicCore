@@ -251,10 +251,19 @@ _TARGET_RULES: tuple[tuple[str, str], ...] = (
 )
 
 
+_COMPILED_EXTRACT: tuple[tuple[str, re.Pattern[str], bool], ...] = tuple(
+    (key, re.compile(pat, re.I), has_pref) for key, pat, has_pref in _EXTRACT_RULES
+)
+_COMPILED_TARGETS: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
+    (key, re.compile(pat, re.I)) for key, pat in _TARGET_RULES
+)
+_ANY_TARGET_RE = re.compile("|".join(f"(?:{pat})" for _, pat in _TARGET_RULES), re.I)
+
+
 def extract_universal_known(text: str, base: dict[str, float]) -> dict[str, float]:
     out = dict(base)
-    for key, pat, has_pref in _EXTRACT_RULES:
-        if m := re.search(pat, text, re.I):
+    for key, pat, has_pref in _COMPILED_EXTRACT:
+        if m := pat.search(text):
             pref = (m[2] or "") if has_pref and m.lastindex and m.lastindex >= 2 else ""
             # Unidades de longitud 'cm'/'mm'/'nm'/'pm'/'um' -> prefijo 'c'/'m'/'n'/'p'/'u'
             if pref in ("cm", "mm", "nm", "pm", "um", "µm", "μm"):
@@ -266,13 +275,18 @@ def extract_universal_known(text: str, base: dict[str, float]) -> dict[str, floa
 
 
 def detect_universal_targets(asks: str) -> list[str]:
-    low = asks.lower()
-    return [key for key, pat in _TARGET_RULES if re.search(pat, low)]
+    if not _ANY_TARGET_RE.search(asks):
+        return []
+    return [key for key, pat in _COMPILED_TARGETS if pat.search(asks)]
 
 
 def solve_exam_universal_advanced(text: str, domain: str = "auto") -> ExamSolution | None:
     """Resuelve N apartados encadenados sobre las 80 leyes avanzadas de ingeniería desde texto libre."""
+    if not _ANY_TARGET_RE.search(text):
+        return None
     stem, found_parts = split_exam_parts(text)
+    if not any(_ANY_TARGET_RE.search(p.asks) for p in found_parts):
+        return None
     known = extract_universal_known(stem or text, {})
     inherited_notes: list[str] = []
     results: list[ExamPartResult] = []

@@ -218,6 +218,8 @@ def deduce(
                 state[miss] = val
                 produced[miss] = (inv_law, {k: state[k] for k in inv_inputs}, val)
                 progressed = True
+                if target_set.issubset(state.keys()):
+                    break
             if not progressed:
                 break
 
