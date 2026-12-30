@@ -127,11 +127,6 @@ def test_not_while_it_calculates(at):
     assert films.film("logicregisters") is not None
 
 
-def _raw(img) -> bytes:
-    """Mantiene vivo el QImage durante constBits().tobytes() (PySide6 6.11 / Python 3.14)."""
-    return img.constBits().tobytes()
-
-
 @pytest.mark.parametrize("part,source", PLACES)
 def test_the_buttons_fit(at, part, source):
     widget, _nav, _context = at(part, 390, "dark")
