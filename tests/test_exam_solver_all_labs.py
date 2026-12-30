@@ -560,7 +560,7 @@ def test_formal_proofs_and_symbolic_identity_verification():
 
 
 def test_exam_pdf_vision_pipeline_text_and_scanned_fail_closed(tmp_path):
-    import fitz
+    fitz = pytest.importorskip("fitz")
 
     from academic_core.application.exam_pdf_vision import solve_exam_from_file
 
@@ -619,7 +619,7 @@ def test_exam_pdf_vision_pipeline_text_and_scanned_fail_closed(tmp_path):
 
 
 def test_circuit_general_netlist_mna_and_pdf_figure_crops(tmp_path):
-    import fitz
+    fitz = pytest.importorskip("fitz")
     from PIL import Image
 
     from academic_core.application.exam_pdf_vision import extract_figure_crops_from_pdf
