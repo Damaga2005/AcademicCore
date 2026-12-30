@@ -70,7 +70,7 @@ jobs:
       - name: Pytest (suite válida sin las slow, particionada en 2 shards)
         run: |
           python tools/pytest_shard.py --index ${{ matrix.shard }} --total 2 --mode all --out shard.txt
-          python -m pytest -m "not external and not slow" @shard.txt -n auto --dist worksteal -q
+          python -m pytest -m "not external and not slow" "@shard.txt" -n auto --dist worksteal -q
 
       - name: SignalsLab certification gate (SG-25)
         if: matrix.shard == 1
@@ -108,7 +108,7 @@ jobs:
       - name: Pytest (solo las slow, repartidas por peso en 4 shards)
         run: |
           python tools/pytest_shard.py --index ${{ matrix.shard }} --total 4 --mode slow --out shard_slow.txt
-          python -m pytest -m "slow and not external" @shard_slow.txt -n auto --dist worksteal -q
+          python -m pytest -m "slow and not external" "@shard_slow.txt" -n auto --dist worksteal -q
 
   package:
     name: package (ubuntu, py 3.12)
