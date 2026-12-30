@@ -140,7 +140,7 @@ Tres cursos completos, abiertos y verificados, que cubren el mismo temario que t
   https://ocw.ehu.eus/pluginfile.php/40199/mod_resource/content/1/electro_dis/practicas-y-ejercicios/index.html
 - **UVigo · Exámenes resueltos** (ver bloque MOSFET; hay más ejercicios en el mismo directorio)
 
-Material local de tu curso (mismo temario, para emparejar): `C:\Users\dmart\Documents\Uni\gestion_academica\documentos\12_dispositivos_electronicos\teoria\` con las colecciones de fundamentos, unión PN, condensador MOS, MOSFET y BJT.
+Material local de tu curso (mismo temario, para emparejar): `~\Documents\Uni\gestion_academica\documentos\12_dispositivos_electronicos\teoria\` con las colecciones de fundamentos, unión PN, condensador MOS, MOSFET y BJT.
 
 ---
 

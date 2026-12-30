@@ -93,7 +93,7 @@ The test suite in `tests/test_f8h_nonlinear_dc.py` provides 100% pass coverage:
 
 ## 4.1 External Oracle Resolution (FINDING-F8H-01 Closed)
 
-The ngspice 47 binary was discovered and validated via `NgSpiceBackend` / `NgSpiceDiscovery` at `C:\Users\dmart\Documents\ngspice-47_64\Spice64\bin\ngspice_con.exe`.
+The ngspice 47 binary was discovered and validated via `NgSpiceBackend` / `NgSpiceDiscovery` at `~\Documents\ngspice-47_64\Spice64\bin\ngspice_con.exe`.
 The cross-validation test `test_ngspice_cross_validation_d1` was executed directly against ngspice in batch mode (`-b`):
 - Circuit D1: $V_1 = 5\text{ V}, R_1 = 1\text{ k}\Omega, D_1$ ($I_s = 2.52\text{ nA}, n=1.752, V_t = 0.0258649\text{ V}$ at $27^\circ\text{C}$).
 - ngspice 47 output: $V(2) = 0.6507851\text{ V}$, $I(V_1) = -4.34921\text{ mA}$.

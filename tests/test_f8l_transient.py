@@ -63,8 +63,9 @@ KP_DIM = (-2, -4, 6, 3, 0, 0, 0)
 LAM_DIM = (-1, -2, 3, 1, 0, 0, 0)
 DIMLESS = (0, 0, 0, 0, 0, 0, 0)
 
-NGSPICE_EXE = Path(
-    r"C:\Users\dmart\Documents\ngspice-47_64\Spice64\bin\ngspice_con.exe")
+NGSPICE_EXE = (
+    Path.home() / "Documents" / "ngspice-47_64" / "Spice64" / "bin" / "ngspice_con.exe"
+)
 
 
 def Q(text: str) -> Quantity:

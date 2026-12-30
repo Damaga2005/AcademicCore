@@ -17,7 +17,7 @@ Registro de la sesión de cierre, para retomarla más tarde.
 ## Ejercicios: dónde recuperarlos
 
 - Catálogo: `EJERCICIOS_DE_CA.md` (en esta carpeta).
-- PDF descargados de esas fuentes: `C:\Users\dmart\.local\share\opencode\files\docs\ejercicios_DE_CA_pdf`
+- PDF descargados de esas fuentes: `~\.local\share\opencode\files\docs\ejercicios_DE_CA_pdf`
   (32 ficheros; no se copian al repositorio).
 
 ## CI-7

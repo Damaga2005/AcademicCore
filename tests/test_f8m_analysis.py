@@ -84,8 +84,9 @@ from academic_core.domain.circuits.units import (
 
 CTX = make_context()
 SRC = Path(__file__).resolve().parents[1] / "src/academic_core/domain/circuits/mna"
-NGSPICE_EXE = Path(
-    r"C:\Users\dmart\Documents\ngspice-47_64\Spice64\bin\ngspice_con.exe")
+NGSPICE_EXE = (
+    Path.home() / "Documents" / "ngspice-47_64" / "Spice64" / "bin" / "ngspice_con.exe"
+)
 
 KP_DIM = (-2, -4, 6, 3, 0, 0, 0)
 LAM_DIM = (-1, -2, 3, 1, 0, 0, 0)

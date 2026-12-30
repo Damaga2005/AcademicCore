@@ -2,7 +2,7 @@
 
 Colección: ejercicios de **Dispositivos Electrónicos** de la UPV/EHU (OCW), parejas
 enunciado/solución `00`–`07` en
-`C:\Users\dmart\.local\share\opencode\files\docs\ejercicios_DE_CA_pdf`.
+`~\.local\share\opencode\files\docs\ejercicios_DE_CA_pdf`.
 Fecha: 2026-12-08. Protocolo: `docs/labs/ci9_ejercicios_reales/PROTOCOLO.md`.
 Primera pasada y revisión de sus 10 casos: `EHU_DE/CATALOGO.md` y `EHU_DE_2/REVISION.md`.
 

@@ -149,7 +149,7 @@ The full test suite was executed across all linear, nonlinear, and small-signal 
 ```text
 ============================= test session starts =============================
 platform win32 -- Python 3.14.6, pytest-9.1.1, pluggy-1.6.0
-rootdir: C:\Users\dmart\Documents\AcademicCore
+rootdir: ~\Documents\AcademicCore
 collected 283 items
 
 tests\test_f8d1_complex.py ...................................         [ 12%]
