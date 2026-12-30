@@ -200,3 +200,56 @@ def test_81_to_100_study_and_engineering_analytics_tools():
     # Verificar que los 6 laboratorios ya cargan el grafo ampliado (> 320 leyes totales)
     total_wired = len(_PHYSICS_LAWS) + len(_CIRCUIT_LAWS) + len(_SIGNALS_LAWS) + len(_TIMING_LAWS) + len(_AERO_LINK_LAWS) + len(_PROB_LAWS)
     assert total_wired >= 320
+
+
+def test_free_text_multipart_solve_exam_wired_for_new_100():
+    from academic_core.application.exam_solver import solve_exam
+
+    # 1) SM Instrumentación encadenado (2 apartados: galga -> ΔR -> Wheatstone; + INA)
+    s_sm = solve_exam(
+        "Una galga extensométrica de R = 120 Ω con factor de galga GF = 2 y deformación 0.001 se conecta a un puente con V_exc = 5 V. "
+        "Además un amplificador de instrumentación tiene R1 = 10 kΩ y Rg = 2 kΩ. "
+        "a) Calcula la tensión del puente de Wheatstone. "
+        "b) Calcula la ganancia del amplificador de instrumentación.",
+        "circuits",
+    )
+    assert s_sm.all_solved, [(p.label, p.solved, p.error) for p in s_sm.parts]
+    assert any(isinstance(q.value, float) and math.isclose(q.value, 0.0025, rel_tol=1e-3) for q in s_sm.by_label("a").values)
+    assert any(isinstance(q.value, float) and math.isclose(q.value, 11.0, rel_tol=1e-3) for q in s_sm.by_label("b").values)
+
+    # 2) PPE Cola M/M/1 encadenada en 3 apartados (λ=6, μ=10 -> ρ=0.6 -> L=1.5 -> W=0.25 s)
+    s_mm1 = solve_exam(
+        "Un servidor M/M/1 tiene tasa de llegadas λ = 6 clientes/s y tasa de servicio μ = 10 clientes/s. "
+        "a) Calcula la utilización ρ de la cola. "
+        "b) Calcula los clientes medios en el sistema. "
+        "c) Calcula el tiempo medio en el sistema por la Ley de Little.",
+        "maths",
+    )
+    assert s_mm1.all_solved, [(p.label, p.solved, p.error) for p in s_mm1.parts]
+    assert any(
+        math.isclose(float(str(q.value).replace(",", ".")), 0.25, rel_tol=1e-3)
+        for q in s_mm1.by_label("c").values
+        if str(q.value).replace(",", ".").replace(".", "", 1).isdigit()
+    )
+
+    # 3) RF Antena parabólica en 3 apartados (D=2m, λ=3cm, η=0.6 -> G_dish, HPBW, Fraunhofer)
+    s_rf = solve_exam(
+        "Una antena parabólica tiene diámetro D_ant = 2 m, longitud de onda 3 cm y eficiencia de antena 0.6. "
+        "a) Calcula la ganancia de la antena parabólica. "
+        "b) Calcula el ancho de haz HPBW. "
+        "c) Calcula la distancia de campo lejano de Fraunhofer.",
+        "physics",
+    )
+    assert s_rf.all_solved, [(p.label, p.solved, p.error) for p in s_rf.parts]
+    assert any(isinstance(q.value, float) and math.isclose(q.value, 1.05, rel_tol=1e-2) for q in s_rf.by_label("b").values)
+    assert any(isinstance(q.value, float) and math.isclose(q.value, 8.0 / 0.03, rel_tol=1e-2) for q in s_rf.by_label("c").values)
+
+    # 4) Puente QML runQuickTool (herramientas rápidas de pantalla ExamSolver.qml)
+    from academic_core.ui.qml_exam_solver import ExamSolverBridge
+    bridge = ExamSolverBridge()
+    assert "4700" in bridge.runQuickTool("e12", "4650")
+    assert "0xC1480000" in bridge.runQuickTool("ieee754", "-12.5")
+    assert "Síndrome=5" in bridge.runQuickTool("hamming", "1011", "5")
+    assert "100" in bridge.runQuickTool("crc", "11010011101100", "1011")
+    assert "3.20" in bridge.runQuickTool("final_grade", "6:0.3, 8:0.2", "0.5")
+    assert "consistente" in bridge.runQuickTool("dim_check", "V", "A^1 * Ω^1")

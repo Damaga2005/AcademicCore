@@ -282,7 +282,7 @@ def _detect_circuit_targets(asks: str) -> list[str]:
         ("H_dB", r"ganancia\s+en\s+db|bode.*db"),
         ("phase_deg", r"fase\s+de\s+transferencia|∠h|\bfase\b.*bode"),
         ("I_D_sh", r"shockley|corriente.*diodo.*shockley"),
-        ("r_d", r"resistencia\s+din[aá]mica|\br_?d\b"),
+        ("r_d", r"resistencia\s+din[aá]mica|\br_d\b"),
         ("ID_triode", r"triodo|zona\s+[oó]hmica"),
         ("r_on", r"resistencia\s+de\s+canal|\br_?on\b"),
     )

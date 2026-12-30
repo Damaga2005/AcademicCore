@@ -38,6 +38,28 @@ _DOMAINS = (
 
 _DOMAIN_NAMES = {d["id"]: d["text"] for d in _DOMAINS}
 
+_QUICK_ENG_TOOLS = (
+    {"id": "e12", "name": "Resistencia E12", "p1": "4650", "p2": ""},
+    {"id": "db_sum", "name": "Suma potencias dB", "p1": "60, 60", "p2": ""},
+    {"id": "db_sub", "name": "Resta ruido dB", "p1": "63.01", "p2": "60"},
+    {"id": "z_par", "name": "Impedancias paralelo", "p1": "100, 100+50j", "p2": ""},
+    {"id": "z_ser", "name": "Impedancias serie", "p1": "3, 4j", "p2": ""},
+    {"id": "polar_rect", "name": "Fasor → Rectangular", "p1": "5", "p2": "53.13"},
+    {"id": "rect_polar", "name": "Rectangular → Fasor", "p1": "3+4j", "p2": ""},
+    {"id": "uncertainty", "name": "Incertidumbre Gauss", "p1": "V / R", "p2": "V=10±0.1, R=100±2"},
+    {"id": "dim_check", "name": "Consistencia SI", "p1": "V", "p2": "A^1 * Ω^1"},
+    {"id": "ieee754", "name": "IEEE-754 float32", "p1": "-12.5", "p2": ""},
+    {"id": "c2", "name": "Complemento a 2", "p1": "-5", "p2": "8"},
+    {"id": "gray", "name": "Código Gray", "p1": "13", "p2": ""},
+    {"id": "hamming", "name": "Hamming(7,4)", "p1": "1011", "p2": "5"},
+    {"id": "crc", "name": "Resto CRC GF(2)", "p1": "11010011101100", "p2": "1011"},
+    {"id": "final_grade", "name": "Nota mínima final", "p1": "6:0.3, 8:0.2", "p2": "0.5"},
+    {"id": "gpa", "name": "Media ECTS", "p1": "8:6, 6:6", "p2": ""},
+    {"id": "time_budget", "name": "Reparto tiempo examen", "p1": "4, 6", "p2": "100"},
+    {"id": "sigfigs", "name": "Cifras significativas", "p1": "1234.56", "p2": "3"},
+    {"id": "sm2", "name": "Repaso espaciado SM-2", "p1": "2.5, 6", "p2": "5"},
+)
+
 _EXAMPLES = (
     {
         "title": "Física · Caída + energía",
@@ -394,6 +416,7 @@ class ExamSolverBridge(Bridge):
         self._solve_t0 = 0.0
         self._ollama_ready = False
         self._ollama_model = ""
+        self._quick_tool_result = ""
 
     @Property("QVariantMap", notify=changed)
     def view(self) -> dict:
@@ -451,7 +474,101 @@ class ExamSolverBridge(Bridge):
             "ollamaModel": self._ollama_model,
             "subjects": self._list_subjects(),
             "projects": self._list_projects(),
+            "quickTools": list(_QUICK_ENG_TOOLS),
+            "quickToolResult": self._quick_tool_result,
         }
+
+    @Slot(str, str, str, result=str)
+    def runQuickTool(self, tool_id: str, a1: str = "", a2: str = "") -> str:
+        """Ejecuta cualquiera de las 20 herramientas rápidas de ingeniería y estudio desde ExamSolver.qml."""
+        from academic_core.application import exam_study_analytics as ESA
+
+        tid = (tool_id or "").strip().lower()
+        p1, p2 = (a1 or "").strip(), (a2 or "").strip()
+        try:
+            if tid == "e12":
+                r_std, err = ESA.standard_e12_resistor(float(p1.replace(",", ".")))
+                out = f"R_E12 = {r_std:g} Ω (error {err * 100:.2f} %)"
+            elif tid == "db_sum":
+                vals = [float(x.strip().replace(",", ".")) for x in p1.split(",") if x.strip()]
+                out = f"Suma incoherente = {ESA.decibel_add_incoherent(vals):.3f} dB"
+            elif tid == "db_sub":
+                res = ESA.decibel_subtract_noise(float(p1.replace(",", ".")), float(p2.replace(",", ".")))
+                out = f"Señal limpia = {res:.3f} dB" if res is not None else "Señal <= ruido (sin solución real)"
+            elif tid == "z_par":
+                zs = [complex(x.strip().replace(" ", "").replace("i", "j")) for x in p1.split(",") if x.strip()]
+                z = ESA.parallel_impedances(zs)
+                mag, deg = ESA.rect_to_phasor(z)
+                out = f"Z_eq = {z.real:.4g} {z.imag:+.4g}j Ω  ({mag:.4g} ∠ {deg:.2f}°)"
+            elif tid == "z_ser":
+                zs = [complex(x.strip().replace(" ", "").replace("i", "j")) for x in p1.split(",") if x.strip()]
+                z = ESA.series_impedances(zs)
+                mag, deg = ESA.rect_to_phasor(z)
+                out = f"Z_eq = {z.real:.4g} {z.imag:+.4g}j Ω  ({mag:.4g} ∠ {deg:.2f}°)"
+            elif tid == "polar_rect":
+                z = ESA.phasor_to_rect(float(p1.replace(",", ".")), float(p2.replace(",", ".")))
+                out = f"{z.real:.5g} {z.imag:+.5g}j"
+            elif tid == "rect_polar":
+                mag, deg = ESA.rect_to_phasor(complex(p1.replace(" ", "").replace("i", "j")))
+                out = f"|Z| = {mag:.5g}, ∠ = {deg:.2f}°"
+            elif tid == "ieee754":
+                d = ESA.binary_ieee754_float32(float(p1.replace(",", ".")))
+                out = f"{d['hex']} · S={d['sign']} E={d['exponent']} (e={d['exp_unbiased']}) M={d['mantissa']}"
+            elif tid == "c2":
+                nb = int(p2) if p2 else 8
+                b, h = ESA.twos_complement_encode(int(p1), nb)
+                out = f"C2({nb}b) = {b} ({h})"
+            elif tid == "gray":
+                n = int(p1)
+                g = ESA.gray_code_convert(n)
+                out = f"Bin {n} → Gray {g} ({g:b}₂)"
+            elif tid == "hamming":
+                flip = int(p2) if p2 else 0
+                r = ESA.hamming_7_4_encode_decode(p1, flip)
+                out = f"Cod={r['encoded']} · Síndrome={r['syndrome']} · Decod={r['decoded']}"
+            elif tid == "crc":
+                out = f"Resto CRC = {ESA.crc_remainder(p1, p2 or '1011')}"
+            elif tid == "final_grade":
+                # p1 = "nota:peso, nota:peso" (ej. "6:0.3, 8:0.2"), p2 = "peso_final" (ej. "0.5")
+                comp = [(float(x.split(":")[0]), float(x.split(":")[1])) for x in p1.split(",") if ":" in x]
+                need, ok = ESA.grade_needed_on_final(comp, float(p2.replace(",", ".") or "0.5"), 5.0)
+                out = f"Necesitas {need:.2f}/10 en el final ({'alcanzable' if ok else 'inalcanzable'})"
+            elif tid == "gpa":
+                items = [(float(x.split(":")[0]), float(x.split(":")[1])) for x in p1.split(",") if ":" in x]
+                g10, g4 = ESA.weighted_gpa_ects(items)
+                out = f"Media ECTS = {g10:.2f}/10  ({g4:.2f}/4.0)"
+            elif tid == "time_budget":
+                pts = {f"P{i+1}": float(x.strip()) for i, x in enumerate(p1.split(",")) if x.strip()}
+                bud = ESA.exam_time_budget_allocator(pts, float(p2.replace(",", ".") or "90"))
+                out = " · ".join(f"{k}: {v} min" for k, v in bud.items())
+            elif tid == "uncertainty":
+                # p1 = "V / R", p2 = "V=10±0.1, R=100±2"
+                vmap = {}
+                for chunk in p2.split(","):
+                    if "=" in chunk and ("±" in chunk or "+-" in chunk):
+                        k, rest = chunk.split("=", 1)
+                        sep = "±" if "±" in rest else "+-"
+                        v_s, s_s = rest.split(sep, 1)
+                        vmap[k.strip()] = (float(v_s.strip()), float(s_s.strip()))
+                val, sig = ESA.propagate_uncertainty(p1, vmap)
+                out = f"f = {val:.5g} ± {sig:.4g}"
+            elif tid == "sigfigs":
+                out = ESA.significant_figures_round(float(p1.replace(",", ".")), int(p2 or "4"))
+            elif tid == "dim_check":
+                facs = [(x.split("^")[0].strip(), int(x.split("^")[1]) if "^" in x else 1) for x in p2.split("*") if x.strip()]
+                ok, l_d, r_d = ESA.dimensional_consistency_check(p1, facs)
+                out = f"{'✓ Dimensionalmente consistente' if ok else '✘ Inconsistente'} (LHS={l_d}, RHS={r_d})"
+            elif tid == "sm2":
+                parts_s = [x.strip() for x in p1.split(",")]
+                e, d = ESA.study_spaced_repetition_next(float(parts_s[0]), int(parts_s[1]), int(p2 or "4"))
+                out = f"Próximo repaso en {d} día(s) (ease={e})"
+            else:
+                out = f"Catálogo activo: {ESA.audit_100_catalog_summary()['total']} mejoras."
+        except Exception as exc:  # noqa: BLE001
+            out = f"Entrada no válida: {exc}"
+        self._quick_tool_result = out
+        self.changed.emit()
+        return out
 
     def _list_subjects(self) -> list[dict]:
         if self._core is None:

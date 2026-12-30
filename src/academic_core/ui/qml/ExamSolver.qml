@@ -265,6 +265,98 @@ PageFlick {
         }
     }
 
+    // Herramientas rápidas de ingeniería y estudio (20 utilidades conectadas a exam_study_analytics)
+    Rectangle {
+        objectName: "examQuickToolsCard"
+        width: root.room
+        height: qtCol.implicitHeight + 20
+        radius: 12
+        color: Theme.card
+        border.width: 1
+        border.color: Theme.hairline
+        property bool open: false
+        Column {
+            id: qtCol
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.margins: 10
+            spacing: 8
+            RowLayout {
+                width: parent.width
+                AcText {
+                    Layout.fillWidth: true
+                    text: "Herramientas rápidas de ingeniería y estudio (E12, fasores, dB, incertidumbre, IEEE-754, Hamming, nota final…)"
+                    font.pixelSize: 12
+                    font.weight: Font.Medium
+                    color: Theme.secondary
+                    elide: Text.ElideRight
+                }
+                AcButton {
+                    objectName: "examToggleQuickTools"
+                    small: true
+                    kind: "ghost"
+                    text: parent.parent.parent.open ? "Ocultar" : "Abrir"
+                    onClicked: parent.parent.parent.open = !parent.parent.parent.open
+                }
+            }
+            Flow {
+                visible: parent.parent.open
+                width: parent.width
+                spacing: 8
+                ComboBox {
+                    id: qtBox
+                    model: root.v.quickTools
+                    textRole: "name"
+                    implicitWidth: 190
+                    onCurrentIndexChanged: {
+                        if (currentIndex >= 0 && currentIndex < root.v.quickTools.length) {
+                            qtArg1.text = root.v.quickTools[currentIndex].p1
+                            qtArg2.text = root.v.quickTools[currentIndex].p2
+                        }
+                    }
+                }
+                TextField {
+                    id: qtArg1
+                    implicitWidth: 165
+                    placeholderText: "Entrada 1"
+                    font.pixelSize: 12
+                    color: Theme.ink
+                    placeholderTextColor: Theme.tertiary
+                    background: Rectangle { radius: 6; color: Theme.inset; border.width: 1; border.color: Theme.hairline }
+                }
+                TextField {
+                    id: qtArg2
+                    implicitWidth: 145
+                    placeholderText: "Entrada 2 (opc.)"
+                    font.pixelSize: 12
+                    color: Theme.ink
+                    placeholderTextColor: Theme.tertiary
+                    background: Rectangle { radius: 6; color: Theme.inset; border.width: 1; border.color: Theme.hairline }
+                }
+                AcButton {
+                    objectName: "examRunQuickToolBtn"
+                    small: true
+                    kind: "primary"
+                    text: "Calcular"
+                    onClicked: {
+                        if (qtBox.currentIndex >= 0 && qtBox.currentIndex < root.v.quickTools.length)
+                            examsolver.runQuickTool(root.v.quickTools[qtBox.currentIndex].id, qtArg1.text, qtArg2.text)
+                    }
+                }
+                AcText {
+                    visible: root.v.quickToolResult !== ""
+                    font.pixelSize: 12
+                    font.weight: Font.DemiBold
+                    color: Theme.ink
+                    text: root.v.quickToolResult
+                    height: 28
+                    verticalAlignment: Text.AlignVCenter
+                }
+            }
+        }
+    }
+
     // Historial rápido de resoluciones recientes en esta sesión
     Flow {
         visible: root.v.recent.length > 0
