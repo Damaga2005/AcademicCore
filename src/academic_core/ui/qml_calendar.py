@@ -212,8 +212,11 @@ class CalendarBridge(DataBridge):
 
     @Property(bool, notify=changed)
     def atToday(self) -> bool:
+        today = self.today()
+        if self._view == "month":
+            return (self._day.year, self._day.month) == (today.year, today.month)
         first, last = cv.window(self._view, self._day)
-        return first <= self.today() <= last
+        return first <= today <= last
 
     @Property("QVariantList", notify=changed)
     def days(self) -> list[dict]:

@@ -37,6 +37,10 @@ def cambiados(base: str) -> list[str]:
     return sorted(set(_git("diff", "--name-only", desde)) | set(_git("ls-files", "--others", "--exclude-standard")))
 
 
+def _camel_to_snake(name: str) -> str:
+    return re.sub(r"(?<!^)(?=[A-Z])", "_", name).lower()
+
+
 def patron(ruta: str) -> re.Pattern[str] | None:
     """Cómo nombra un test el fichero ``ruta``; ``None`` si no se sabe relacionar."""
     p = Path(ruta)
@@ -49,7 +53,16 @@ def patron(ruta: str) -> re.Pattern[str] | None:
         # ``import a.b.c``, o ``from a.b import x, c`` (también entre paréntesis)
         return re.compile(rf"\b{entero}\b|from {padre} import (?:\([^)]*|[^\n(]*)\b{nombre}\b")
     if p.suffix == ".qml":
-        return re.compile(rf"\b{re.escape(p.stem)}\b|\bqml")
+        stem = p.stem
+        snake = _camel_to_snake(stem)
+        partes_qml = [re.escape(stem), rf"qml_{re.escape(snake)}"]
+        if "_" in snake:
+            # p. ej. ExamSolver.qml -> exam_solver; LibrarySide.qml -> qml_library
+            partes_qml.extend([re.escape(snake), rf"qml_{re.escape(snake.split('_', 1)[0])}"])
+        # Componentes compartidos (Ac*, Theme, Shell) afectan a las pruebas de shell/inicio
+        if stem.startswith("Ac") or stem in {"Theme", "Shell"}:
+            partes_qml.extend([r"Shell\.qml", r"qml_shell", r"qml_home"])
+        return re.compile("|".join(rf"\b{tok}\b" for tok in dict.fromkeys(partes_qml)))
     if ruta.startswith(("src/", "tools/", "tests/")):
         return re.compile(rf"\b{re.escape(p.name)}\b|\b{re.escape(p.stem)}\b")
     return None
@@ -77,7 +90,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--base", default="origin/main")
     ap.add_argument("--lista", action="store_true", help="solo decir qué se ejecutaría")
-    ap.add_argument("--procesos", default="3", help="con pytest-xdist; 1 = en serie")
+    ap.add_argument("--procesos", default="auto", help="con pytest-xdist; 1 = en serie")
     a = ap.parse_args()
     rutas = cambiados(a.base)
     tests = {f"tests/{f.name}": f.read_text(encoding="utf-8", errors="replace") for f in (RAIZ / "tests").glob("test_*.py")}
