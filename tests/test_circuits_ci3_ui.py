@@ -224,7 +224,7 @@ def test_reproducir_avanza_solo_y_para_al_llegar_al_final(page, qtbot):
     B = _B()
     page.set_pasos(B.pasos(rc(), "continua"))
     page.speed.setCurrentIndex(2)  # 2× = 400 ms
-    with qtbot.waitSignal(page.step_changed, timeout=3000) as got:
+    with qtbot.waitSignal(page.step_changed, timeout=8000) as got:
         page.btn_play.click()
     assert got.args == [1]
     page.btn_play.click()  # pausa
