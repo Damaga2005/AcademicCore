@@ -402,18 +402,15 @@ class DigitalDesdeImagenView(QWidget):
             falta = [TX.t("desde_imagen.no_pudo_comprobar_vision", exc=TX.error(exc, str(exc)))]
         self._falta = falta
         if falta:
-            if TX.idioma() == "en":
-                shown = []
-                for item in falta:
-                    low = item.lower()
-                    if "tesseract" in low:
-                        shown.append("Tesseract OCR (install 'tesseract' with 'eng' or set ACADEMICCORE_TESSERACT)")
-                    elif "opencv" in low or "cv2" in low:
-                        shown.append("OpenCV (install opencv-python-headless)")
-                    else:
-                        shown.append(TX.error(item, item))
-            else:
-                shown = falta
+            shown = []
+            for item in falta:
+                low = item.lower()
+                if "tesseract" in low:
+                    shown.append(TX.t("desde_imagen.falta_tesseract"))
+                elif "opencv" in low or "cv2" in low:
+                    shown.append(TX.t("desde_imagen.falta_opencv"))
+                else:
+                    shown.append(TX.error(item, item))
             self.dependencias.setText(
                 TX.t("desde_imagen.leer_imagenes_ocr_falta") + "; ".join(shown)
                 + TX.t("desde_imagen.imagenes_exportadas_esta_app"))

@@ -84,8 +84,8 @@ def normalizar_ocr_circuitos(texto: str) -> str:
     t = _OCR_REF_L.sub(r"\g<1>1", texto)
     t = _OCR_REF_ZERO.sub(r"\g<1>0", t)
     t = _OCR_KOHM.sub(r"\g<1>ohm", t)
-    t = _OCR_OHM_Q.sub(r"\1 \2Ω", t)
-    t = _OCR_OHM_ZERO.sub(r"\1 \2Ω", t)
+    t = _OCR_OHM_Q.sub(r"\1 \2ohm", t)
+    t = _OCR_OHM_ZERO.sub(r"\1 \2ohm", t)
     t = _OCR_MICRO_U.sub(r"\1 µ\2", t)
     return t
 

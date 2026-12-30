@@ -1109,6 +1109,8 @@ _FRASES: dict[str, str] = {
     "desde_imagen.enderezada_girada": "Enderezada (girada {grados:+.2f}°)",
     "desde_imagen.imagenes_exportadas_esta_app": ". Las imágenes exportadas por esta app se leen igual (llevan el diseño).",
     "desde_imagen.leer_imagenes_ocr_falta": "⚠ Para leer imágenes con OCR falta: ",
+    "desde_imagen.falta_tesseract": "Tesseract (instala «tesseract» con «eng» o fija ACADEMICCORE_TESSERACT)",
+    "desde_imagen.falta_opencv": "OpenCV (instala opencv-python-headless)",
     "desde_imagen.no_pudo_comprobar_vision": "no se pudo comprobar la visión local: {exc}",
     "desde_imagen.sin_vista_previa": "(sin vista previa){v}",
     "editor.arreglar_2": "Arreglar {regla}",

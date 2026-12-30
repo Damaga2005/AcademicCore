@@ -131,6 +131,7 @@ def _extract_equations(text: str) -> tuple[list[Any], dict[str, float]]:
 
 
 def _extract_targets(asks: str, known_syms: set[str]) -> list[str]:
+    sp, _, _, _ = _sp_tools()
     targets: list[str] = []
     # Si el apartado incluye una ecuación nueva "u = x^2 + y^2", su lado izquierdo es un objetivo natural
     eqs_local, _ = _extract_equations(asks)
@@ -207,7 +208,7 @@ def _solve_symbolic_system(
                 if free:
                     active_pairs.append((sp.Eq(eq.lhs.subs(sym_subs), eq.rhs.subs(sym_subs)), free))
 
-            sub_to_solve: tuple[list[sp.Eq], list[sp.Symbol]] | None = None
+            sub_to_solve: tuple[list[Any], list[Any]] | None = None
             for k in (2, 3, 4):
                 cand_pairs = [p for p in active_pairs if len(p[1]) <= k]
                 if len(cand_pairs) < k:

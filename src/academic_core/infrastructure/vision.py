@@ -345,7 +345,7 @@ def _ocr_tsv(ruta_tess: str, payload: bytes, idiomas: tuple[str | None, ...], ti
 def texto_documento_con_confianza(
     datos: bytes,
     *,
-    idiomas: tuple[str | None, ...] = ("spa", "eng", None),
+    idiomas: tuple[str | None, ...] = ("spa+eng", "eng", None),
     preprocesar: bool = True,
     tiempo: float = 120.0,
 ) -> ResultadoOCR:
@@ -464,7 +464,7 @@ def texto_documento_con_confianza(
 def texto_documento(
     datos: bytes,
     *,
-    idiomas: tuple[str | None, ...] = ("spa", "eng", None),
+    idiomas: tuple[str | None, ...] = ("spa+eng", "eng", None),
     preprocesar: bool = True,
     tiempo: float = 120.0,
 ) -> str:

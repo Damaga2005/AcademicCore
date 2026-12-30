@@ -374,6 +374,8 @@ EN: dict[str, str] = {
     "desde_imagen.lectura_cancelada": "Reading cancelled.",
     "desde_imagen.leer": "Read",
     "desde_imagen.leer_imagenes_ocr_falta": "⚠ To read images with OCR, missing: ",
+    "desde_imagen.falta_tesseract": "Tesseract OCR (install 'tesseract' with 'eng' or set ACADEMICCORE_TESSERACT)",
+    "desde_imagen.falta_opencv": "OpenCV (install opencv-python-headless)",
     "desde_imagen.leido_misma_funcion_enunciado": "✔ What was read is the same function as the statement's.",
     "desde_imagen.leyendo_imagen": "Reading the image",
     "desde_imagen.leyendo_imagen_puede_cancelar": "Reading the image… (can be cancelled)",

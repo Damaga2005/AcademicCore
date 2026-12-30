@@ -138,6 +138,8 @@ def caida_cable(longitud: str, seccion: str, corriente: str, tension: str = "230
         cosphi = Decimal(str(fp).strip().replace(",", "."))
     except Exception as exc:
         raise EntradaInvalida(f"Factor de potencia inválido: {fp!r}") from exc
+    if not all(v.is_finite() for v in (L_m, S_mm2, I_a, U_v, cosphi)):
+        raise EntradaInvalida("Longitud, sección, corriente, tensión y cos φ deben ser valores finitos")
     if L_m <= 0 or S_mm2 <= 0 or I_a <= 0 or U_v <= 0 or not (Decimal(0) < cosphi <= Decimal(1)):
         raise EntradaInvalida("Longitud, sección, corriente y tensión deben ser > 0 y 0 < cos φ ≤ 1")
 
@@ -174,6 +176,7 @@ def caida_cable(longitud: str, seccion: str, corriente: str, tension: str = "230
 
 def _register_caida_cable() -> None:
     from academic_core.domain.circuits.circuits.calculadoras import CALC, Calculadora, registra
+    from academic_core.domain.circuits.circuits.resolutor import _carga
     if "CI-CALC-caida-cable" not in CALC:
         registra(Calculadora(
             id="CI-CALC-caida-cable",
@@ -186,6 +189,7 @@ def _register_caida_cable() -> None:
             metodo_alt="R_linea·I·cosφ",
             asignatura="Electrotecnia / REBT",
         ))
+    _carga().setdefault("CI-CALC-caida-cable", caida_cable)
 
 
 _register_caida_cable()

@@ -213,8 +213,8 @@ Column {
                 RowLayout {
                     width: parent.width
                     spacing: 6
-                    AcField { id: hoursInput; objectName: "studyHoursInput"; Layout.preferredWidth: 68; placeholderText: "1,5"; Accessible.name: "Horas estudiadas" }
-                    AcField { id: hoursNote; objectName: "studyHoursNote"; Layout.fillWidth: true; placeholderText: "Tema o práctica…"; Accessible.name: "Nota de estudio"; onAccepted: if (hoursInput.text.trim() !== "" && sheet.logStudyHours(hoursInput.text, hoursNote.text)) { hoursInput.text = ""; hoursNote.text = "" } }
+                    AcField { id: hoursInput; objectName: "studyHoursInput"; Layout.preferredWidth: 68; placeholderText: "1,5"; name: "Horas estudiadas" }
+                    AcField { id: hoursNote; objectName: "studyHoursNote"; Layout.fillWidth: true; placeholderText: "Tema o práctica…"; name: "Nota de estudio"; onAccepted: if (hoursInput.text.trim() !== "" && sheet.logStudyHours(hoursInput.text, hoursNote.text)) { hoursInput.text = ""; hoursNote.text = "" } }
                     AcButton { objectName: "logStudyHours"; small: true; text: "+ Añadir"; enabled: hoursInput.text.trim() !== ""; onClicked: if (sheet.logStudyHours(hoursInput.text, hoursNote.text)) { hoursInput.text = ""; hoursNote.text = "" } }
                 }
                 AcText { visible: sheet.studyHours.length === 0; text: "Aún no has registrado sesiones de estudio."; font.pixelSize: 12; color: Theme.tertiary }

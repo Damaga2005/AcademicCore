@@ -273,6 +273,7 @@ RESULTS: dict[str, tuple[str, str, str]] = {
     "pll-sintesis.rango_enganche": ("Enganche rápido", "rad/s", "≈ 2ζω_n, a la entrada del detector"), "pll-sintesis.t_captura": ("Tiempo de captura", "s", "estimado"),
     "diseno-adc-dac.n_bits": ("Bits", "", ""), "diseno-adc-dac.vref": ("V_ref", "V", ""), "diseno-adc-dac.lsb_real": ("1 LSB", "V", ""), "diseno-adc-dac.sqnr_real_db": ("SQNR ideal", "dB", ""),
     "diseno-adc-dac.f_clk_sar": ("Reloj del SAR", "Hz", ""), "diseno-adc-dac.t_conversion": ("Tiempo por muestra", "s", ""), "diseno-adc-dac.ciclos_por_muestra": ("Ciclos por muestra", "", ""),
+    "adc.codigo": ("Código", "", "entero de salida"), "adc.codigo_hex": ("Código hex", "", ""), "adc.codigo_bin": ("Código binario", "", ""),
 }
 
 TABLES: dict[str, tuple[tuple[str, str], ...]] = {
