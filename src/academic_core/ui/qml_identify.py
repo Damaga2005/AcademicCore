@@ -97,7 +97,7 @@ class IdentifyBridge(_Saved):
     @Slot(str)
     def open(self, path: str) -> None:
         try:
-            self.write(read_file(QUrl(path).toLocalFile() if path.startswith("file:") else path))
+            self.write(read_file(QUrl(path).toLocalFile() if path.startswith("file:") else path).replace("\r\n", "\n"))
         except ValidationError as exc:
             self._message = str(exc).split(": ", 1)[-1]
             self.changed.emit()
