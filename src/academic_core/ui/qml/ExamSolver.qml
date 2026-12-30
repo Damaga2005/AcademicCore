@@ -23,6 +23,14 @@ PageFlick {
         sequence: "Ctrl+L"
         onActivated: if (!root.v.busy) examsolver.clear()
     }
+    Shortcut {
+        sequence: "Ctrl+E"
+        onActivated: if (root.v.hasResult && !root.v.busy) examsolver.exportSolution("pdf")
+    }
+    Shortcut {
+        sequence: "Ctrl+Shift+C"
+        onActivated: if (root.v.hasResult && !root.v.busy) examsolver.copyCompactSummary()
+    }
 
     Column {
         width: root.room
