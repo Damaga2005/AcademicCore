@@ -64,13 +64,23 @@ jobs:
             requirements-lock.txt
             requirements-test-oracles.txt
 
+      - name: Cache Espresso binary and examples (ubuntu only)
+        if: runner.os == 'Linux'
+        id: cache-espresso
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/espresso
+          key: espresso-ubuntu-24.04-85265139
+
       - name: Qt system libs, ngspice, Coq, Yosys/ABC, LaTeX and Espresso (ubuntu only)
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update && sudo apt-get install -y --no-install-recommends libegl1 libgl1 libxkbcommon0 libdbus-1-3 libfontconfig1 ngspice coq yosys texlive-latex-base texlive-latex-recommended texlive-fonts-recommended
-          git clone -q https://github.com/classabbyamp/espresso-logic.git "$RUNNER_TEMP/espresso"
-          git -C "$RUNNER_TEMP/espresso" checkout -q 85265139e9598852f9388d293658a1977a829a01
-          make -s -C "$RUNNER_TEMP/espresso/espresso-src"
+          if [ ! -x "$RUNNER_TEMP/espresso/bin/espresso" ]; then
+            git clone -q https://github.com/classabbyamp/espresso-logic.git "$RUNNER_TEMP/espresso"
+            git -C "$RUNNER_TEMP/espresso" checkout -q 85265139e9598852f9388d293658a1977a829a01
+            make -s -C "$RUNNER_TEMP/espresso/espresso-src"
+          fi
           echo "ACADEMICCORE_ESPRESSO=$RUNNER_TEMP/espresso/bin/espresso" >> "$GITHUB_ENV"
           echo "ACADEMICCORE_ESPRESSO_EJEMPLOS=$RUNNER_TEMP/espresso" >> "$GITHUB_ENV"
           echo "ACADEMICCORE_EXIGIR_EXTERNOS=abc,yosys,espresso,pdflatex,tesseract,mit6004,uw369,uw369q2,reservado2,gt2020,reservado3,reservado4,reservado5,reservado6,reservado7,reservado8,reservado9,reservado10" >> "$GITHUB_ENV"
