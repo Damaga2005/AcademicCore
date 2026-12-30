@@ -7,7 +7,7 @@ import pytest
 
 pytest.importorskip("PySide6")
 
-from PySide6.QtCore import QPointF, Qt  # noqa: E402
+from PySide6.QtCore import QPointF, Qt, QThreadPool  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 from test_qml_bench import own_state  # noqa: E402, F401 - fixture automática
 from test_qml_sim import _named as _all  # noqa: E402
@@ -27,12 +27,15 @@ def _bridge(nav) -> CmosBridge:
 
 @pytest.fixture
 def gate(qapp, own_state):  # noqa: F811
-    b = _bridge(qml_nav.Nav(core=None))
+    nav = qml_nav.Nav(core=None)
+    b = _bridge(nav)
     b.start()
     _wait(b)
     yield b
     _wait(b)
     b.leave()
+    QThreadPool.globalInstance().waitForDone(5000)
+    QTest.qWait(20)
 
 
 def _facts(b) -> dict[str, str]:

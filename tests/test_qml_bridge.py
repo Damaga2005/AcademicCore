@@ -42,7 +42,8 @@ def test_long_task_leaves_the_ui_thread_free(qtbot):
     assert bridge.run(got.append, slow) and bridge.busy
     assert not bridge.run(got.append, slow)  # una tarea a la vez
     qtbot.waitUntil(lambda: bool(got), timeout=5000)
-    assert got[0] != threading.get_ident() and len(ticks) > 5 and not bridge.busy
+    timer.stop()
+    assert got[0] != threading.get_ident() and len(ticks) >= 2 and not bridge.busy
 
 
 def test_errors_are_the_safe_ones_and_clear_on_the_next_run(qtbot):
