@@ -21,6 +21,40 @@ from academic_core.domain.digital.boolean.qm import quine_mccluskey
 from academic_core.domain.digital.boolean.truth import TruthTable
 from academic_core.errors import ValidationError
 
+from academic_core.domain.digital.mensajes import m as _m, registrar
+
+TEXTOS = {
+    'dl.msi_dis.t01': 'INVALID_MSI: índice de salida fuera de rango: {p0}',
+    'dl.msi_dis.t02': "INVALID_MSI: la síntesis MSI exacta requiere tabla sin don't-cares",
+    'dl.msi_dis.t03': 'INVALID_MSI: hace falta al menos una variable de control para el MUX',
+    'dl.msi_dis.t04': 'INVALID_MSI: variables de control repetidas o ajenas a la tabla',
+    'dl.msi_dis.t05': 'INVALID_MSI: verificación MUX falló en minitérmino {p0}',
+    'dl.msi_dis.t06': '1. Selección de control ({p0}) → MUX {p1}:1.',
+    'dl.msi_dis.t07': '2. Expansión de Shannon sobre variables de datos ({p0}): ',
+    'dl.msi_dis.t08': '3. Verificación exhaustiva sobre las {p0} filas de la tabla: correcta.',
+    'dl.msi_dis.t09': 'INVALID_MSI: verificación DEC falló en minitérmino {p0}',
+    'dl.msi_dis.t10': 'salidas activas a 0',
+    'dl.msi_dis.t11': 'salidas activas a 1',
+    'dl.msi_dis.t12': '2. Minitérminos conectados ({p0}): {p1} → puerta {p2}.',
+    'dl.msi_dis.t13': '3. Verificación exhaustiva sobre las {p0} combinaciones: correcta.',
+    'dl.msi_dis.t14': 'INVALID_MSI: la ROM requiere salidas completamente definidas',
+    'dl.msi_dis.t15': 'INVALID_MSI: verificación ROM falló en dirección {p0}',
+    'dl.msi_dis.t16': 'INVALID_MSI: tamaños de MUX deben ser potencias de 2 >= 2',
+    'dl.msi_dis.t17': 'INVALID_MSI: el bloque no puede ser mayor que el MUX objetivo',
+    'dl.msi_dis.t18': 'INVALID_MSI: fallo en verificación de expansión MUX en sel={p0}',
+    'dl.msi_dis.t19': '1. Objetivo MUX {p0}:1 con bloques {p1}:1.',
+    'dl.msi_dis.t20': '2. Árbol de {p0} niveles: {p1} bloques por nivel (total {p2}).',
+    'dl.msi_dis.t21': '3. Simulación exhaustiva de los {p0} canales: correcta.',
+    'dl.msi_dis.t22': 'INVALID_MSI: fallo en verificación de decodificador en {p0}',
+    'dl.msi_dis.t23': '1. Decodificador {p0}→{p1} con bloques {p2}→{p3} con enable.',
+    'dl.msi_dis.t24': '2. Se usan {p0} bloques finales y {p1} bloques de habilitación (total {p2}).',
+    'dl.msi_dis.t25': '3. Verificación exhaustiva de los {p0} códigos: correcta.',
+    'dl.msi_dis.t26': 'MUX {p0}:1 + {p1} puertas + {p2} inv',
+    'dl.msi_dis.t27': 'ROM {p0}×{p1} ({p2} bits)',
+}
+registrar(TEXTOS)
+
+
 
 @dataclass(frozen=True)
 class SintesisMux:
@@ -88,9 +122,9 @@ class ComparativaMsi:
 
 def _validar_tabla_una_salida(tabla: TruthTable, salida_idx: int) -> int:
     if salida_idx < 0 or salida_idx >= len(tabla.outputs):
-        raise ValidationError(f"INVALID_MSI: índice de salida fuera de rango: {salida_idx}")
+        raise ValidationError(_m("dl.msi_dis.t01", p0=str(salida_idx)))
     if tabla.dont_care[salida_idx]:
-        raise ValidationError("INVALID_MSI: la síntesis MSI exacta requiere tabla sin don't-cares")
+        raise ValidationError(_m("dl.msi_dis.t02"))
     return tabla.ones[salida_idx]
 
 
@@ -130,9 +164,9 @@ def sintetizar_con_mux(
     mask = _validar_tabla_una_salida(tabla, salida_idx)
     ctrl = tuple(variables_control)
     if not ctrl:
-        raise ValidationError("INVALID_MSI: hace falta al menos una variable de control para el MUX")
+        raise ValidationError(_m("dl.msi_dis.t03"))
     if len(set(ctrl)) != len(ctrl) or any(v not in tabla.variables for v in ctrl):
-        raise ValidationError("INVALID_MSI: variables de control repetidas o ajenas a la tabla")
+        raise ValidationError(_m("dl.msi_dis.t04"))
 
     vars_datos = tuple(v for v in tabla.variables if v not in ctrl)
     pos_ctrl = [tabla.variables.index(v) for v in ctrl]
@@ -173,13 +207,13 @@ def sintetizar_con_mux(
         val_mux = int(evaluate(entradas[sel], asig))
         val_ref = (mask >> m) & 1
         if val_mux != val_ref:
-            raise ValidationError(f"INVALID_MSI: verificación MUX falló en minitérmino {m}")
+            raise ValidationError(_m("dl.msi_dis.t05", p0=str(m)))
 
     pasos = (
-        f"1. Selección de control ({', '.join(ctrl)}) → MUX {tam}:1.",
-        f"2. Expansión de Shannon sobre variables de datos ({', '.join(vars_datos) or 'constantes'}): "
+        _m("dl.msi_dis.t06", p0=str(', '.join(ctrl)), p1=str(tam)),
+        _m("dl.msi_dis.t07", p0=str(', '.join(vars_datos) or 'constantes'))
         + ", ".join(f"I{i}={to_text(e)}" for i, e in enumerate(entradas)) + ".",
-        f"3. Verificación exhaustiva sobre las {1 << n_tot} filas de la tabla: correcta.",
+        _m("dl.msi_dis.t08", p0=str(1 << n_tot)),
     )
     return SintesisMux(
         variables_control=ctrl,
@@ -231,12 +265,12 @@ def sintetizar_con_decodificador(
             else:
                 val = 1 if any(sal_dec[i] == 1 for i in minterms) else 0
         if val != ((mask >> m) & 1):
-            raise ValidationError(f"INVALID_MSI: verificación DEC falló en minitérmino {m}")
+            raise ValidationError(_m("dl.msi_dis.t09", p0=str(m)))
 
     pasos = (
-        f"1. Decodificador {n}→{n_sal} ({'salidas activas a 0' if activo_bajo else 'salidas activas a 1'}).",
-        f"2. Minitérminos conectados ({len(minterms)}): {minterms} → puerta {puerta}.",
-        f"3. Verificación exhaustiva sobre las {n_sal} combinaciones: correcta.",
+        f"1. Decodificador {n}→{n_sal} ({_m("dl.msi_dis.t10") if activo_bajo else _m("dl.msi_dis.t11")}).",
+        _m("dl.msi_dis.t12", p0=str(len(minterms)), p1=str(minterms), p2=str(puerta)),
+        _m("dl.msi_dis.t13", p0=str(n_sal)),
     )
     return SintesisDecodificador(
         n_entradas=n,
@@ -254,7 +288,7 @@ def sintetizar_con_rom(tabla: TruthTable) -> SintesisRom:
     n = len(tabla.variables)
     m = len(tabla.outputs)
     if any(dc != 0 for dc in tabla.dont_care):
-        raise ValidationError("INVALID_MSI: la ROM requiere salidas completamente definidas")
+        raise ValidationError(_m("dl.msi_dis.t14"))
     palabras = 1 << n
     contenido: list[int] = []
     for addr in range(palabras):
@@ -270,7 +304,7 @@ def sintetizar_con_rom(tabla: TruthTable) -> SintesisRom:
             bit_rom = (contenido[addr] >> (m - 1 - out_i)) & 1
             bit_ref = (tabla.ones[out_i] >> addr) & 1
             if bit_rom != bit_ref:
-                raise ValidationError(f"INVALID_MSI: verificación ROM falló en dirección {addr}")
+                raise ValidationError(_m("dl.msi_dis.t15", p0=str(addr)))
 
     return SintesisRom(
         n_direcciones=n,
@@ -289,9 +323,9 @@ def _es_potencia_de_dos(x: int) -> bool:
 def expandir_mux(entradas_objetivo: int, tamano_bloque: int) -> ExpansionModulo:
     """Construye y verifica un árbol de expansión de MUX (p. ej. 16:1 con bloques 4:1)."""
     if not (_es_potencia_de_dos(entradas_objetivo) and _es_potencia_de_dos(tamano_bloque)):
-        raise ValidationError("INVALID_MSI: tamaños de MUX deben ser potencias de 2 >= 2")
+        raise ValidationError(_m("dl.msi_dis.t16"))
     if tamano_bloque > entradas_objetivo:
-        raise ValidationError("INVALID_MSI: el bloque no puede ser mayor que el MUX objetivo")
+        raise ValidationError(_m("dl.msi_dis.t17"))
 
     niveles: list[int] = []
     restantes = entradas_objetivo
@@ -315,12 +349,12 @@ def expandir_mux(entradas_objetivo: int, tamano_bloque: int) -> ExpansionModulo:
                 siguientes.append(grupo[local_sel] if local_sel < len(grupo) else 0)
             señales = siguientes
         if len(señales) != 1 or señales[0] != 1:
-            raise ValidationError(f"INVALID_MSI: fallo en verificación de expansión MUX en sel={sel}")
+            raise ValidationError(_m("dl.msi_dis.t18", p0=str(sel)))
 
     pasos = (
-        f"1. Objetivo MUX {entradas_objetivo}:1 con bloques {tamano_bloque}:1.",
-        f"2. Árbol de {len(niveles)} niveles: {tuple(niveles)} bloques por nivel (total {sum(niveles)}).",
-        f"3. Simulación exhaustiva de los {entradas_objetivo} canales: correcta.",
+        _m("dl.msi_dis.t19", p0=str(entradas_objetivo), p1=str(tamano_bloque)),
+        _m("dl.msi_dis.t20", p0=str(len(niveles)), p1=str(tuple(niveles)), p2=str(sum(niveles))),
+        _m("dl.msi_dis.t21", p0=str(entradas_objetivo)),
     )
     return ExpansionModulo(
         tipo="MUX",
@@ -364,12 +398,12 @@ def expandir_decodificador(n_bits_objetivo: int, n_bits_bloque: int) -> Expansio
             if h == hoja:
                 vector[h * sal_blk + local] = 1
         if sum(vector) != 1 or vector[codigo] != 1:
-            raise ValidationError(f"INVALID_MSI: fallo en verificación de decodificador en {codigo}")
+            raise ValidationError(_m("dl.msi_dis.t22", p0=str(codigo)))
 
     pasos = (
-        f"1. Decodificador {n_bits_objetivo}→{total_sal} con bloques {n_bits_bloque}→{sal_blk} con enable.",
-        f"2. Se usan {n_hojas} bloques finales y {sum(niveles) - n_hojas} bloques de habilitación (total {sum(niveles)}).",
-        f"3. Verificación exhaustiva de los {total_sal} códigos: correcta.",
+        _m("dl.msi_dis.t23", p0=str(n_bits_objetivo), p1=str(total_sal), p2=str(n_bits_bloque), p3=str(sal_blk)),
+        _m("dl.msi_dis.t24", p0=str(n_hojas), p1=str(sum(niveles) - n_hojas), p2=str(sum(niveles))),
+        _m("dl.msi_dis.t25", p0=str(total_sal)),
     )
     return ExpansionModulo(
         tipo="DEC",
@@ -398,9 +432,9 @@ def comparar_alternativas_msi(
     dec_nand = sintetizar_con_decodificador(tabla, activo_bajo=True, salida_idx=salida_idx)
     rom = sintetizar_con_rom(tabla)
     resumen = (
-        ("MUX", f"MUX {mux.tamano_mux}:1 + {mux.coste_puertas_extra} puertas + {mux.coste_inversores} inv"),
+        ("MUX", _m("dl.msi_dis.t26", p0=str(mux.tamano_mux), p1=str(mux.coste_puertas_extra), p2=str(mux.coste_inversores))),
         ("DEC+OR", f"DEC {dec_or.n_entradas}→{dec_or.n_salidas_dec} + {dec_or.puerta_final}({dec_or.coste_entradas_puerta})"),
         ("DEC+NAND", f"DEC {dec_nand.n_entradas}→{dec_nand.n_salidas_dec} + {dec_nand.puerta_final}({dec_nand.coste_entradas_puerta})"),
-        ("ROM/LUT", f"ROM {rom.palabras}×{rom.ancho_bits} ({rom.total_bits} bits)"),
+        ("ROM/LUT", _m("dl.msi_dis.t27", p0=str(rom.palabras), p1=str(rom.ancho_bits), p2=str(rom.total_bits))),
     )
     return ComparativaMsi(mux, dec_or, dec_nand, rom, resumen)

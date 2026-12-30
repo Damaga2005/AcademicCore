@@ -1659,6 +1659,21 @@ MODULOS_CON_PLANTILLAS = (
     "academic_core.domain.execution.digital_fsm",
     "academic_core.domain.execution.digital_logica",
     "academic_core.domain.execution.digital_verif",
+    "academic_core.application.digital_avanzado",
+    "academic_core.domain.digital.cmos",
+    "academic_core.domain.digital.codigos_hw",
+    "academic_core.domain.digital.cpu_educativa",
+    "academic_core.domain.digital.dsp_hw",
+    "academic_core.domain.digital.ejercicios_grafica",
+    "academic_core.domain.digital.jerarquia_memoria",
+    "academic_core.domain.digital.memorias_pld",
+    "academic_core.domain.digital.msi_diseno",
+    "academic_core.domain.digital.placa_de2",
+    "academic_core.domain.digital.redes_cmos",
+    "academic_core.domain.digital.seq.analisis_circuito",
+    "academic_core.domain.digital.seq.asm",
+    "academic_core.domain.digital.temporizacion_avanzada",
+    "academic_core.domain.digital.test_consumo_pipe",
 )
 for _mod in MODULOS_CON_PLANTILLAS:
     importlib.import_module(_mod)

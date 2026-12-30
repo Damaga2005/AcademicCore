@@ -14,18 +14,46 @@ from decimal import Decimal
 from academic_core.domain.digital.boolean.expr import And, BoolExpr, Const, Not, Or, Var
 from academic_core.errors import ValidationError
 
-NOTA_DIDACTICA = "valores típicos didácticos; verificar en la hoja del fabricante"
+from academic_core.domain.digital.mensajes import m as _m, registrar
+
+TEXTOS = {
+    'dl.cmos.t01': 'valores típicos didácticos; verificar en la hoja del fabricante',
+    'dl.cmos.t02': 'INVALID_CMOS: {p0} no puede ser booleano',
+    'dl.cmos.t03': 'INVALID_CMOS: {p0} inválido: {p1}',
+    'dl.cmos.t04': 'INVALID_CMOS: {p0} debe ser finito',
+    'dl.cmos.t05': 'TTL 5 V (estándar didáctico)',
+    'dl.cmos.t06': 'CMOS 5 V (estándar didáctico)',
+    'dl.cmos.t07': 'LVCMOS 3,3 V (estándar didáctico)',
+    'dl.cmos.t08': 'INVALID_CMOS: vdd, vtn, vtp_abs, kn y kp deben ser positivos',
+    'dl.cmos.t09': 'INVALID_CMOS: puntos debe estar entre 5 y 201',
+    'dl.cmos.t10': 'INVALID_CMOS: expresión no representable como puerta CMOS simple: {p0}',
+    'dl.cmos.t11': 'INVALID_CMOS: una constante no requiere red CMOS',
+    'dl.cmos.t12': 'INVALID_CMOS: fanout debe ser un entero >= 0',
+    'dl.cmos.t13': 'INVALID_CMOS: c_cable no puede ser negativa',
+    'dl.cmos.t14': 'INVALID_CMOS: parámetros de potencia fuera de dominio',
+    'dl.cmos.t15': 'INVALID_CMOS: parámetros inválidos para dimensionado de pull-up',
+    'dl.cmos.t16': 'INVALID_CMOS: t_subida_max debe ser positivo',
+    'dl.cmos.t17': '1. R_min = (V_CC - V_OL_max) / I_OL_max = {p0} Ω.',
+    'dl.cmos.t18': '2. R_max (DC) = (V_CC - V_OH_min) / I_IH_total = {p0} Ω.',
+    'dl.cmos.t19': '3. R_max (RC) = {p0}.',
+    'dl.cmos.t20': '4. Rango factible: [{p0}, {p1}] Ω ({p2}).',
+    'dl.cmos.t21': 'no aplica',
+}
+registrar(TEXTOS)
+
+
+NOTA_DIDACTICA = _m("dl.cmos.t01")
 
 
 def _dec(val: Decimal | int | str, nombre: str) -> Decimal:
     if isinstance(val, bool):
-        raise ValidationError(f"INVALID_CMOS: {nombre} no puede ser booleano")
+        raise ValidationError(_m("dl.cmos.t02", p0=str(nombre)))
     try:
         d = val if isinstance(val, Decimal) else Decimal(str(val))
     except Exception as exc:
-        raise ValidationError(f"INVALID_CMOS: {nombre} inválido: {val!r}") from exc
+        raise ValidationError(_m("dl.cmos.t03", p0=str(nombre), p1=repr(val))) from exc
     if not d.is_finite():
-        raise ValidationError(f"INVALID_CMOS: {nombre} debe ser finito")
+        raise ValidationError(_m("dl.cmos.t04", p0=str(nombre)))
     return d
 
 
@@ -52,7 +80,7 @@ class FamiliaLogica:
 
 FAMILIAS_LOGICAS: dict[str, FamiliaLogica] = {
     "TTL_5V": FamiliaLogica(
-        nombre="TTL 5 V (estándar didáctico)",
+        nombre=_m("dl.cmos.t05"),
         vdd=Decimal("5.0"),
         v_il=Decimal("0.8"),
         v_ih=Decimal("2.0"),
@@ -68,7 +96,7 @@ FAMILIAS_LOGICAS: dict[str, FamiliaLogica] = {
         r_out=Decimal("100"),
     ),
     "CMOS_5V": FamiliaLogica(
-        nombre="CMOS 5 V (estándar didáctico)",
+        nombre=_m("dl.cmos.t06"),
         vdd=Decimal("5.0"),
         v_il=Decimal("1.5"),
         v_ih=Decimal("3.5"),
@@ -84,7 +112,7 @@ FAMILIAS_LOGICAS: dict[str, FamiliaLogica] = {
         r_out=Decimal("200"),
     ),
     "LVCMOS_3V3": FamiliaLogica(
-        nombre="LVCMOS 3,3 V (estándar didáctico)",
+        nombre=_m("dl.cmos.t07"),
         vdd=Decimal("3.3"),
         v_il=Decimal("0.8"),
         v_ih=Decimal("2.0"),
@@ -211,11 +239,11 @@ def curva_vtc_cmos(
     kn_d = _dec(kn, "kn")
     kp_d = _dec(kp, "kp")
     if vdd_d <= 0 or vtn_d <= 0 or vtp_d <= 0 or kn_d <= 0 or kp_d <= 0:
-        raise ValidationError("INVALID_CMOS: vdd, vtn, vtp_abs, kn y kp deben ser positivos")
+        raise ValidationError(_m("dl.cmos.t08"))
     if vtn_d + vtp_d >= vdd_d:
         raise ValidationError("INVALID_CMOS: se requiere V_tn + |V_tp| < V_DD")
     if puntos < 5 or puntos > 201:
-        raise ValidationError("INVALID_CMOS: puntos debe estar entre 5 y 201")
+        raise ValidationError(_m("dl.cmos.t09"))
 
     r_sqrt = (kp_d / kn_d).sqrt()
     v_m = (vtn_d + r_sqrt * (vdd_d - vtp_d)) / (Decimal("1") + r_sqrt)
@@ -270,7 +298,7 @@ def _red_dual(expr: BoolExpr) -> tuple[str, str, int]:
         pdn = " PARALELO ".join(f"({p[0]})" if " " in p[0] else p[0] for p in partes)
         pun = " SERIE ".join(f"({p[1]})" if " " in p[1] else p[1] for p in partes)
         return pdn, pun, sum(p[2] for p in partes)
-    raise ValidationError(f"INVALID_CMOS: expresión no representable como puerta CMOS simple: {expr!r}")
+    raise ValidationError(_m("dl.cmos.t10", p0=repr(expr)))
 
 
 def red_cmos_desde_expresion(expr: BoolExpr) -> RedCMOS:
@@ -280,7 +308,7 @@ def red_cmos_desde_expresion(expr: BoolExpr) -> RedCMOS:
     necesita inversor de salida. En caso contrario añade 1 inversor CMOS (+2 transistores).
     """
     if isinstance(expr, Const):
-        raise ValidationError("INVALID_CMOS: una constante no requiere red CMOS")
+        raise ValidationError(_m("dl.cmos.t11"))
     if isinstance(expr, Not):
         pdn, pun, n = _red_dual(expr.arg)
         return RedCMOS(pdn, pun, False, n, n, 2 * n)
@@ -295,10 +323,10 @@ def retardo_y_fanout(
 ) -> RetardoFanout:
     """Modelo RC de primer orden: ``t_p = t_p0 + 0,69 * R_out * (fanout * C_in + C_cable)``."""
     if isinstance(fanout, bool) or fanout < 0:
-        raise ValidationError("INVALID_CMOS: fanout debe ser un entero >= 0")
+        raise ValidationError(_m("dl.cmos.t12"))
     cc = _dec(c_cable, "c_cable")
     if cc < 0:
-        raise ValidationError("INVALID_CMOS: c_cable no puede ser negativa")
+        raise ValidationError(_m("dl.cmos.t13"))
     c_tot = Decimal(fanout) * fam.c_in + cc
     delta = Decimal("0.69") * fam.r_out * c_tot
     t_phl = fam.t_phl + delta
@@ -324,7 +352,7 @@ def potencia_cmos(
     if_d = _dec(i_fuga, "i_fuga")
     p_sc = _dec(p_cortocircuito, "p_cortocircuito")
     if a < 0 or a > 1 or c < 0 or v < 0 or f < 0 or if_d < 0 or p_sc < 0:
-        raise ValidationError("INVALID_CMOS: parámetros de potencia fuera de dominio")
+        raise ValidationError(_m("dl.cmos.t14"))
     p_din = a * c * v * v * f
     p_est = v * if_d
     return PotenciaCMOS(p_din, p_est, p_sc, p_din + p_est + p_sc)
@@ -354,7 +382,7 @@ def dimensionar_pullup(
     iih_d = _dec(i_ih_total, "i_ih_total")
     cb_d = _dec(c_bus, "c_bus")
     if vcc_d <= 0 or iol_d <= 0 or iih_d <= 0 or voh_d >= vcc_d or vol_d >= vcc_d or cb_d < 0:
-        raise ValidationError("INVALID_CMOS: parámetros inválidos para dimensionado de pull-up")
+        raise ValidationError(_m("dl.cmos.t15"))
 
     r_min = (vcc_d - vol_d) / iol_d
     r_max_dc = (vcc_d - voh_d) / iih_d
@@ -362,15 +390,15 @@ def dimensionar_pullup(
     if t_subida_max is not None and cb_d > 0:
         ts_d = _dec(t_subida_max, "t_subida_max")
         if ts_d <= 0:
-            raise ValidationError("INVALID_CMOS: t_subida_max debe ser positivo")
+            raise ValidationError(_m("dl.cmos.t16"))
         # ln(9) ≈ 2.1972245773362196
         r_max_rc = ts_d / (Decimal("2.1972245773362196") * cb_d)
     r_max = min(r_max_dc, r_max_rc) if r_max_rc is not None else r_max_dc
     factible = r_min <= r_max
     pasos = (
-        f"1. R_min = (V_CC - V_OL_max) / I_OL_max = {r_min:.2f} Ω.",
-        f"2. R_max (DC) = (V_CC - V_OH_min) / I_IH_total = {r_max_dc:.2f} Ω.",
-        f"3. R_max (RC) = {f'{r_max_rc:.2f} Ω' if r_max_rc is not None else 'no aplica'}.",
-        f"4. Rango factible: [{r_min:.2f}, {r_max:.2f}] Ω ({'OK' if factible else 'NO FACTIBLE'}).",
+        _m("dl.cmos.t17", p0=format(r_min, '.2f')),
+        _m("dl.cmos.t18", p0=format(r_max_dc, '.2f')),
+        _m("dl.cmos.t19", p0=str(f'{r_max_rc:.2f} Ω' if r_max_rc is not None else _m("dl.cmos.t21"))),
+        _m("dl.cmos.t20", p0=format(r_min, '.2f'), p1=format(r_max, '.2f'), p2=str('OK' if factible else 'NO FACTIBLE')),
     )
     return PullUpResultado(r_min, r_max_dc, r_max_rc, r_max, factible, pasos)

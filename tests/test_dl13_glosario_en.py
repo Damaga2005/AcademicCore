@@ -90,6 +90,14 @@ EXCEPCIONES = {
         "«Coma fija y flotante» → «Fixed and floating point»",
     (r"\bcaptura\b", "mensaje.app.seq.b.me.captura"):
         "captura de unos → ones catching (término del manual)",
+    (r"\bpasos?\b", "mensaje.dl.red_cmos.t02"):
+        "NMOS de paso → pass NMOS (transistor de paso, no paso de procedimiento)",
+    (r"\bpasos?\b", "mensaje.dl.red_cmos.t03"):
+        "PMOS de paso → pass PMOS (transistor de paso, no paso de procedimiento)",
+    (r"\bpasos?\b", "mensaje.dl.red_cmos.t06"):
+        "transistor de paso → pass transistor (no paso de procedimiento)",
+    (r"\btraza\b", "mensaje.dl.ej_graf.t17"):
+        "verbo «traza» (dibujar gráfica) → plot (no trace de simulación)",
 }
 
 #: Claves cuya forma difiere a propósito entre lenguas.

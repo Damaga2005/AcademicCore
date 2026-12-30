@@ -34,6 +34,21 @@ from academic_core.domain.digital.seq import circuito as C
 from academic_core.domain.digital.seq import fsm as F
 from academic_core.errors import ValidationError
 
+from academic_core.domain.digital.mensajes import m as _m, registrar
+
+TEXTOS = {
+    'dl.ana_cir.t01': 'INVALID_SEQ_CIRCUIT: tipo de biestable no soportado: {p0}',
+    'dl.ana_cir.t02': 'INVALID_SEQ_CIRCUIT: inconsistencia Q+ en estado {p0}, entrada {p1}',
+    'dl.ana_cir.t03': '1. Ecuaciones de excitación extraídas ({p0} pines).',
+    'dl.ana_cir.t04': '2. Ecuaciones de próximo estado Q+ derivadas ({p0} registros) y verificadas fila a fila.',
+    'dl.ana_cir.t05': '3. Tabla de transición construida ({p0} filas).',
+    'dl.ana_cir.t06': '4. FSM extraída de tipo {p0} ({p1} estados alcanzables, {p2} inalcanzables).',
+    'dl.ana_cir.t07': 'INVALID_SEQ_CIRCUIT: estado inicial inválido: {p0}',
+    'dl.ana_cir.t08': 'INVALID_SEQ_CIRCUIT: discrepancia circuito vs FSM en ciclo {p0}',
+}
+registrar(TEXTOS)
+
+
 
 @dataclass(frozen=True)
 class FilaTransicion:
@@ -86,7 +101,7 @@ def _ecuacion_proximo_estado(reg: C.Registro) -> BoolExpr:
     if t == "SR":
         s, r = reg.pines["S"], reg.pines["R"]
         return Or((s, And((Not(r), q))))
-    raise ValidationError(f"INVALID_SEQ_CIRCUIT: tipo de biestable no soportado: {t}")
+    raise ValidationError(_m("dl.ana_cir.t01", p0=str(t)))
 
 
 def _bits_str(valores: Sequence[int]) -> str:
@@ -142,16 +157,16 @@ def analizar_circuito_secuencial(circ: C.CircuitoSecuencial) -> AnalisisSecuenci
         prox_simb = _bits_str([int(evaluate(eq, env_v)) for _nom, eq in prox_eqs])
         if prox_simb != fila.siguiente:
             raise ValidationError(
-                f"INVALID_SEQ_CIRCUIT: inconsistencia Q+ en estado {fila.estado}, entrada {fila.entrada}"
+                _m("dl.ana_cir.t02", p0=str(fila.estado), p1=str(fila.entrada))
             )
 
     alc = tuple(sorted(F.alcanzables(maquina)))
     inalc = tuple(sorted(set(maquina.estados) - set(alc)))
     pasos = (
-        f"1. Ecuaciones de excitación extraídas ({len(exc_eqs)} pines).",
-        f"2. Ecuaciones de próximo estado Q+ derivadas ({len(prox_eqs)} registros) y verificadas fila a fila.",
-        f"3. Tabla de transición construida ({len(filas)} filas).",
-        f"4. FSM extraída de tipo {maquina.tipo.upper()} ({len(alc)} estados alcanzables, {len(inalc)} inalcanzables).",
+        _m("dl.ana_cir.t03", p0=str(len(exc_eqs))),
+        _m("dl.ana_cir.t04", p0=str(len(prox_eqs))),
+        _m("dl.ana_cir.t05", p0=str(len(filas))),
+        _m("dl.ana_cir.t06", p0=str(maquina.tipo.upper()), p1=str(len(alc)), p2=str(len(inalc))),
     )
     return AnalisisSecuencial(
         ecuaciones_excitacion=tuple(exc_eqs),
@@ -177,7 +192,7 @@ def cronograma_verificado(
     maquina = analisis.fsm
     ini = estado_inicial if estado_inicial is not None else _bits_str([r.inicial for r in circ.registros])
     if ini not in maquina.estados:
-        raise ValidationError(f"INVALID_SEQ_CIRCUIT: estado inicial inválido: {ini!r}")
+        raise ValidationError(_m("dl.ana_cir.t07", p0=repr(ini)))
 
     # Camino 1: simulación directa del circuito
     estado_act = {r.nombre: int(ch) for r, ch in zip(circ.registros, ini)}
@@ -210,7 +225,7 @@ def cronograma_verificado(
         sal_fsm = format(int(pf.salida), f"0{n_sal}b") if n_sal else ""
         if pc.estado != pf.estado or pc.siguiente != pf.siguiente or sal_circ != sal_fsm:
             raise ValidationError(
-                f"INVALID_SEQ_CIRCUIT: discrepancia circuito vs FSM en ciclo {pc.ciclo}"
+                _m("dl.ana_cir.t08", p0=str(pc.ciclo))
             )
     return tuple(pasos_circ)
 

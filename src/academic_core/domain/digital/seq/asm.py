@@ -19,6 +19,27 @@ from itertools import product
 from academic_core.domain.digital.seq import fsm as F
 from academic_core.errors import ValidationError
 
+from academic_core.domain.digital.mensajes import m as _m, registrar
+
+TEXTOS = {
+    'dl.asm.t01': 'INVALID_ASM: estado desconocido: {p0}',
+    'dl.asm.t02': 'INVALID_ASM: ninguna rama coincide en {p0} para {p1}',
+    'dl.asm.t03': 'INVALID_ASM: entrada inválida en ciclo {p0}',
+    'dl.asm.t04': 'INVALID_ASM: estado inicial {p0} no está en bloques',
+    'dl.asm.t05': 'INVALID_ASM: estado siguiente desconocido: {p0}',
+    'dl.asm.t06': 'INVALID_ASM: bits debe estar entre 1 y 16',
+    'dl.asm.t07': 'INVALID_ASM: operandos fuera de [0, {p0}]',
+    'dl.asm.t08': 'cargar M, Q, A=0, cnt=N',
+    'dl.asm.t09': 'Q[0]=1 -> A=A+M; desplazar (A,Q)>>1; cnt--',
+    'dl.asm.t10': 'Q[0]=0 -> desplazar (A,Q)>>1; cnt--',
+    'dl.asm.t11': 'INVALID_ASM: palabra o bits fuera de rango',
+    'dl.asm.t12': 'INVALID_ASM: discrepancia en contador de unos',
+    'dl.asm.t13': 'INVALID_ASM: dirección inicial de microprograma inexistente: {p0}',
+    'dl.asm.t14': 'INVALID_ASM: salto a dirección inexistente: {p0}',
+}
+registrar(TEXTOS)
+
+
 
 @dataclass(frozen=True)
 class RamaASM:
@@ -55,7 +76,7 @@ class CartaASM:
         for b in self.bloques:
             if b.estado == estado:
                 return b
-        raise ValidationError(f"INVALID_ASM: estado desconocido: {estado!r}")
+        raise ValidationError(_m("dl.asm.t01", p0=repr(estado)))
 
 
 @dataclass(frozen=True)
@@ -72,7 +93,7 @@ def _evaluar_bloque(bloque: BloqueASM, ent: Mapping[str, int]) -> tuple[tuple[st
         if all(ent[k] == v for k, v in rama.condicion):
             activas = tuple(sorted(set(bloque.salidas_moore) | set(rama.salidas_condicionales)))
             return activas, rama.siguiente
-    raise ValidationError(f"INVALID_ASM: ninguna rama coincide en {bloque.estado} para {dict(ent)}")
+    raise ValidationError(_m("dl.asm.t02", p0=str(bloque.estado), p1=str(dict(ent))))
 
 
 def simular_asm(carta: CartaASM, secuencia: Sequence[Mapping[str, int]]) -> tuple[PasoASM, ...]:
@@ -81,7 +102,7 @@ def simular_asm(carta: CartaASM, secuencia: Sequence[Mapping[str, int]]) -> tupl
     traza: list[PasoASM] = []
     for idx, ent in enumerate(secuencia):
         if any(e not in ent or ent[e] not in (0, 1) for e in carta.entradas):
-            raise ValidationError(f"INVALID_ASM: entrada inválida en ciclo {idx}")
+            raise ValidationError(_m("dl.asm.t03", p0=str(idx)))
         bl = carta.bloque(estado)
         activas, sig = _evaluar_bloque(bl, ent)
         traza.append(PasoASM(idx, estado, tuple((e, int(ent[e])) for e in carta.entradas), activas, sig))
@@ -93,7 +114,7 @@ def asm_a_fsm(carta: CartaASM) -> F.FSM:
     """Convierte una carta ASM en una :class:`FSM` (Moore si no hay salidas condicionales)."""
     estados = tuple(b.estado for b in carta.bloques)
     if carta.inicial not in estados:
-        raise ValidationError(f"INVALID_ASM: estado inicial {carta.inicial!r} no está en bloques")
+        raise ValidationError(_m("dl.asm.t04", p0=repr(carta.inicial)))
     n_ent = len(carta.entradas)
     es_mealy = any(r.salidas_condicionales for b in carta.bloques for r in b.ramas)
     siguiente: dict[tuple[str, int], str] = {}
@@ -107,7 +128,7 @@ def asm_a_fsm(carta: CartaASM) -> F.FSM:
                 cod = (cod << 1) | bit
             activas, sig = _evaluar_bloque(b, ent)
             if sig not in estados:
-                raise ValidationError(f"INVALID_ASM: estado siguiente desconocido: {sig!r}")
+                raise ValidationError(_m("dl.asm.t05", p0=repr(sig)))
             siguiente[(b.estado, cod)] = sig
             sal_str = "".join("1" if s in activas else "0" for s in carta.salidas)
             if es_mealy:
@@ -166,10 +187,10 @@ class ResultadoMultiplicador:
 def multiplicador_sumas_desplazamientos(multiplicando: int, multiplicador: int, *, bits: int = 4) -> ResultadoMultiplicador:
     """Multiplicador sin signo por sumas y desplazamientos (unidad de control ASM + datapath)."""
     if bits < 1 or bits > 16:
-        raise ValidationError("INVALID_ASM: bits debe estar entre 1 y 16")
+        raise ValidationError(_m("dl.asm.t06"))
     limite = (1 << bits) - 1
     if not (0 <= multiplicando <= limite and 0 <= multiplicador <= limite):
-        raise ValidationError(f"INVALID_ASM: operandos fuera de [0, {limite}]")
+        raise ValidationError(_m("dl.asm.t07", p0=str(limite)))
 
     a_reg = 0
     q_reg = multiplicador
@@ -181,7 +202,7 @@ def multiplicador_sumas_desplazamientos(multiplicando: int, multiplicador: int, 
 
     while True:
         if estado == "INIT":
-            traza.append(PasoMultiplicador(ciclo, estado, a_reg, q_reg, m_reg, cnt, "cargar M, Q, A=0, cnt=N"))
+            traza.append(PasoMultiplicador(ciclo, estado, a_reg, q_reg, m_reg, cnt, _m("dl.asm.t08")))
             estado = "TEST"
         elif estado == "TEST":
             if cnt == 0:
@@ -189,9 +210,9 @@ def multiplicador_sumas_desplazamientos(multiplicando: int, multiplicador: int, 
                 break
             if q_reg & 1:
                 a_reg += m_reg
-                op = "Q[0]=1 -> A=A+M; desplazar (A,Q)>>1; cnt--"
+                op = _m("dl.asm.t09")
             else:
-                op = "Q[0]=0 -> desplazar (A,Q)>>1; cnt--"
+                op = _m("dl.asm.t10")
             combinado = ((a_reg << bits) | q_reg) >> 1
             a_reg = combinado >> bits
             q_reg = combinado & limite
@@ -207,7 +228,7 @@ def multiplicador_sumas_desplazamientos(multiplicando: int, multiplicador: int, 
 def contador_de_unos_asm(palabra: int, *, bits: int = 8) -> tuple[int, tuple[tuple[int, str, int, int], ...]]:
     """Contador de unos (ASM + datapath): devuelve ``(cuenta, traza)`` verificado."""
     if bits < 1 or bits > 32 or not (0 <= palabra < (1 << bits)):
-        raise ValidationError("INVALID_ASM: palabra o bits fuera de rango")
+        raise ValidationError(_m("dl.asm.t11"))
     reg = palabra
     cuenta = 0
     traza: list[tuple[int, str, int, int]] = []
@@ -222,7 +243,7 @@ def contador_de_unos_asm(palabra: int, *, bits: int = 8) -> tuple[int, tuple[tup
         ciclo += 1
     traza.append((ciclo, "DONE", 0, cuenta))
     if cuenta != palabra.bit_count():
-        raise ValidationError("INVALID_ASM: discrepancia en contador de unos")
+        raise ValidationError(_m("dl.asm.t12"))
     return cuenta, tuple(traza)
 
 
@@ -255,7 +276,7 @@ def ejecutar_microprograma(
     """Ejecuta un secuenciador microprogramado paso a paso."""
     tabla = {m.direccion: m for m in memoria}
     if inicio not in tabla:
-        raise ValidationError(f"INVALID_ASM: dirección inicial de microprograma inexistente: {inicio}")
+        raise ValidationError(_m("dl.asm.t13", p0=str(inicio)))
     car = inicio
     traza: list[PasoMicroprograma] = []
     for ciclo in range(max_ciclos):
@@ -266,7 +287,7 @@ def ejecutar_microprograma(
         if sig == car and "HALT" in mi.micro_ops:
             break
         if sig not in tabla:
-            raise ValidationError(f"INVALID_ASM: salto a dirección inexistente: {sig}")
+            raise ValidationError(_m("dl.asm.t14", p0=str(sig)))
         car = sig
     return tuple(traza)
 

@@ -13,6 +13,18 @@ from decimal import Decimal
 
 from academic_core.errors import ValidationError
 
+from academic_core.domain.digital.mensajes import m as _m, registrar
+
+TEXTOS = {
+    'dl.jer_mem.t01': 'INVALID_CACHE: tamaños o asociatividad inválidos',
+    'dl.jer_mem.t02': 'INVALID_CACHE: configuración de líneas/conjuntos incompatible',
+    'dl.jer_mem.t03': 'INVALID_CACHE: número de conjuntos debe ser potencia de 2',
+    'dl.jer_mem.t04': 'INVALID_VM: tam_pagina_bytes potencia de 2 y tam_tlb >= 1 requeridos',
+    'dl.jer_mem.t05': 'INVALID_IO: ciclos_cambio_contexto debe ser >= 0',
+}
+registrar(TEXTOS)
+
+
 
 @dataclass(frozen=True)
 class ResultadoCache:
@@ -54,13 +66,13 @@ def simular_cache(
 ) -> ResultadoCache:
     """Simula caché directa (asoc=1), asociativa por conjuntos o totalmente asociativa (LRU)."""
     if tam_linea_bytes < 1 or tam_cache_bytes < tam_linea_bytes or asociatividad < 1:
-        raise ValidationError("INVALID_CACHE: tamaños o asociatividad inválidos")
+        raise ValidationError(_m("dl.jer_mem.t01"))
     n_lineas = tam_cache_bytes // tam_linea_bytes
     if n_lineas % asociatividad != 0 or (tam_linea_bytes & (tam_linea_bytes - 1)) != 0:
-        raise ValidationError("INVALID_CACHE: configuración de líneas/conjuntos incompatible")
+        raise ValidationError(_m("dl.jer_mem.t02"))
     n_conjuntos = n_lineas // asociatividad
     if (n_conjuntos & (n_conjuntos - 1)) != 0:
-        raise ValidationError("INVALID_CACHE: número de conjuntos debe ser potencia de 2")
+        raise ValidationError(_m("dl.jer_mem.t03"))
 
     conjuntos: list[list[int]] = [[] for _ in range(n_conjuntos)]
     aciertos = 0
@@ -97,7 +109,7 @@ def simular_memoria_virtual(
 ) -> ResultadoMemoriaVirtual:
     """Simula traducción de direcciones virtuales con TLB (FIFO) y tabla de páginas."""
     if tam_pagina_bytes < 1 or (tam_pagina_bytes & (tam_pagina_bytes - 1)) != 0 or tam_tlb < 1:
-        raise ValidationError("INVALID_VM: tam_pagina_bytes potencia de 2 y tam_tlb >= 1 requeridos")
+        raise ValidationError(_m("dl.jer_mem.t04"))
     tlb: deque[tuple[int, int]] = deque(maxlen=tam_tlb)
     hits_tlb = 0
     misses_tlb = 0
@@ -135,7 +147,7 @@ def simular_interrupciones(
     Una ISR no se corta. Al quedar libre la CPU entra, de las que esperan, la más prioritaria, aunque otra haya llegado antes;
     con la misma prioridad, la de menor número."""
     if ciclos_cambio_contexto < 0:
-        raise ValidationError("INVALID_IO: ciclos_cambio_contexto debe ser >= 0")
+        raise ValidationError(_m("dl.jer_mem.t05"))
     ordenadas = sorted(peticiones, key=lambda p: (p[0], p[2], p[1]))
     inicio: dict[int, int] = {}
     esperan = [k for k, p in enumerate(ordenadas) if (mascara_habilitadas >> p[1]) & 1]

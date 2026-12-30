@@ -20,6 +20,33 @@ from academic_core.domain.digital.msi_diseno import sintetizar_con_mux
 from academic_core.domain.digital.temporizacion_avanzada import analizar_camino_sincrono
 from academic_core.errors import ValidationError
 
+from academic_core.domain.digital.mensajes import m as _m, registrar
+
+TEXTOS = {
+    'dl.ej_graf.t01': 'INVALID_GRADER: tolerancia_tiempo no puede ser negativa',
+    'dl.ej_graf.t02': 'Falta evento en señal {p0} en t={p1} (valor esperado {p2})',
+    'dl.ej_graf.t03': 'Señal {p0} en t={p1}: valor {p2} != esperado {p3}',
+    'dl.ej_graf.t04': 'Evento sobrante en señal {p0} en t={p1} ({p2})',
+    'dl.ej_graf.t05': 'INVALID_EXERCISE: tema debe estar en {p0}',
+    'dl.ej_graf.t06': 'Calcula los márgenes de ruido NM_H y NM_L para la familia {p0}.',
+    'dl.ej_graf.t07': 'Gráfica de niveles lógicos y valores de NM_H y NM_L.',
+    'dl.ej_graf.t08': 'Cálculo exacto Decimal en domain.digital.cmos.margenes_ruido.',
+    'dl.ej_graf.t09': 'Implementa F(A,B,C) con máscara {p0} usando un MUX 4:1 con control (A,B).',
+    'dl.ej_graf.t10': 'Entradas I0..I3 del MUX y tabla/cronograma de salida F.',
+    'dl.ej_graf.t11': 'Verificación exhaustiva sobre las 8 combinaciones en msi_diseno.sintetizar_con_mux.',
+    'dl.ej_graf.t12': 'Comprueba setup y hold para T={p0} ns con t_log_max={p1} ns.',
+    'dl.ej_graf.t13': 'Holgura de setup, holgura de hold y cronograma del camino crítico.',
+    'dl.ej_graf.t14': 'T_min = 2 + {p0} + 1 = {p1} ns.',
+    'dl.ej_graf.t15': 'Holgura setup = {p0} ns; holgura hold = {p1} ns.',
+    'dl.ej_graf.t16': 'Análisis exacto Decimal en temporizacion_avanzada.analizar_camino_sincrono.',
+    'dl.ej_graf.t17': 'Traza la potencia dinámica P_din(f) para V_DD={p0} V, C=10 pF, α=0,5.',
+    'dl.ej_graf.t18': 'Curva P_din frente a frecuencia en 10, 20, 50 y 100 MHz.',
+    'dl.ej_graf.t19': 'f={p0} Hz -> P_din={p1} W.',
+    'dl.ej_graf.t20': 'Cálculo exacto Decimal en cmos.potencia_cmos.',
+}
+registrar(TEXTOS)
+
+
 TEMAS_VALIDOS = (1, 2, 3, 4)
 
 
@@ -66,7 +93,7 @@ def corregir_grafica_por_eventos(
     """Corrige una gráfica del alumno por comparación de eventos con tolerancia configurable."""
     tol = Decimal(str(tolerancia_tiempo))
     if tol < 0:
-        raise ValidationError("INVALID_GRADER: tolerancia_tiempo no puede ser negativa")
+        raise ValidationError(_m("dl.ej_graf.t01"))
 
     esp = sorted(esperada, key=lambda e: (e.senal, e.instante, e.valor))
     alu = list(sorted(alumno, key=lambda e: (e.senal, e.instante, e.valor)))
@@ -86,21 +113,21 @@ def corregir_grafica_por_eventos(
         if match_idx is None:
             faltantes.append(ev)
             discrepancias.append(
-                f"Falta evento en señal {ev.senal} en t={ev.instante} (valor esperado {ev.valor})"
+                _m("dl.ej_graf.t02", p0=str(ev.senal), p1=str(ev.instante), p2=str(ev.valor))
             )
             continue
         usados.add(match_idx)
         cand = alu[match_idx]
         if cand.valor != ev.valor:
             discrepancias.append(
-                f"Señal {ev.senal} en t={cand.instante}: valor {cand.valor!r} != esperado {ev.valor!r}"
+                _m("dl.ej_graf.t03", p0=str(ev.senal), p1=str(cand.instante), p2=repr(cand.valor), p3=repr(ev.valor))
             )
         else:
             coinc += 1
 
     sobrantes = tuple(alu[i] for i in range(len(alu)) if i not in usados)
     for s in sobrantes:
-        discrepancias.append(f"Evento sobrante en señal {s.senal} en t={s.instante} ({s.valor})")
+        discrepancias.append(_m("dl.ej_graf.t04", p0=str(s.senal), p1=str(s.instante), p2=str(s.valor)))
 
     return ResultadoCorreccionGrafica(
         correcto=(len(discrepancias) == 0),
@@ -115,7 +142,7 @@ def corregir_grafica_por_eventos(
 def generar_ejercicio_tema(tema: int, semilla: int) -> EjercicioConGrafica:
     """Genera un ejercicio determinista para el tema indicado (§22.9, temas 1 a 4)."""
     if tema not in TEMAS_VALIDOS:
-        raise ValidationError(f"INVALID_EXERCISE: tema debe estar en {TEMAS_VALIDOS}")
+        raise ValidationError(_m("dl.ej_graf.t05", p0=str(TEMAS_VALIDOS)))
     rng = random.Random(semilla)
 
     if tema == 1:
@@ -132,16 +159,16 @@ def generar_ejercicio_tema(tema: int, semilla: int) -> EjercicioConGrafica:
             tema=1,
             competencias=("CE14",),
             semilla=semilla,
-            enunciado=f"Calcula los márgenes de ruido NM_H y NM_L para la familia {fam.nombre}.",
+            enunciado=_m("dl.ej_graf.t06", p0=str(fam.nombre)),
             datos=(("V_OL", str(fam.v_ol)), ("V_IL", str(fam.v_il)),
                    ("V_IH", str(fam.v_ih)), ("V_OH", str(fam.v_oh))),
-            entregable="Gráfica de niveles lógicos y valores de NM_H y NM_L.",
+            entregable=_m("dl.ej_graf.t07"),
             solucion_pasos=(
                 f"NM_H = V_OH - V_IH = {fam.v_oh} - {fam.v_ih} = {m.nm_h} V.",
                 f"NM_L = V_IL - V_OL = {fam.v_il} - {fam.v_ol} = {m.nm_l} V.",
             ),
             grafica_esperada=grafica,
-            verificacion="Cálculo exacto Decimal en domain.digital.cmos.margenes_ruido.",
+            verificacion=_m("dl.ej_graf.t08"),
         )
 
     if tema == 2:
@@ -156,12 +183,12 @@ def generar_ejercicio_tema(tema: int, semilla: int) -> EjercicioConGrafica:
             tema=2,
             competencias=("CE14", "CE15"),
             semilla=semilla,
-            enunciado=f"Implementa F(A,B,C) con máscara {mask} usando un MUX 4:1 con control (A,B).",
+            enunciado=_m("dl.ej_graf.t09", p0=str(mask)),
             datos=(("variables", "A,B,C"), ("control", "A,B"), ("mascara", str(mask))),
-            entregable="Entradas I0..I3 del MUX y tabla/cronograma de salida F.",
+            entregable=_m("dl.ej_graf.t10"),
             solucion_pasos=mux.pasos,
             grafica_esperada=grafica,
-            verificacion="Verificación exhaustiva sobre las 8 combinaciones en msi_diseno.sintetizar_con_mux.",
+            verificacion=_m("dl.ej_graf.t11"),
         )
 
     if tema == 3:
@@ -178,15 +205,15 @@ def generar_ejercicio_tema(tema: int, semilla: int) -> EjercicioConGrafica:
             tema=3,
             competencias=("CE15", "CE25"),
             semilla=semilla,
-            enunciado=f"Comprueba setup y hold para T={t_per} ns con t_log_max={t_log} ns.",
+            enunciado=_m("dl.ej_graf.t12", p0=str(t_per), p1=str(t_log)),
             datos=(("T", str(t_per)), ("t_cq_max", "2"), ("t_log_max", str(t_log)), ("t_su", "1")),
-            entregable="Holgura de setup, holgura de hold y cronograma del camino crítico.",
+            entregable=_m("dl.ej_graf.t13"),
             solucion_pasos=(
-                f"T_min = 2 + {t_log} + 1 = {an.t_min} ns.",
-                f"Holgura setup = {an.holgura_setup} ns; holgura hold = {an.holgura_hold} ns.",
+                _m("dl.ej_graf.t14", p0=str(t_log), p1=str(an.t_min)),
+                _m("dl.ej_graf.t15", p0=str(an.holgura_setup), p1=str(an.holgura_hold)),
             ),
             grafica_esperada=grafica,
-            verificacion="Análisis exacto Decimal en temporizacion_avanzada.analizar_camino_sincrono.",
+            verificacion=_m("dl.ej_graf.t16"),
         )
 
     # Tema 4: curva potencia CMOS frente a frecuencia
@@ -201,12 +228,12 @@ def generar_ejercicio_tema(tema: int, semilla: int) -> EjercicioConGrafica:
         tema=4,
         competencias=("CE14", "CE25"),
         semilla=semilla,
-        enunciado=f"Traza la potencia dinámica P_din(f) para V_DD={vdd} V, C=10 pF, α=0,5.",
+        enunciado=_m("dl.ej_graf.t17", p0=str(vdd)),
         datos=(("V_DD", str(vdd)), ("C", "10e-12"), ("alpha", "0.5")),
-        entregable="Curva P_din frente a frecuencia en 10, 20, 50 y 100 MHz.",
+        entregable=_m("dl.ej_graf.t18"),
         solucion_pasos=tuple(
-            f"f={ev.instante} Hz -> P_din={ev.valor} W." for ev in grafica
+            _m("dl.ej_graf.t19", p0=str(ev.instante), p1=str(ev.valor)) for ev in grafica
         ),
         grafica_esperada=grafica,
-        verificacion="Cálculo exacto Decimal en cmos.potencia_cmos.",
+        verificacion=_m("dl.ej_graf.t20"),
     )
