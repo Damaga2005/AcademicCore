@@ -25,6 +25,7 @@ from academic_core.application.exam_solver import ExamSolution, solve_exam, spli
 from academic_core.application.exam_verification_tools import check_physical_bounds
 
 from .qml_bridge import Bridge
+from .save_file import save as _save_file
 
 _DOMAINS = (
     {"id": "auto", "text": "Automático"},
@@ -958,7 +959,7 @@ class ExamSolverBridge(Bridge):
             elif kind == "py":
                 export_solution_python_script(self._last_solution, dest_path, statement=self._text)
             elif kind == "slides":
-                Path(dest_path).write_text(solution_to_slides_markdown(self._last_solution, statement=self._text), encoding="utf-8")
+                _save_file(dest_path, solution_to_slides_markdown(self._last_solution, statement=self._text))
             else:
                 return False
             self._msg = f"Exportado correctamente en {Path(dest_path).name}."

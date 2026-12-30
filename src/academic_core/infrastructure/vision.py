@@ -346,7 +346,7 @@ def texto_documento_con_confianza(
     try:
         cv2, np = _cv()
         gris = cargar(payload)
-    except VisionNoDisponible:
+    except (VisionNoDisponible, InfrastructureError):
         txt, conf, bajas = _ocr_tsv(ruta_tess, payload, idiomas, tiempo)
         return ResultadoOCR(txt, conf, bajas, "sin_opencv", 0.0)
 
