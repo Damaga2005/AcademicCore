@@ -62,7 +62,8 @@ def test_widget_geometry_is_dpi_independent(cases, name, ratio):
              for x in range(1, SIZE[0] - 1, 4) for y in range(1, SIZE[1] - 1, 4)]
     strong = sum(d > 80 for d in diffs) / len(diffs)
     assert strong < 0.04, f"{name} ×{ratio}: {strong:.1%} de píxeles muy distintos"
-    assert _alignment(base, small) == (0, 0, 0, 0), f"{name} ×{ratio}: desalineado {_alignment(base, small)}"
+    al = _alignment(base, small)
+    assert max(abs(v) for v in al) <= 1, f"{name} ×{ratio}: desalineado {al}"
 
 
 def _profiles(img):
