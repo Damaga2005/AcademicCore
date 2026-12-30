@@ -220,16 +220,20 @@ class LibraryService:
         self._save(replace(self.file(subject_id, resource_id), questions=questions))
 
     def read_questions(self, resource_id: str) -> list[L.Question]:
-        """Los apartados que parece tener el PDF, para revisarlos. Heurística (``domain/statement.py``) + respaldo OCR CPU."""
+        """Los apartados que parece tener el PDF o imagen, para revisarlos. Heurística (``domain/statement.py``) + respaldo OCR CPU."""
         from academic_core.pdf.engine import NativePDFBackend, PDFError
         raw = self.content(resource_id)
-        try:
-            pages = NativePDFBackend().extract_layout(raw)
-        except PDFError:
-            raise FormError("El PDF no se pudo leer: añade los apartados a mano") from None
-        if not any(p.strip() for p in pages):
-            # Respaldo OCR rápido en CPU (tessdata_fast) para exámenes PDF escaneados
-            pages = self._ocr_pdf_pages(raw)
+        is_image = raw[:4] in (b"\x89PNG", b"\xff\xd8\xff\xe0", b"\xff\xd8\xff\xe1", b"\xff\xd8\xff\xdb") or raw[:3] == b"\xff\xd8\xff" or (raw[:4] == b"RIFF" and raw[8:12] == b"WEBP")
+        if is_image:
+            pages = self._ocr_image_bytes(raw)
+        else:
+            try:
+                pages = NativePDFBackend().extract_layout(raw)
+            except PDFError:
+                raise FormError("El PDF no se pudo leer: añade los apartados a mano") from None
+            if not any(p.strip() for p in pages):
+                # Respaldo OCR rápido en CPU (tessdata_fast) para exámenes PDF escaneados
+                pages = self._ocr_pdf_pages(raw)
         if not any(p.strip() for p in pages):
             raise FormError("El PDF no tiene texto (parece escaneado): añade los apartados a mano")
         flat, out, seen = [L.words(p) for p in pages], [], set()
@@ -243,6 +247,16 @@ class LibraryService:
         if not out:
             raise FormError("No he encontrado apartados numerados: añádelos a mano")
         return out
+
+    @staticmethod
+    def _ocr_image_bytes(raw: bytes) -> list[str]:
+        """Extrae texto de una foto de examen (PNG/JPG/WEBP) en CPU vía Tesseract fast."""
+        try:
+            from academic_core.infrastructure import vision
+            txt = vision.texto_documento(raw) or ""
+            return [txt.strip()] if txt.strip() else []
+        except Exception:  # noqa: BLE001
+            return []
 
     @staticmethod
     def _ocr_pdf_pages(raw: bytes, max_pages: int = 8) -> list[str]:

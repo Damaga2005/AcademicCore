@@ -61,6 +61,7 @@ PageFlick {
                             spacing: 10
                             AcButton { objectName: "partLab"; visible: part.q.route !== ""; small: true; kind: "primary"; text: part.q.tool + " ›"; Accessible.name: "Abrir " + part.q.tool; onClicked: { const to = part.q.route; shelf.close(); nav.go(to) } }
                             AcButton { objectName: "sendPartToLab"; visible: part.q.route === "" && part.q.text !== ""; small: true; text: "Al laboratorio ›"; Accessible.name: "Enviar el apartado " + part.q.number + " al laboratorio"; onClicked: { const hit = shelf.sendPartToLab(part.q.text); if (hit && hit.route) shelf.close() } }
+                            AcLink { objectName: "solvePartStepByStep"; visible: part.q.text !== "" && typeof examsolver !== "undefined"; size: 12; topPadding: 4; text: "Paso a paso ›"; onClicked: { const txt = part.q.text; shelf.close(); nav.go("labs/exam"); examsolver.solve(txt, "auto") } }
                             AcLink { objectName: "showOfficial"; visible: part.q.official !== ""; size: 12; topPadding: 4; text: (part.open ? "ocultar" : "ver") + " solución oficial"; onClicked: part.open = !part.open }
                         }
                         Rectangle {
@@ -85,6 +86,20 @@ PageFlick {
                 spacing: 8
                 AcButton { objectName: "addPart"; small: true; text: "+ Apartado"; onClicked: form.start(-1) }
                 AcButton { objectName: "readParts"; visible: shelf.questions.length === 0; small: true; text: "Buscarlos en el PDF"; onClicked: { const found = shelf.readQuestions(); if (found) { proposal.message = found; proposal.open() } } }
+                AcButton {
+                    objectName: "solveWholeExam"
+                    visible: shelf.questions.length > 0 && typeof examsolver !== "undefined"
+                    small: true
+                    kind: "primary"
+                    text: "Resolver examen completo ›"
+                    onClicked: {
+                        const lines = shelf.questions.map((q, i) => (q.number ? q.number + ") " : String.fromCharCode(97 + i) + ") ") + (q.text || ""))
+                        const full = lines.join("\n")
+                        shelf.close()
+                        nav.go("labs/exam")
+                        examsolver.solve(full, "auto")
+                    }
+                }
             }
         }
 
