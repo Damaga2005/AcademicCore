@@ -34,15 +34,18 @@ Rectangle {
         Keys.onReturnPressed: clicked()
         readonly property color tint: modelData.active ? Theme.accent_text : Theme.secondary
         contentItem: Column {
+            width: item.availableWidth
             spacing: 4
             AcIcon { anchors.horizontalCenter: parent.horizontalCenter; size: 20; path: item.modelData.icon; color: item.tint }
             AcText {
-                width: parent.width
+                width: item.availableWidth
                 horizontalAlignment: Text.AlignHCenter
                 elide: Text.ElideRight
                 text: item.text
                 color: item.tint
-                font.pixelSize: item.text.length > 9 ? 9 : 11
+                font.pixelSize: 11
+                fontSizeMode: Text.HorizontalFit
+                minimumPixelSize: 8
                 font.weight: item.modelData.active ? Font.DemiBold : Font.Normal
             }
         }
