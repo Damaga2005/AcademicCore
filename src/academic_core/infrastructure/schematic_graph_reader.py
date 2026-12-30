@@ -243,8 +243,70 @@ def _build_canonical_symbol_templates(cv2, np) -> dict[str, list]:
     return out
 
 
+def _order_quad_points(pts, np):
+    """Ordena 4 vértices en sentido horario: (sup-izq, sup-der, inf-der, inf-izq)."""
+    rect = np.zeros((4, 2), dtype=np.float32)
+    s = pts.sum(axis=1)
+    rect[0] = pts[int(np.argmin(s))]
+    rect[2] = pts[int(np.argmax(s))]
+    diff = np.diff(pts, axis=1).reshape(-1)
+    rect[1] = pts[int(np.argmin(diff))]
+    rect[3] = pts[int(np.argmax(diff))]
+    return rect
+
+
+def _rectify_perspective_quad(gris, cv2, np):
+    """Rectifica perspectiva 3D (escorzo) si se detecta un cuadrilátero de hoja/marco no ortogonal (>= 30 % del área)."""
+    h, w = gris.shape[:2]
+    edges = cv2.Canny(cv2.GaussianBlur(gris, (5, 5), 0), 40, 140)
+    edges = cv2.dilate(edges, cv2.getStructuringElement(cv2.MORPH_RECT, (3, 3)), iterations=1)
+    contours, _ = cv2.findContours(edges, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    if not contours:
+        return gris, False
+    cnt = max(contours, key=cv2.contourArea)
+    area = float(cv2.contourArea(cnt))
+    if area < 0.25 * h * w:
+        return gris, False
+    perim = float(cv2.arcLength(cnt, True))
+    approx = cv2.approxPolyDP(cnt, 0.03 * perim, True)
+    if len(approx) != 4 or not cv2.isContourConvex(approx):
+        return gris, False
+    pts = _order_quad_points(approx.reshape(4, 2).astype(np.float32), np)
+    # Comprobar si realmente hay perspectiva no rectangular (diferencia entre lados opuestos >= 6 %)
+    top_w = float(np.linalg.norm(pts[1] - pts[0]))
+    bot_w = float(np.linalg.norm(pts[2] - pts[3]))
+    left_h = float(np.linalg.norm(pts[3] - pts[0]))
+    right_h = float(np.linalg.norm(pts[2] - pts[1]))
+    if min(top_w, bot_w, left_h, right_h) < 40:
+        return gris, False
+    w_ratio = abs(top_w - bot_w) / max(top_w, bot_w)
+    h_ratio = abs(left_h - right_h) / max(left_h, right_h)
+    if max(w_ratio, h_ratio) < 0.06:
+        return gris, False
+    dst_w = max(80, int(round(max(top_w, bot_w))))
+    dst_h = max(80, int(round(max(left_h, right_h))))
+    dst = np.array([[0, 0], [dst_w - 1, 0], [dst_w - 1, dst_h - 1], [0, dst_h - 1]], dtype=np.float32)
+    mat = cv2.getPerspectiveTransform(pts, dst)
+    warped = cv2.warpPerspective(gris, mat, (dst_w, dst_h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=255)
+    return warped, True
+
+
+def _assess_and_sharpen_blur(gris, cv2) -> tuple[object, float, bool]:
+    """Evalúa nitidez por varianza Laplaciana; aplica unsharp mask si hay borrosidad media, y marca borrosidad severa."""
+    lap_var = float(cv2.Laplacian(gris, cv2.CV_64F).var())
+    if lap_var < 12.0:
+        return gris, round(lap_var, 1), True
+    if lap_var < 120.0:
+        blur = cv2.GaussianBlur(gris, (0, 0), 1.5)
+        sharp = cv2.addWeighted(gris, 1.55, blur, -0.55, 0)
+        return sharp, round(lap_var, 1), False
+    return gris, round(lap_var, 1), False
+
+
 def _preprocess_and_deskew(gris, cv2, np) -> tuple[object, object, float]:
-    """Aplana iluminación irregular (sombras de foto) y corrige inclinación leve (±8°) por líneas Hough."""
+    """Rectifica perspectiva 3D, restaura nitidez leve, aplana sombras y corrige inclinación (±45°) por Hough."""
+    gris, _rectified = _rectify_perspective_quad(gris, cv2, np)
+    gris, _lap_var, _severe_blur = _assess_and_sharpen_blur(gris, cv2)
     h, w = gris.shape[:2]
     # 1) Aplanamiento de fondo solo si hay gradiente de iluminación real (no degrada capturas digitales limpias)
     k = max(31, (min(h, w) // 8) | 1)

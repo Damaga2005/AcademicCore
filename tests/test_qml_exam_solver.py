@@ -269,6 +269,19 @@ def test_schematic_graph_reader_wire_nets_and_overlay():
     _c18, _b18, deg18 = _preprocess_and_deskew(tilted_18, cv2, np)
     assert 15.0 <= abs(deg18) <= 21.0, f"Deskew esperado ~18°, obtenido {deg18}"
 
+    # 8. Rectificación de perspectiva 3D (escorzo) + detección/restauración de borrosidad
+    from academic_core.infrastructure.schematic_graph_reader import _assess_and_sharpen_blur, _rectify_perspective_quad
+
+    sheet = np.full((300, 420), 40, dtype=np.uint8)
+    quad_pts = np.array([[70, 40], [350, 55], [395, 265], [25, 250]], dtype=np.int32)
+    cv2.fillConvexPoly(sheet, quad_pts, 245)
+    warped_sheet, did_rect = _rectify_perspective_quad(sheet, cv2, np)
+    assert did_rect is True and warped_sheet.shape[0] >= 150 and warped_sheet.shape[1] >= 250
+
+    blurry = cv2.GaussianBlur(tilted, (25, 25), 0)
+    _sh, lap_v, is_severe = _assess_and_sharpen_blur(blurry, cv2)
+    assert is_severe is True and lap_v < 12.0
+
 
 def test_exam_solver_unit_aware_check_and_archive_to_library_and_project(core, qapp):
     from academic_core.ui.qml_exam_solver import ExamSolverBridge
