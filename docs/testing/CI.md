@@ -9,13 +9,13 @@
 ```text
 checkout -> setup Python (cache pip lock + oracles) -> pip install -r requirements-lock.txt -r requirements-test-oracles.txt
   -> pip install -e . --no-deps -> python -m compileall -q src
-  -> python tools/pytest_shard.py --mode all (4 shards) -> pytest -m "not external and not slow" "@shard.txt" -n auto --dist worksteal -q
+  -> python tools/pytest_shard.py --mode all (6 shards) -> pytest -m "not external and not slow" "@shard.txt" -n 2 --dist worksteal -q --tb=short
   -> (job slow, aparte, 4 shards balanceados por peso) pytest -m "slow and not external" @shard_slow.txt -n auto --dist worksteal -q
   -> (job package, solo si test está verde) pip install build
   -> python -m build -> verifica sdist+wheel -> sube dist/
 ```
 
-- Matriz `test`: `windows-2025 × ubuntu-24.04` × Python `3.12, 3.13` × `shard: [1, 2, 3, 4]`
+- Matriz `test`: `windows-2025 × ubuntu-24.04` × Python `3.12, 3.13` × `shard: [1, 2, 3, 4, 5, 6]`
   (imágenes pineadas, no etiquetas flotantes: `ubuntu-latest` migraría a
   Ubuntu 26 y rompería la reproducibilidad). `SignalsLab certification gate`
   corre en `shard == 1` de cada combinación OS/Python.
