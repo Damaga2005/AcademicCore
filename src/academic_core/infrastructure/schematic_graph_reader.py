@@ -132,6 +132,83 @@ def find_onnx_schematic_model() -> Path | None:
     return None
 
 
+def _build_canonical_symbol_templates(cv2, np) -> dict[str, list]:
+    """Genera plantillas binarias canónicas IEEE/IEC (0° y 90°) para clasificación de símbolos en CPU."""
+    sz = 48
+    out: dict[str, list] = {"R": [], "C": [], "L": [], "V": [], "D": [], "U": [], "GND": []}
+
+    # R europeo (rectángulo) y americano (zigzag)
+    r_box = np.zeros((sz, sz), dtype=np.uint8)
+    cv2.rectangle(r_box, (8, 16), (40, 32), 255, 2)
+    r_zig = np.zeros((sz, sz), dtype=np.uint8)
+    pts_z = np.array([[6, 24], [12, 14], [18, 34], [24, 14], [30, 34], [36, 14], [42, 24]], np.int32)
+    cv2.polylines(r_zig, [pts_z], False, 255, 2)
+    out["R"] = [r_box, cv2.rotate(r_box, cv2.ROTATE_90_CLOCKWISE), r_zig, cv2.rotate(r_zig, cv2.ROTATE_90_CLOCKWISE)]
+
+    # C placas paralelas
+    c_img = np.zeros((sz, sz), dtype=np.uint8)
+    cv2.line(c_img, (20, 10), (20, 38), 255, 3)
+    cv2.line(c_img, (28, 10), (28, 38), 255, 3)
+    out["C"] = [c_img, cv2.rotate(c_img, cv2.ROTATE_90_CLOCKWISE)]
+
+    # L bobina (3 arcos)
+    l_img = np.zeros((sz, sz), dtype=np.uint8)
+    for cx in (14, 24, 34):
+        cv2.ellipse(l_img, (cx, 26), (5, 8), 0, 180, 360, 255, 2)
+    out["L"] = [l_img, cv2.rotate(l_img, cv2.ROTATE_90_CLOCKWISE)]
+
+    # V / fuente circular
+    v_img = np.zeros((sz, sz), dtype=np.uint8)
+    cv2.circle(v_img, (24, 24), 15, 255, 2)
+    out["V"] = [v_img]
+
+    # D diodo (triángulo + barra cátodo)
+    d_img = np.zeros((sz, sz), dtype=np.uint8)
+    tri = np.array([[14, 14], [14, 34], [30, 24]], np.int32)
+    cv2.polylines(d_img, [tri], True, 255, 2)
+    cv2.line(d_img, (32, 13), (32, 35), 255, 2)
+    out["D"] = [d_img, cv2.rotate(d_img, cv2.ROTATE_90_CLOCKWISE), cv2.rotate(d_img, cv2.ROTATE_180)]
+
+    # U operacional (triángulo grande)
+    u_img = np.zeros((sz, sz), dtype=np.uint8)
+    tri_u = np.array([[8, 8], [8, 40], [40, 24]], np.int32)
+    cv2.polylines(u_img, [tri_u], True, 255, 2)
+    out["U"] = [u_img]
+
+    # GND (3 barras decrecientes)
+    g_img = np.zeros((sz, sz), dtype=np.uint8)
+    cv2.line(g_img, (24, 8), (24, 22), 255, 2)
+    cv2.line(g_img, (10, 22), (38, 22), 255, 2)
+    cv2.line(g_img, (15, 29), (33, 29), 255, 2)
+    cv2.line(g_img, (20, 36), (28, 36), 255, 2)
+    out["GND"] = [g_img]
+    return out
+
+
+_CANON_TEMPLATES_CACHE: dict[str, list] | None = None
+
+
+def classify_symbol_crop_cpu(crop_bin) -> tuple[str, float]:
+    """Clasifica un recorte binario de símbolo eléctrico en CPU mediante correlación normalizada multi-plantilla."""
+    global _CANON_TEMPLATES_CACHE
+    cv2, np = _vision._cv()
+    if crop_bin is None or crop_bin.size == 0:
+        return "", 0.0
+    if _CANON_TEMPLATES_CACHE is None:
+        _CANON_TEMPLATES_CACHE = _build_canonical_symbol_templates(cv2, np)
+    resized = cv2.resize(crop_bin.astype(np.uint8), (48, 48), interpolation=cv2.INTER_AREA)
+    if int(np.count_nonzero(resized)) < 15:
+        return "", 0.0
+    best_kind, best_score = "", 0.0
+    for kind, tmpls in _CANON_TEMPLATES_CACHE.items():
+        for tmpl in tmpls:
+            res = cv2.matchTemplate(resized, tmpl, cv2.TM_CCOEFF_NORMED)
+            score = float(res[0, 0])
+            if score > best_score:
+                best_kind, best_score = kind, score
+    return (best_kind, best_score) if best_score >= 0.32 else ("", best_score)
+
+
 def _run_onnx_yolov8(
     image_bytes: bytes,
     model_path: Path,
@@ -380,7 +457,9 @@ def _guess_kind_from_geometry(patch_bin, cv2) -> str:
         return "V"
     if aspect >= 1.45:
         return "R"
-    return ""
+    # Respaldo determinista en CPU por banco de plantillas canónicas IEEE/IEC (R zigzag, L bobina, D, U, C, V)
+    tmpl_kind, _score = classify_symbol_crop_cpu(patch_bin)
+    return tmpl_kind if tmpl_kind and tmpl_kind != "GND" else ""
 
 
 def _check_topology_fidelity(components: list[DetectedComponent]) -> tuple[float, list[str]]:

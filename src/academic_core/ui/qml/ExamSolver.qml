@@ -182,6 +182,13 @@ PageFlick {
             onClicked: examsolver.cleanStatementHeaders()
         }
         AcButton {
+            objectName: "examLocalAiButton"
+            kind: "ghost"
+            enabled: !root.v.busy
+            text: root.v.ollamaReady ? ("IA local: " + root.v.ollamaModel) : "Activar IA local"
+            onClicked: examsolver.startLocalAI()
+        }
+        AcButton {
             objectName: "examClearButton"
             kind: "ghost"
             enabled: !root.v.busy && (root.v.text !== "" || root.v.hasResult)
@@ -202,6 +209,50 @@ PageFlick {
                 font.weight: Font.Medium
                 color: root.v.allSolved ? Theme.success_ink : Theme.warning_ink
                 text: root.v.solvedCount + " / " + root.v.totalCount + " apartados · " + root.v.detectedDomain + (root.v.elapsedMs > 0 ? " · " + root.v.elapsedMs + " ms" : "")
+            }
+        }
+    }
+
+    // Guardar resolución directamente en Biblioteca (asignatura) o Proyecto
+    Flow {
+        objectName: "examArchiveBar"
+        visible: root.v.hasResult && !root.v.busy && (root.v.subjects.length > 0 || root.v.projects.length > 0)
+        width: root.room
+        spacing: 8
+        ComboBox {
+            id: archiveSubjBox
+            visible: root.v.subjects.length > 0
+            model: root.v.subjects
+            textRole: "name"
+            implicitWidth: 180
+        }
+        AcButton {
+            objectName: "examSaveLibraryButton"
+            visible: root.v.subjects.length > 0
+            small: true
+            kind: "ghost"
+            text: "Guardar en Biblioteca"
+            onClicked: {
+                if (archiveSubjBox.currentIndex >= 0 && archiveSubjBox.currentIndex < root.v.subjects.length)
+                    examsolver.saveToSubject(root.v.subjects[archiveSubjBox.currentIndex].id, root.v.detectedDomain + "_examen")
+            }
+        }
+        ComboBox {
+            id: archiveProjBox
+            visible: root.v.projects.length > 0
+            model: root.v.projects
+            textRole: "name"
+            implicitWidth: 180
+        }
+        AcButton {
+            objectName: "examSaveProjectButton"
+            visible: root.v.projects.length > 0
+            small: true
+            kind: "ghost"
+            text: "Guardar en Proyecto"
+            onClicked: {
+                if (archiveProjBox.currentIndex >= 0 && archiveProjBox.currentIndex < root.v.projects.length)
+                    examsolver.saveToProject(root.v.projects[archiveProjBox.currentIndex].id, root.v.detectedDomain + "_examen")
             }
         }
     }
@@ -554,6 +605,54 @@ PageFlick {
                     font.weight: Font.DemiBold
                     color: Theme.ink
                     text: partCard.modelData.summary
+                }
+
+                // Comprobar mi respuesta (con conversión automática de unidades SI: 4 mA == 0.004 A)
+                Flow {
+                    visible: partCard.modelData.solved && partCard.modelData.values.length > 0
+                    width: parent.width
+                    spacing: 8
+                    property string checkMsg: ""
+                    property bool checkOk: false
+                    id: checkRow
+                    TextField {
+                        id: userAnsInput
+                        implicitWidth: 170
+                        placeholderText: "Tu resultado (ej. 4 mA)"
+                        font.pixelSize: 12
+                        color: Theme.ink
+                        placeholderTextColor: Theme.tertiary
+                        background: Rectangle {
+                            radius: 6
+                            color: Theme.inset
+                            border.width: 1
+                            border.color: parent.activeFocus ? Theme.accent : Theme.hairline
+                        }
+                        onAccepted: {
+                            var r = examsolver.checkUserAnswer(partCard.index, userAnsInput.text)
+                            checkRow.checkOk = !!r.ok
+                            checkRow.checkMsg = r.message || ""
+                        }
+                    }
+                    AcButton {
+                        small: true
+                        kind: "ghost"
+                        text: "Comprobar"
+                        onClicked: {
+                            var r = examsolver.checkUserAnswer(partCard.index, userAnsInput.text)
+                            checkRow.checkOk = !!r.ok
+                            checkRow.checkMsg = r.message || ""
+                        }
+                    }
+                    AcText {
+                        visible: checkRow.checkMsg !== ""
+                        font.pixelSize: 12
+                        font.weight: Font.Medium
+                        color: checkRow.checkOk ? Theme.success_ink : Theme.error_ink
+                        text: checkRow.checkMsg
+                        height: 28
+                        verticalAlignment: Text.AlignVCenter
+                    }
                 }
 
                 // Error fail-closed si el apartado no se pudo resolver

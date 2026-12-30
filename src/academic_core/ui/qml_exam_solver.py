@@ -392,6 +392,8 @@ class ExamSolverBridge(Bridge):
         self._recent: list[dict] = []
         self._elapsed_ms = 0
         self._solve_t0 = 0.0
+        self._ollama_ready = False
+        self._ollama_model = ""
 
     @Property("QVariantMap", notify=changed)
     def view(self) -> dict:
@@ -445,7 +447,159 @@ class ExamSolverBridge(Bridge):
             "physicalOk": check_physical_bounds(self._last_solution)[0] if self._last_solution is not None else True,
             "physicalAlerts": list(check_physical_bounds(self._last_solution)[1]) if self._last_solution is not None else [],
             "liveStats": self._compute_live_stats(),
+            "ollamaReady": self._ollama_ready,
+            "ollamaModel": self._ollama_model,
+            "subjects": self._list_subjects(),
+            "projects": self._list_projects(),
         }
+
+    def _list_subjects(self) -> list[dict]:
+        if self._core is None:
+            return []
+        try:
+            from academic_core.application import subject_overview as so
+
+            return [{"id": str(r.id), "name": str(r.name)} for r in so.rows(self._core)[:40]]
+        except Exception:  # noqa: BLE001
+            return []
+
+    def _list_projects(self) -> list[dict]:
+        if self._core is None:
+            return []
+        try:
+            projs = getattr(self._core, "projects", None)
+            if projs is None:
+                return []
+            items = projs.all() if hasattr(projs, "all") else []
+            return [
+                {"id": str(getattr(p, "stable_id", None) or getattr(p, "id", "")), "name": str(getattr(p, "name", ""))}
+                for p in items[:40]
+            ]
+        except Exception:  # noqa: BLE001
+            return []
+
+    def _probe_ollama(self) -> tuple[bool, str]:
+        import json as _json
+        import urllib.request
+
+        try:
+            with urllib.request.urlopen("http://127.0.0.1:11434/api/tags", timeout=0.35) as resp:
+                data = _json.loads(resp.read().decode("utf-8", errors="replace"))
+            models = [m.get("name", "") for m in data.get("models", []) if isinstance(m, dict)]
+            return True, (models[0] if models else "Ollama activo")
+        except Exception:  # noqa: BLE001
+            return False, ""
+
+    @Slot()
+    def refreshLocalAI(self) -> None:
+        self._ollama_ready, self._ollama_model = self._probe_ollama()
+        self.changed.emit()
+
+    @Slot(result=bool)
+    def startLocalAI(self) -> bool:
+        """Arranca el servidor local Ollama bajo demanda sin abrir consola."""
+        import os as _os
+        import shutil
+        import subprocess
+        import time as _t
+
+        ok, model = self._probe_ollama()
+        if ok:
+            self._ollama_ready, self._ollama_model = True, model
+            self._msg = f"IA local activa ({model})."
+            self.changed.emit()
+            return True
+
+        exe = shutil.which("ollama")
+        if not exe:
+            cand = Path(_os.environ.get("LOCALAPPDATA", "")) / "Programs" / "Ollama" / "ollama.exe"
+            if cand.is_file():
+                exe = str(cand)
+        if not exe:
+            self._ollama_ready, self._ollama_model = False, ""
+            self._msg = "Ollama no está instalado en este equipo."
+            self.changed.emit()
+            return False
+
+        try:
+            flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+            subprocess.Popen(
+                [exe, "serve"],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                creationflags=flags,
+            )
+            for _ in range(10):
+                _t.sleep(0.25)
+                ok, model = self._probe_ollama()
+                if ok:
+                    self._ollama_ready, self._ollama_model = True, model
+                    self._msg = f"IA local activada ({model})."
+                    self.changed.emit()
+                    return True
+            self._msg = "Ollama se está iniciando; pulsa de nuevo en unos segundos."
+            self.changed.emit()
+            return False
+        except Exception as exc:  # noqa: BLE001
+            self._msg = f"No se pudo iniciar Ollama: {exc}"
+            self.changed.emit()
+            return False
+
+    @Slot(str, str, result=bool)
+    def saveToSubject(self, subject_id: str, title: str = "") -> bool:
+        """Exporta la resolución a PDF y la archiva en la Biblioteca de la asignatura."""
+        if self._last_solution is None or self._core is None or not subject_id:
+            return False
+        import re as _re
+        import tempfile
+
+        slug = _re.sub(r"[^A-Za-z0-9_-]+", "_", (title or "resolucion_examen").strip())[:48] or "resolucion_examen"
+        try:
+            with tempfile.TemporaryDirectory(prefix="acore_exam_") as td:
+                pdf_path = Path(td) / f"{slug}.pdf"
+                export_solution_pdf(
+                    self._last_solution,
+                    pdf_path,
+                    statement=self._text,
+                    figure_paths=tuple(self._figure_crop_paths_raw),
+                )
+                props = self._core.library.propose([pdf_path], subject_id=subject_id)
+                if not props:
+                    return False
+                self._core.library.take(props)
+            self._msg = f"Resolución archivada en Biblioteca ({slug}.pdf)."
+            self.changed.emit()
+            return True
+        except Exception as exc:  # noqa: BLE001
+            self._msg = f"No se pudo guardar en Biblioteca: {exc}"
+            self.changed.emit()
+            return False
+
+    @Slot(str, str, result=bool)
+    def saveToProject(self, project_id: str, title: str = "") -> bool:
+        """Exporta la resolución a PDF y LaTeX (.tex) y los adjunta al proyecto elegido."""
+        if self._last_solution is None or self._core is None or not project_id:
+            return False
+        import re as _re
+        import tempfile
+
+        slug = _re.sub(r"[^A-Za-z0-9_-]+", "_", (title or "resolucion_examen").strip())[:48] or "resolucion_examen"
+        try:
+            with tempfile.TemporaryDirectory(prefix="acore_exam_") as td:
+                pdf_path = Path(td) / f"{slug}.pdf"
+                tex_path = Path(td) / f"{slug}.tex"
+                figs = tuple(self._figure_crop_paths_raw)
+                export_solution_pdf(self._last_solution, pdf_path, statement=self._text, figure_paths=figs)
+                export_solution_latex(self._last_solution, tex_path, statement=self._text, figure_paths=figs)
+                self._core.projects.add_file(project_id, pdf_path)
+                self._core.projects.add_file(project_id, tex_path)
+            self._msg = f"Resolución adjuntada al proyecto ({slug}.pdf y .tex)."
+            self.changed.emit()
+            return True
+        except Exception as exc:  # noqa: BLE001
+            self._msg = f"No se pudo guardar en el proyecto: {exc}"
+            self.changed.emit()
+            return False
 
     def _compute_live_stats(self) -> str:
         txt = (self._text or "").strip()
@@ -699,20 +853,61 @@ class ExamSolverBridge(Bridge):
 
     @Slot(int, str, result="QVariantMap")
     def checkUserAnswer(self, part_index: int, user_value_str: str) -> dict:
-        """Mejora 94: compara la respuesta numérica del estudiante con las magnitudes resueltas del apartado."""
+        """Compara la respuesta del estudiante (con conversión automática de unidades SI) con el apartado."""
+        import re as _re
+
         if self._last_solution is None or not (0 <= part_index < len(self._last_solution.parts)):
             return {"ok": False, "message": "Apartado no disponible."}
-        try:
-            uval = float((user_value_str or "").strip().replace(",", "."))
-        except ValueError:
-            return {"ok": False, "message": "Introduce un número válido."}
+
+        si_mult = {
+            "": 1.0, "f": 1e-15, "p": 1e-12, "n": 1e-9, "u": 1e-6, "µ": 1e-6, "μ": 1e-6,
+            "m": 1e-3, "c": 1e-2, "k": 1e3, "K": 1e3, "M": 1e6, "G": 1e9, "T": 1e12,
+        }
+
+        def _parse_qty(raw: str) -> tuple[float | None, str]:
+            s = (raw or "").strip().replace("\u202f", " ").replace(",", ".")
+            m = _re.match(r"^\s*([-+]?\d+(?:\.\d+)?(?:e[+-]?\d+)?)\s*([fpnuµμmcKMGkT]?)(Hz|Ω|ω|ohm|VA|var|dBm|dBW|dB|Wh|eV|Pa|rad|deg|°|%|V|A|W|F|H|J|s|m|g|N|K|B)?\s*$", s, _re.I)
+            if not m:
+                try:
+                    return float(s), ""
+                except ValueError:
+                    return None, ""
+            val = float(m[1])
+            pref, unit = m[2] or "", (m[3] or "")
+            if unit == "%":
+                return val / 100.0, "%"
+            # Evitar confundir "m" (metros) con prefijo mili cuando no hay unidad detrás
+            if pref == "m" and not unit:
+                return val, "m"
+            mult = si_mult.get(pref, 1.0)
+            if unit.lower() == "g" and pref == "k":
+                mult = 1.0  # kg es unidad SI base
+            return val * mult, unit
+
+        uval, u_unit = _parse_qty(user_value_str)
+        if uval is None:
+            return {"ok": False, "message": "Introduce un número (opcionalmente con unidad, ej. 4 mA o 1.5 kHz)."}
+
         part = self._last_solution.parts[part_index]
-        nums = [float(q.value) for q in part.values if isinstance(q.value, (int, float))]
-        if not nums:
+        refs: list[float] = []
+        for q in part.values:
+            if isinstance(q.value, (int, float)):
+                refs.append(float(q.value))
+            else:
+                pv, _ = _parse_qty(str(q.value))
+                if pv is not None:
+                    refs.append(pv)
+        if not refs:
             return {"ok": False, "message": "Este apartado no tiene valores numéricos comparables."}
-        best_err = min(abs(uval - ref) / max(1e-12, abs(ref)) for ref in nums)
-        if best_err <= 0.01:
-            return {"ok": True, "message": f"✓ Coincide (error {best_err * 100:.2f} %)"}
+
+        # Comparar tanto el valor convertido a SI como el valor crudo (por si la magnitud está en %, km, min, dB)
+        raw_num_m = _re.match(r"^\s*([-+]?\d+(?:\.\d+)?(?:e[+-]?\d+)?)", (user_value_str or "").strip().replace(",", "."))
+        cands = [uval]
+        if raw_num_m and not u_unit:
+            cands.append(float(raw_num_m[1]))
+        best_err = min(abs(cv - ref) / max(1e-12, abs(ref)) for cv in cands for ref in refs)
+        if best_err <= 0.015:
+            return {"ok": True, "message": f"✓ Correcto (error {best_err * 100:.2f} %)"}
         return {"ok": False, "message": f"✘ Diferencia: {best_err * 100:.1f} %"}
 
     @Slot(int)

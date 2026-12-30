@@ -226,3 +226,40 @@ def test_schematic_graph_reader_wire_nets_and_overlay():
     cv2.circle(cross_dot, (80, 80), 6, 255, -1)
     _, n_join, _, j_join, x_join = _extract_wire_nets(cross_dot, cv2, np)
     assert n_join == 1 and len(j_join) >= 1 and len(x_join) == 0
+
+    # 5. Banco de plantillas canónicas en CPU (clasifica R, C, V, D, GND sin pesos externos)
+    from academic_core.infrastructure.schematic_graph_reader import _build_canonical_symbol_templates, classify_symbol_crop_cpu
+
+    tmpls = _build_canonical_symbol_templates(cv2, np)
+    for expected_kind in ("R", "C", "V", "D", "GND"):
+        got_kind, score = classify_symbol_crop_cpu(tmpls[expected_kind][0])
+        assert got_kind == expected_kind and score >= 0.9
+
+
+def test_exam_solver_unit_aware_check_and_archive_to_library_and_project(core, qapp):
+    from academic_core.ui.qml_exam_solver import ExamSolverBridge
+
+    subj_id = "subject:senyals-i-sistemes"
+    proj_obj = core.projects.create("Proyecto Test", subj_id)
+    proj_id = proj_obj if isinstance(proj_obj, str) else (getattr(proj_obj, "stable_id", None) or getattr(proj_obj, "id", ""))
+
+    bridge = ExamSolverBridge(core=core)
+    bridge.setDomain("circuits")
+    bridge.insertNetlistSnippet("divider")
+    bridge.reSolveWithAsk("a) Calcula las tensiones en los nodos.\nb) Calcula las corrientes de rama.")
+    _wait_done(bridge)
+    assert bridge.view["allSolved"] is True
+
+    # Conversión automática de unidades SI: 8 V == 8000 mV; 4 mA == 0.004 A
+    assert bridge.checkUserAnswer(0, "8 V")["ok"] is True
+    assert bridge.checkUserAnswer(0, "8000 mV")["ok"] is True
+    assert bridge.checkUserAnswer(1, "4 mA")["ok"] is True
+    assert bridge.checkUserAnswer(1, "0.004 A")["ok"] is True
+    assert bridge.checkUserAnswer(1, "99 A")["ok"] is False
+
+    # Archivar resolución directamente en Biblioteca (PDF) y en Proyecto (PDF + LaTeX)
+    assert len(bridge.view["subjects"]) >= 1
+    assert len(bridge.view["projects"]) >= 1
+    assert bridge.saveToSubject(subj_id, "Parcial_Circuitos") is True
+    assert bridge.saveToProject(proj_id, "Parcial_Circuitos") is True
+    assert len(core.projects.files(proj_id)) >= 2
