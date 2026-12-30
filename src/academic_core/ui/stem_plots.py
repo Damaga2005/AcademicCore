@@ -97,10 +97,16 @@ class StemPlotWidget(QWidget):
         p.drawText(QRectF(12, 8, w - 24, 18), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
                    p.fontMetrics().elidedText(self.title, Qt.TextElideMode.ElideRight, int(w - 24)))
         if self.status:  # own line, full width (the seed must stay visible)
-            p.setFont(QFont(p.font().family(), 7, QFont.Weight.Bold))
+            avail = int(w - 24)
+            st_font = QFont(p.font().family(), -1, QFont.Weight.Normal)
+            for px in (9, 8, 7, 6):
+                st_font.setPixelSize(px)
+                p.setFont(st_font)
+                if p.fontMetrics().horizontalAdvance(self.status) <= avail:
+                    break
             p.setPen(QColor(tk.accent_text))
             p.drawText(QRectF(12, 25, w - 24, 14), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
-                       p.fontMetrics().elidedText(self.status, Qt.TextElideMode.ElideRight, int(w - 24)))
+                       p.fontMetrics().elidedText(self.status, Qt.TextElideMode.ElideRight, avail))
 
         if not self.series:
             p.setPen(QColor(tk.secondary))

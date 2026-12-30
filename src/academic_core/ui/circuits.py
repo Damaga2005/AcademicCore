@@ -380,13 +380,14 @@ class EngineeringPanel(QWidget):
         explorer.addWidget(ckt, 1)
         explorer_w = QWidget()
         explorer_w.setLayout(explorer)
-        explorer_w.setMinimumWidth(180)
+        explorer_w.setMinimumWidth(150)
         splitter.addWidget(explorer_w)
 
         # Visualization: components / netlist --------------------------------------------
         right_w = QWidget()
         right_layout = QHBoxLayout(right_w)
-        right_layout.setSpacing(16)
+        right_layout.setContentsMargins(0, 0, 0, 0)
+        right_layout.setSpacing(12)
         view = Panel("Circuito", maximizable=True)
         self._fill_view_header(view)
         sections = QHBoxLayout()  # the five views (spec §8.3 asks for Tabs; see the registry)

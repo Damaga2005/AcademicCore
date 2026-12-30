@@ -83,7 +83,7 @@ def test_parametros_invalidos_se_dicen_sin_encolar(panel):
 def test_cancelar_ver_parcial_y_reanudar(panel, qtbot):
     panel.tipo.setCurrentText("MC")
     params = {"vars": {"R1": {"tipo": "triangular", "min": 900, "moda": 1000, "max": 1100}},
-              "n": 600, "semilla": 2, "mira": ["n"], "motor": "exacto"}
+              "n": 2400, "semilla": 2, "mira": ["n"], "motor": "exacto"}
     import json
     panel.params.setText(json.dumps(params))
     panel.encola()
@@ -92,7 +92,7 @@ def test_cancelar_ver_parcial_y_reanudar(panel, qtbot):
     panel.btn_cancelar.click()
     qtbot.waitUntil(lambda: _estado(panel, 0) == "cancelado", timeout=30000)
     assert "AC-SIM-004" in panel.mensaje.text()
-    assert panel.parcial.text().startswith("parcial:") and "/600 muestras" in panel.parcial.text()
+    assert panel.parcial.text().startswith("parcial:") and "/2400 muestras" in panel.parcial.text()
     assert panel.btn_reanudar.isEnabled()
     panel.btn_reanudar.click()
     assert panel.tabla.rowCount() == 2 and panel.elegido() == panel._ids[1]
