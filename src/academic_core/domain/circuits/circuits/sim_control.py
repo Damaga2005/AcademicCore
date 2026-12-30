@@ -97,7 +97,7 @@ _CONTROL: ContextVar = ContextVar("ci6_control", default=None)
 
 def activa(control: Control | None):
     if control is not None:
-        control.inicio = time.monotonic()
+        control.inicio = time.perf_counter()
     return _CONTROL.set(control)
 
 
@@ -114,7 +114,7 @@ def punto(etiqueta: str, hecho: int | None = None, total: int | None = None) -> 
         raise SimulacionCancelada(f"simulación cancelada en «{etiqueta}» "
                                   f"({hecho}/{total})" if hecho is not None
                                   else f"simulación cancelada en «{etiqueta}»")
-    if c.plazo_s is not None and time.monotonic() - c.inicio > c.plazo_s:
+    if c.plazo_s is not None and time.perf_counter() - c.inicio >= c.plazo_s:
         raise SimulacionTiempoAgotado(
             f"plazo de {c.plazo_s} s agotado en «{etiqueta}». Qué hacer: reducir N de "
             "Monte Carlo o los puntos del barrido, acortar el transitorio, o usar ngspice "
