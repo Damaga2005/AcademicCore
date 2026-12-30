@@ -9,13 +9,13 @@
 ```text
 checkout -> setup Python (cache pip lock + oracles) -> pip install -r requirements-lock.txt -r requirements-test-oracles.txt
   -> pip install -e . --no-deps -> python -m compileall -q src
-  -> python tools/pytest_shard.py --mode all (2 shards) -> pytest -m "not external and not slow" @shard.txt -n auto --dist worksteal -q
+  -> python tools/pytest_shard.py --mode all (4 shards) -> pytest -m "not external and not slow" "@shard.txt" -n auto --dist worksteal -q
   -> (job slow, aparte, 4 shards balanceados por peso) pytest -m "slow and not external" @shard_slow.txt -n auto --dist worksteal -q
   -> (job package, solo si test está verde) pip install build
   -> python -m build -> verifica sdist+wheel -> sube dist/
 ```
 
-- Matriz `test`: `windows-2025 × ubuntu-24.04` × Python `3.12, 3.13` × `shard: [1, 2]`
+- Matriz `test`: `windows-2025 × ubuntu-24.04` × Python `3.12, 3.13` × `shard: [1, 2, 3, 4]`
   (imágenes pineadas, no etiquetas flotantes: `ubuntu-latest` migraría a
   Ubuntu 26 y rompería la reproducibilidad). `SignalsLab certification gate`
   corre en `shard == 1` de cada combinación OS/Python.
@@ -26,7 +26,7 @@ checkout -> setup Python (cache pip lock + oracles) -> pip install -r requiremen
   El rango soportado es `>=3.11,<3.15` (`pyproject.toml`, badge README
   3.11–3.14); CI muestrea 3.12/3.13 y el resto sigue siendo instalable.
   D5 podrá ampliar la matriz.
-- `fail-fast: true`, `timeout-minutes: 45` en `test` (`120` en `slow`),
+- `fail-fast: true`, `timeout-minutes: 55` en `test` (`120` en `slow`),
   `concurrency` con cancelación en PRs (nunca en `main`), `permissions: contents: read`,
   sin secretos.
 - Exclusión del gate: `-m "not external"` (runtimes vivos como Stirling/Java
