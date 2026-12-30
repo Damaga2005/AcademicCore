@@ -14,6 +14,8 @@ from academic_core.application import physics_detect as D
 from academic_core.application.deductive_chain import Law, deduce
 from academic_core.application.exam_laws_advanced import PHYSICS_LAWS_ADVANCED
 from academic_core.application.exam_laws_extended import PHYSICS_LAWS_EXTENDED
+from academic_core.application.exam_laws_rf_photonics import RF_PHOTONICS_LAWS
+from academic_core.application.exam_laws_thermo_quantum_astro import THERMO_QUANTUM_ASTRO_LAWS
 from academic_core.application.exam_laws_wave2 import PHYSICS_LAWS_WAVE2
 from academic_core.application.exam_solver import (
     ExamPartResult,
@@ -94,7 +96,7 @@ _PHYSICS_LAWS: tuple[Law, ...] = (
         lambda s: s["E0"] / s["eta_medio"] if s["eta_medio"] > 0 else None),
     Law("E_foton", "Energía del fotón", ("f_hz",), "E_foton_eV", "E_fotón", "eV", "E = h·f / q_e",
         lambda s: (6.62607015e-34 * s["f_hz"]) / 1.602176634e-19 if s["f_hz"] > 0 else None),
-) + PHYSICS_LAWS_EXTENDED + PHYSICS_LAWS_WAVE2 + PHYSICS_LAWS_ADVANCED
+) + PHYSICS_LAWS_EXTENDED + PHYSICS_LAWS_WAVE2 + PHYSICS_LAWS_ADVANCED + RF_PHOTONICS_LAWS + THERMO_QUANTUM_ASTRO_LAWS[:14]
 
 _PHYS_NUM = r"(\d+(?:[.,]\d+)?)"
 

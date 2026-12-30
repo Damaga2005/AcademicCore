@@ -15,6 +15,8 @@ from decimal import Decimal
 from academic_core.application.deductive_chain import Law, deduce
 from academic_core.application.exam_laws_advanced import AERO_LAWS_ADVANCED
 from academic_core.application.exam_laws_extended import AERO_LAWS_EXTENDED
+from academic_core.application.exam_laws_rf_photonics import RF_PHOTONICS_LAWS
+from academic_core.application.exam_laws_thermo_quantum_astro import THERMO_QUANTUM_ASTRO_LAWS
 from academic_core.application.exam_laws_wave2 import MIXED_LAWS_WAVE2
 from academic_core.application.exam_solver import (
     ExamPartResult,
@@ -56,7 +58,7 @@ _AERO_LINK_LAWS: tuple[Law, ...] = (
         lambda s: s["P_rx"] - s["N0_dBW_Hz"]),
     Law("ebn0", "Relación energía de bit a ruido Eb/N0", ("CN0_dBHz", "R_b_bps"), "EbN0_dB", "E_b/N_0", "dB", "E_b/N_0 = C/N_0 − 10·log10(R_b)",
         lambda s: s["CN0_dBHz"] - 10.0 * math.log10(s["R_b_bps"]) if s["R_b_bps"] > 0 else None),
-) + AERO_LAWS_EXTENDED + AERO_LAWS_ADVANCED + tuple(l for l in MIXED_LAWS_WAVE2 if l.id in ("orbit_a", "orbit_e", "orbit_visviva"))
+) + AERO_LAWS_EXTENDED + AERO_LAWS_ADVANCED + THERMO_QUANTUM_ASTRO_LAWS[14:] + RF_PHOTONICS_LAWS[:6] + tuple(l for l in MIXED_LAWS_WAVE2 if l.id in ("orbit_a", "orbit_e", "orbit_visviva"))
 
 
 def _body(text: str) -> tuple[str, Decimal, Decimal]:

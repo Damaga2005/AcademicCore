@@ -14,6 +14,7 @@ from academic_core.application import math_detect as MD
 from academic_core.application import math_solver as MS
 from academic_core.application.deductive_chain import Law, deduce
 from academic_core.application.exam_laws_extended import PPE_LAWS_EXTENDED
+from academic_core.application.exam_laws_info_comm_comp import INFO_COMM_COMP_LAWS
 from academic_core.application.exam_laws_wave2 import MIXED_LAWS_WAVE2
 from academic_core.application.exam_solver import (
     ExamPartResult,
@@ -49,7 +50,7 @@ _PROB_LAWS: tuple[Law, ...] = (
         "P(X = k) = e^(−λ)·λ^k / k!",
         lambda s: math.exp(-s["lam_p"]) * (s["lam_p"] ** int(round(s["k_p"]))) / math.factorial(int(round(s["k_p"])))
         if s["lam_p"] > 0 and 0 <= int(round(s["k_p"])) <= 100 else None),
-) + PPE_LAWS_EXTENDED + tuple(l for l in MIXED_LAWS_WAVE2 if l.id in ("clt_se", "ci95_me", "binary_entropy", "doubling_time"))
+) + PPE_LAWS_EXTENDED + INFO_COMM_COMP_LAWS[7:10] + tuple(l for l in MIXED_LAWS_WAVE2 if l.id in ("clt_se", "ci95_me", "binary_entropy", "doubling_time"))
 
 _FUNC_RE = re.compile(r"\b([fgh])\s*\(\s*([a-zA-Z])\s*\)\s*=\s*([^,.;?\n]+)")
 _AT_X_RE = re.compile(r"(?i)\ben\s+([a-zA-Z])\s*=\s*([-+]?\d+(?:[.,]\d+)?(?:/\d+)?)")

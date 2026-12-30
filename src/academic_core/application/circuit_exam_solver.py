@@ -16,7 +16,10 @@ from academic_core.application import circuit_tools as CT
 from academic_core.application import statement_tools as ST
 from academic_core.application.deductive_chain import Law, deduce
 from academic_core.application.exam_laws_advanced import CIRCUIT_LAWS_ADVANCED
+from academic_core.application.exam_laws_control_dsp import CONTROL_DSP_LAWS
 from academic_core.application.exam_laws_extended import CIRCUIT_LAWS_EXTENDED
+from academic_core.application.exam_laws_info_comm_comp import INFO_COMM_COMP_LAWS
+from academic_core.application.exam_laws_rf_photonics import RF_PHOTONICS_LAWS
 from academic_core.application.exam_laws_wave2 import CIRCUIT_LAWS_WAVE2
 from academic_core.application.switched_circuit_transient import solve_switched_netlist_transient
 from academic_core.application.exam_solver import (
@@ -92,7 +95,7 @@ _CIRCUIT_LAWS: tuple[Law, ...] = (
         lambda s: -s["R2"] / s["R1"] if s["R1"] > 0 else None),
     Law("av_opamp_noinv", "Ganancia de AO no inversor", ("R1", "R2"), "Av_noinv", "A_v (no inv)", "", "A_v = 1 + R_2 / R_1",
         lambda s: 1.0 + s["R2"] / s["R1"] if s["R1"] > 0 else None),
-) + CIRCUIT_LAWS_EXTENDED + CIRCUIT_LAWS_WAVE2 + CIRCUIT_LAWS_ADVANCED
+) + CIRCUIT_LAWS_EXTENDED + CIRCUIT_LAWS_WAVE2 + CIRCUIT_LAWS_ADVANCED + CONTROL_DSP_LAWS[:15] + INFO_COMM_COMP_LAWS[17:] + RF_PHOTONICS_LAWS[6:9]
 
 _UNIT_MULT = {"p": 1e-12, "n": 1e-9, "u": 1e-6, "µ": 1e-6, "μ": 1e-6, "m": 1e-3, "": 1.0, "k": 1e3, "M": 1e6, "G": 1e9}
 

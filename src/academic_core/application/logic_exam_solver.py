@@ -17,6 +17,7 @@ from academic_core.application import statement_logic as SL
 from academic_core.application.deductive_chain import Law, deduce
 from academic_core.application.exam_laws_advanced import DIGITAL_LAWS_ADVANCED
 from academic_core.application.exam_laws_extended import DIGITAL_LAWS_EXTENDED
+from academic_core.application.exam_laws_info_comm_comp import INFO_COMM_COMP_LAWS
 from academic_core.application.exam_laws_wave2 import MIXED_LAWS_WAVE2
 from academic_core.application.exam_solver import (
     ExamPartResult,
@@ -46,7 +47,7 @@ _TIMING_LAWS: tuple[Law, ...] = (
         lambda s: float(2 ** int(round(s["n_addr"]))) if 1 <= s["n_addr"] <= 48 else None),
     Law("mem_bytes", "Capacidad de memoria en bytes", ("n_words", "n_data"), "cap_bytes", "Capacidad", "B", "Cap = (2^n_dir · n_datos) / 8",
         lambda s: s["n_words"] * s["n_data"] / 8.0 if s["n_data"] > 0 else None),
-) + DIGITAL_LAWS_EXTENDED + DIGITAL_LAWS_ADVANCED + tuple(l for l in MIXED_LAWS_WAVE2 if l.id in ("amdahl", "adc_lsb", "hamming_r"))
+) + DIGITAL_LAWS_EXTENDED + DIGITAL_LAWS_ADVANCED + INFO_COMM_COMP_LAWS[10:17] + tuple(l for l in MIXED_LAWS_WAVE2 if l.id in ("amdahl", "adc_lsb", "hamming_r"))
 _CLK_MHZ_RE = re.compile(r"(\d+(?:[.,]\d+)?)\s*([GM])Hz\b", re.I)
 _GATE_NS_RE = re.compile(r"(?:puertas?\s+de\s+retardo|retardo\s+por\s+(?:puerta|nivel)|t_?gate\s*=)\s*(\d+(?:[.,]\d+)?)\s*(ps|ns)", re.I)
 

@@ -15,7 +15,9 @@ from academic_core.application import discrete_system as DS
 from academic_core.application import sampling_study as SS
 from academic_core.application.deductive_chain import Law, deduce
 from academic_core.application.exam_laws_advanced import SIGNALS_LAWS_ADVANCED
+from academic_core.application.exam_laws_control_dsp import CONTROL_DSP_LAWS
 from academic_core.application.exam_laws_extended import SIGNALS_LAWS_EXTENDED
+from academic_core.application.exam_laws_info_comm_comp import INFO_COMM_COMP_LAWS
 from academic_core.application.exam_laws_wave2 import MIXED_LAWS_WAVE2
 from academic_core.application.exam_solver import (
     ExamPartResult,
@@ -47,7 +49,7 @@ _SIGNALS_LAWS: tuple[Law, ...] = (
         lambda s: s["k_bin"] / s["N_dft"] if s["N_dft"] > 0 else None),
     Law("dft_f_analog", "Frecuencia analógica correspondiente al pico k", ("F_norm", "f_m_hz"), "f_k_hz", "f_k", "Hz", "f_k = F_k · f_m",
         lambda s: s["F_norm"] * s["f_m_hz"] if s["f_m_hz"] > 0 else None),
-) + SIGNALS_LAWS_EXTENDED + SIGNALS_LAWS_ADVANCED + tuple(l for l in MIXED_LAWS_WAVE2 if l.id in ("fir_order", "fir_gd", "am_Ptot", "fm_carson"))
+) + SIGNALS_LAWS_EXTENDED + SIGNALS_LAWS_ADVANCED + CONTROL_DSP_LAWS[15:] + INFO_COMM_COMP_LAWS[:7] + tuple(l for l in MIXED_LAWS_WAVE2 if l.id in ("fir_order", "fir_gd", "am_Ptot", "fm_carson"))
 _SNR_DB_RE = re.compile(r"\bSNR\s*(?:de|=)?\s*([-+]?\d+(?:[.,]\d+)?)\s*dB\b", re.I)
 _NDFT_RE = re.compile(r"\bN\s*=\s*(\d+)\b")
 _KBIN_RE = re.compile(r"\bk_?[a-z0-9]?\s*=\s*(\d+)\b")
