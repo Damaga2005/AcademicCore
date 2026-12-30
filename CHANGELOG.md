@@ -2,6 +2,26 @@
 
 Historial resumido de AcademicCore. El detalle completo de commits históricos anteriores se conserva en `git log`.
 
+## 2026-12-30 — 100 mejoras multi-dominio, visión CPU avanzada, optimización de app y sharding/paralelización de CI
+
+- **100 mejoras en 5 módulos temáticos y conexión completa a `solve_exam()` + `ExamSolver.qml`**:
+  - 80 nuevas leyes bidireccionales en `exam_laws_rf_photonics.py`, `exam_laws_control_dsp.py`, `exam_laws_info_comm_comp.py` y `exam_laws_thermo_quantum_astro.py` (grafo deductivo >320 leyes) + 20 herramientas de estudio/ingeniería en `exam_study_analytics.py`, conectadas vía `exam_universal_extract.py` y accesibles en `ExamSolver.qml` (`examQuickToolsCard` / `ExamSolverBridge.runQuickTool`).
+  - Flujo diario en `ExamSolver.qml`: guardar resolución en Biblioteca (`saveToSubject` PDF) o Proyecto (`saveToProject` PDF+LaTeX), arranque bajo demanda de Ollama (`startLocalAI`), corrección paso a paso con unidades SI (`checkUserAnswer`) y acceso directo desde `LibrarySide.qml` («Resolver examen completo ›» / «Paso a paso ›»).
+- **Visión CPU de esquemas y OCR de exámenes**:
+  - `infrastructure/schematic_graph_reader.py`: banco de 15 plantillas IEEE/IEC + puertas lógicas en CPU, distancia de Chamfer simétrica, limpieza de texto solapado, aplanado de iluminación, enderezado Hough ±45°, rectificación de perspectiva 3D y evaluación/restauración de desenfoque laplaciano.
+  - `application/library.py`: respaldo OCR CPU (`vision.texto_documento`) para PDFs escaneados e imágenes directas (`.png`/`.jpg`/`.webp`) en `read_questions()`.
+- **Rendimiento y correcciones en QML / runtime**:
+  - `ExamSolverBridge.view`: caché de asignaturas/proyectos/alertas (`52,56 ms → 10,63 ms` medio; `<0,1 ms` por pulsación); `exam_universal_extract.py` con regex precompiladas + prefiltro (`19,44 ms → 2,78 ms` en matemáticas); salida temprana en `deductive_chain.py`.
+  - `ui/qml_covers.py`: vectorización NumPy de `_blank`/`_colours` con un único escalado `_sample_rgb()` y copia segura del buffer `QImage.constBits()` (`2,63 ms/portada`, coincidencia exacta píxel a píxel).
+  - `ui/qml/Shell.qml`: roto bucle de ancho en `RailItem` (`width: item.availableWidth` + `fontSizeMode: Text.HorizontalFit`) para eliminar el recorte izquierdo en `Asignaturas` y `Laboratorios`.
+  - `ui/qml_calendar.py`: corregido `CalendarBridge.atToday` en vista `"month"` para comparar `(año, mes)` en lugar de la cuadrícula de 5 semanas.
+  - `requirements-lock.txt` y `pyproject.toml`: pineados `PyMuPDF==1.28.0` (`PyMuPDF>=1.24` en extra `pdf`) y `python-docx==1.2.0`; recortados >20 módulos/DLLs sin uso en `packaging/windows/academicore.spec`.
+- **CI y tests optimizados**:
+  - `tools/pytest_shard.py` + `tests/test_pytest_shard.py`: particionado determinista y completo (`--mode all` round-robin en 2 shards para `test`; `--mode slow` con balanceo LPT por peso de `tests/lentos_medidos.txt` en 4 shards para `slow`).
+  - `.github/workflows/ci.yml`: sharding 2× en `test` (`timeout-minutes: 45`) y 4× en `slow` (`timeout-minutes: 120`), `concurrency` con cancelación en PRs, caché de `requirements-test-oracles.txt`, `--no-install-recommends` y sondeo rápido en el smoke test de `release`.
+  - `.github/workflows/digital.yml`: paralelización con `-n auto --dist worksteal`, caché de Espresso en Linux, `concurrency` y sincronización de los 12 ficheros `test_dl*.py` faltantes.
+  - `tools/pruebas_afectadas.py`: selección acotada de tests QML (de ~68 a 3–10 ficheros por pantalla) y `--procesos auto` por defecto.
+
 ## 2026-12-29 — Resolución tipo examen en los 6 laboratorios, visión/OCR CPU, 246 leyes bidireccionales, exportación LaTeX/PDF/Word y validación ETSETB
 
 - **Resolución tipo examen (N apartados, despeje inverso bidireccional y cadenas avanzadas en los 6 laboratorios)**:
