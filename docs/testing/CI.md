@@ -9,10 +9,12 @@
 ```text
 checkout -> setup Python (cache pip lock + oracles) -> pip install -r requirements-lock.txt -r requirements-test-oracles.txt
   -> pip install -e . --no-deps -> python -m compileall -q src
-  -> python tools/pytest_shard.py --mode all (6 shards) -> pytest -m "not external and not slow" "@shard.txt" -n 2 --dist worksteal -q --tb=short
+  -> python tools/pytest_shard.py --mode all (6 shards) -> pytest -m "not external and not slow and not perf" "@shard.txt" -n 2 --dist worksteal -q --tb=short
+  -> (en Linux py 3.13, shard 1) pytest -m "perf and not external and not slow" -n 0 -q --tb=short
   -> (job slow, aparte, 4 shards balanceados por peso) pytest -m "slow and not external" @shard_slow.txt -n auto --dist worksteal -q
   -> (job package, solo si test está verde) pip install build
   -> python -m build -> verifica sdist+wheel -> sube dist/
+  -> (job release, windows-2025 py 3.12, solo si test está verde) PyInstaller + Inno Setup + smoke test -> sube Setup.exe
 ```
 
 - Matriz `test`: `windows-2025 × ubuntu-24.04` × Python `3.12, 3.13` × `shard: [1, 2, 3, 4, 5, 6]`
@@ -26,9 +28,10 @@ checkout -> setup Python (cache pip lock + oracles) -> pip install -r requiremen
   El rango soportado es `>=3.11,<3.15` (`pyproject.toml`, badge README
   3.11–3.14); CI muestrea 3.12/3.13 y el resto sigue siendo instalable.
   D5 podrá ampliar la matriz.
-- `fail-fast: true`, `timeout-minutes: 55` en `test` (`120` en `slow`),
+- `fail-fast: false` en `test` (`timeout-minutes: 80`; `fail-fast: true` y `120` min en `slow`),
   `concurrency` con cancelación en PRs (nunca en `main`), `permissions: contents: read`,
   sin secretos.
+- Última corrida completa verificada en verde: run `53019551916` (2026-12-31, PR #346 commit `17aae41a`, fusionado a `main` en `cc15be9f`): **30/30 checks en verde** (`24` shards `test` + `4` shards `slow` + `package` + `release`; `external` excluido según `STRATEGY.md`).
 - Exclusión del gate: `-m "not external"` (runtimes vivos como Stirling/Java
   nunca bloquean el gate; ver `docs/testing/STRATEGY.md`). Sin `|| true`,
   sin `continue-on-error`, sin `--deselect`, sin `exit 0`.

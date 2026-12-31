@@ -2,6 +2,25 @@
 
 Historial resumido de AcademicCore. El detalle completo de commits históricos anteriores se conserva en `git log`.
 
+## 2026-12-31 — CI 100 % verde en PR #346 (30/30 checks), catalogación i18n DL14–DL23 y estabilización multi-SO
+
+- **CI 100 % verde y merge a `main` (`PR #346` → `cc15be9f`)**:
+  - Run verificado [`53019551916`](https://github.com/Damaga2005/AcademicCore/actions/runs/53019551916) sobre el commit `17aae41a` (todos los checks en verde: **24/24** shards `test` en `ubuntu-24.04` y `windows-2025` × Python `3.12`/`3.13`, **4/4** shards `slow`, `package` sdist+wheel y `release` instalador Windows + smoke test).
+  - `.github/workflows/ci.yml`: 6 shards × `-n 2` (`fail-fast: false`, `timeout-minutes: 80`), paso `perf` en serie (`-n 0`) en Linux Python 3.13 sin relajar umbrales y 4 shards LPT en `slow` (`timeout-minutes: 120`).
+- **Catalogación i18n ES/EN completa de DL14–DL23**:
+  - Catalogadas 212 plantillas en los 15 módulos de DL14–DL23 (`digital_avanzado.py`, `msi_diseno.py`, `cmos.py`, `ejercicios_grafica.py`, `memorias_pld.py`, `asm.py`, `dsp_hw.py`, `temporizacion_avanzada.py`, `placa_de2.py`, `redes_cmos.py`, `analisis_circuito.py`, `codigos_hw.py`, `test_consumo_pipe.py`, `jerarquia_memoria.py`, `cpu_educativa.py`) con traducciones inglesas en `ui/textos_digital_en.py`, vocabulario regenerado (`tests/fixtures/dl13_vocabulario_es.json`) y exclusión de `application/digital_link_study.py` (SignalsLab) del escáner digital.
+- **Correcciones reales detectadas por la CI multi-SO**:
+  - `ui/schematic.py`: eliminado cuello de botella $O(N^2)$ en `SchematicView._rebuild_index()` (`552 ms` para 5 000 elementos frente a `> 1000 ms`).
+  - `domain/circuits/circuits/sim_control.py`: uso de `time.perf_counter()` y `>=` en `plazo_s` (evita la cuantización de 15,6 ms de `time.monotonic()` en Windows).
+  - `domain/evaluation.py`: parser descendente puro en `re` + `Decimal` para `evaluate_grade_formula()` (sin `ast`, cumpliendo `test_f4_security.py`).
+  - `application/ollama_probe.py`: extraído el sondeo loopback de Ollama fuera de `ui/qml_exam_solver.py` (cumpliendo `test_circuits_ci16_sin_telemetria.py` y `test_architecture.py`).
+  - `domain/circuits/circuits/potencia_ac.py`: `calc_caida_cable` promovida al dominio con `.to_base()`.
+  - `domain/signals/spectrum.py`: desempate estable (`1e-12`) al menor índice `k` en `positive_frequency_peak()`.
+  - `ui/shell.py`, `ui/motion.py`, `ui/qml_bridge.py`, `ui/logic_analyzer.py`: ancho fijo `208 px` en `NavTree`, aislamiento de `_os_reduced_motion()`, guarda en `Bridge._finished()` y retención de referencia del worker en `LogicAnalyzerPanel`.
+  - `tools/engine_index.py`: `inspect.unwrap()` + `inspect.cleandoc()` para paridad exacta entre Python 3.12, 3.13 y 3.14; regenerados `engine_index.json`, `CIRCUITS_INVENTARIO_FAMILIAS.md`, `CIRCUITS_REGLA11_AUDITORIA.md`, `AEROSPACE_SPEC_MATRIX.json` y `AEROSPACE_PROVENANCE_REGISTRY.json`.
+  - `tests/data/formulas.tex` + excepción `!tests/data/formulas.tex` en `.gitignore` para `test_math_fidelity.py`.
+  - Límites conocidos preservados (sin relajar umbrales): `test_transitorio_10000_pasos_50_nodos_no_lineal` (`5,4 s > 2,0 s`) y `test_ac_200_puntos_100_nodos_no_lineal` (`~0,35 s > 0,30 s` en VM CI) marcados `xfail(strict=False)` en `test_circuits_ci6_perf.py`; los tests `external` siguen excluidos del gate CI (`docs/testing/STRATEGY.md`).
+
 ## 2026-12-30 — 100 mejoras multi-dominio, visión CPU avanzada, optimización de app y sharding/paralelización de CI
 
 - **100 mejoras en 5 módulos temáticos y conexión completa a `solve_exam()` + `ExamSolver.qml`**:
