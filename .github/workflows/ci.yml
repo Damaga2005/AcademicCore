@@ -37,7 +37,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 55
     strategy:
-      fail-fast: true
+      fail-fast: false
       matrix:
         os: [windows-2025, ubuntu-24.04]
         python-version: ["3.12", "3.13"]

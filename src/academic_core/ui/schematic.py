@@ -976,10 +976,12 @@ class SchematicView(QWidget):
         self.update()
         return True
 
-    def _body_bounds(self, ref: str) -> Bounds:
-        comp = next(c for c in self.circuit.components if c.ref.upper() == ref)
-        x, y, _ = self.layout[ref]
-        pts = [(x, y), *S.pin_positions(comp, self.layout[ref]).values()]
+    def _body_bounds(self, ref: str, comp=None) -> Bounds:
+        if comp is None:
+            comp = next(c for c in self.circuit.components if c.ref.upper() == ref)
+        pos = self.layout[ref]
+        x, y, _ = pos
+        pts = [(x, y), *S.pin_positions(comp, pos).values()]
         return Bounds.of(pts, pad=0.4)
 
     def _rebuild_index(self) -> None:
@@ -989,7 +991,7 @@ class SchematicView(QWidget):
         for c in self.circuit.components:
             ref = c.ref.upper()
             if ref in self.layout:
-                self._index.insert(ref, self._body_bounds(ref))
+                self._index.insert(ref, self._body_bounds(ref, c))
 
     def fit(self) -> None:
         pts = list(self._pins().values())
