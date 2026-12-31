@@ -6,6 +6,11 @@ Generado por `python tools/auditoria_regla11.py --write`. Heurística sintáctic
 |---|---|---|---|
 | `test_circuits_ac2_upc_garcia.py` | sí | 0 | 0 |
 | `test_circuits_berkeley_105_oficial.py` | no | 0 | 0 |
+| `test_circuits_ci10_examen_ucsb_ece218a_2014.py` | no | 5 | 13 |
+| `test_circuits_ci11_examen_mit622_2023.py` | no | 2 | 4 |
+| `test_circuits_ci12_examen_psu_ece317.py` | no | 1 | 2 |
+| `test_circuits_ci12_examen_sevilla_gum.py` | no | 1 | 2 |
+| `test_circuits_ci13_dorado_examenes.py` | no | 3 | 6 |
 | `test_circuits_dispositivos_inversos_oficial.py` | no | 0 | 0 |
 | `test_circuits_dopado_inverso_oficial.py` | no | 0 | 0 |
 | `test_circuits_ehu_de_oficial.py` | no | 0 | 0 |
@@ -74,4 +79,4 @@ Generado por `python tools/auditoria_regla11.py --write`. Heurística sintáctic
 | `test_circuits_upc_discrepancias_oficial_tc.py` | sí | 0 | 0 |
 | `test_circuits_uvigo_de_oficial.py` | no | 0 | 0 |
 
-Ficheros: 69; con señales: 0; señales: 0; revisados a mano: 60.
+Ficheros: 74; con señales: 5; señales: 27; revisados a mano: 60.

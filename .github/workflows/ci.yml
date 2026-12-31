@@ -35,7 +35,7 @@ jobs:
   test:
     name: test (${{ matrix.os }}, py ${{ matrix.python-version }}, shard ${{ matrix.shard }}/6)
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 55
+    timeout-minutes: 80
     strategy:
       fail-fast: false
       matrix:
@@ -67,10 +67,14 @@ jobs:
       - name: Static check (compile all)
         run: python -m compileall -q src
 
-      - name: Pytest (suite válida sin las slow, particionada en 6 shards)
+      - name: Pytest (suite válida sin las slow ni perf bajo xdist, particionada en 6 shards)
         run: |
           python tools/pytest_shard.py --index ${{ matrix.shard }} --total 6 --mode all --out shard.txt
-          python -m pytest -m "not external and not slow" "@shard.txt" -n 2 --dist worksteal -q --tb=short
+          python -m pytest -m "not external and not slow and not perf" "@shard.txt" -n 2 --dist worksteal -q --tb=short
+
+      - name: Pytest perf (en serie, sin contención de CPU entre workers)
+        if: matrix.shard == 1
+        run: python -m pytest -m "perf and not external and not slow" -n 0 -q --tb=short
 
       - name: SignalsLab certification gate (SG-25)
         if: matrix.shard == 1

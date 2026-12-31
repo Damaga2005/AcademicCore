@@ -41,6 +41,15 @@ TRAZAS = tuple(SRC.parent / "execution" / f"{m}.py"
                for m in ("digital", "digital2", "digital_calc", "digital_fsm", "digital_logica", "digital_verif"))
 
 
+@pytest.fixture(autouse=True)
+def _region_c_por_defecto():
+    """Fija la región C (punto decimal, sin separador de miles) como base en cualquier SO."""
+    antes = QLocale()
+    QLocale.setDefault(QLocale.c())
+    yield
+    QLocale.setDefault(antes)
+
+
 @pytest.fixture
 def en_espanol():
     antes = QLocale()

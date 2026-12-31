@@ -20,10 +20,7 @@ from . import theme
 FAST, BASE, SLOW = 100, 140, 180
 
 
-def reduced_motion() -> bool:
-    """True when the user turned animations off (Ajustes, Windows setting or env override)."""
-    if os.environ.get("ACORE_REDUCE_MOTION") == "1" or not theme.saved_motion():
-        return True
+def _os_reduced_motion() -> bool:
     if sys.platform != "win32":
         return False
     try:
@@ -35,6 +32,13 @@ def reduced_motion() -> bool:
         return not enabled.value
     except Exception:
         return False
+
+
+def reduced_motion() -> bool:
+    """True when the user turned animations off (Ajustes, Windows setting or env override)."""
+    if os.environ.get("ACORE_REDUCE_MOTION") == "1" or not theme.saved_motion():
+        return True
+    return _os_reduced_motion()
 
 
 def duration(token_ms: int) -> int:

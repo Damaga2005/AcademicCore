@@ -618,16 +618,9 @@ class ExamSolverBridge(Bridge):
         self.changed.emit()
 
     def _probe_ollama(self) -> tuple[bool, str]:
-        import json as _json
-        import urllib.request
+        from academic_core.application.ollama_probe import probe_local_ollama
 
-        try:
-            with urllib.request.urlopen("http://127.0.0.1:11434/api/tags", timeout=0.35) as resp:
-                data = _json.loads(resp.read().decode("utf-8", errors="replace"))
-            models = [m.get("name", "") for m in data.get("models", []) if isinstance(m, dict)]
-            return True, (models[0] if models else "Ollama activo")
-        except Exception:  # noqa: BLE001
-            return False, ""
+        return probe_local_ollama()
 
     @Slot()
     def refreshLocalAI(self) -> None:

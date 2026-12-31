@@ -223,9 +223,14 @@ class NavTree(QFrame):
         lay.addStretch(1)
         self._content_layout = lay
         # When the rows do not fit, the 8 px scrollbar takes the right margin, so the active
-        # pill keeps its 208 px instead of losing the scrollbar's width.
-        self.scroll.verticalScrollBar().rangeChanged.connect(
-            lambda _lo, hi: lay.setContentsMargins(8, 12, 0 if hi > 0 else 8, 8))
+        # pill keeps its 208 px instead of losing the scrollbar's width (or growing to 216 px
+        # when the scrollbar is not yet visible / uses overlay geometry on Linux).
+        def _sync_nav_margins(_lo: int = 0, hi: int = 0) -> None:
+            sb = self.scroll.verticalScrollBar()
+            sb_w = sb.width() if (hi > 0 and sb.isVisible()) else 0
+            lay.setContentsMargins(8, 12, max(0, 8 - sb_w), 8)
+
+        self.scroll.verticalScrollBar().rangeChanged.connect(_sync_nav_margins)
         self.scroll.setWidget(content)
         outer.addWidget(self.scroll, 1)
         self._guides = _Guides(self, content)
