@@ -11,16 +11,34 @@ from decimal import Decimal
 
 from academic_core.errors import ValidationError
 
+from academic_core.domain.digital.mensajes import m as _m, registrar
+
+TEXTOS = {
+    'dl.tmp_avz.t01': 'INVALID_TIMING: {p0} no puede ser booleano',
+    'dl.tmp_avz.t02': 'INVALID_TIMING: {p0} inválido: {p1}',
+    'dl.tmp_avz.t03': 'INVALID_TIMING: {p0} debe ser finito',
+    'dl.tmp_avz.t04': 'INVALID_TIMING: tiempos negativos o incoherentes (min > max)',
+    'dl.tmp_avz.t05': 'Violación de setup: holgura = {p0} (T_min = {p1} > T = {p2})',
+    'dl.tmp_avz.t06': 'Violación de hold: holgura = {p0} (t_cq_min + t_log_min < t_h + |t_skew|)',
+    'dl.tmp_avz.t07': 'INVALID_TIMING: parámetros inválidos',
+    'dl.tmp_avz.t08': 'INVALID_TIMING: t_recovery y t_removal deben ser >= 0',
+    'dl.tmp_avz.t09': 'Violación de recovery: holgura = {p0}',
+    'dl.tmp_avz.t10': 'Violación de removal: holgura = {p0}',
+    'dl.tmp_avz.t11': 'INVALID_TIMING: parámetros de sincronizador inválidos',
+}
+registrar(TEXTOS)
+
+
 
 def _dec(val: Decimal | int | str, nombre: str) -> Decimal:
     if isinstance(val, bool):
-        raise ValidationError(f"INVALID_TIMING: {nombre} no puede ser booleano")
+        raise ValidationError(_m("dl.tmp_avz.t01", p0=str(nombre)))
     try:
         d = val if isinstance(val, Decimal) else Decimal(str(val))
     except Exception as exc:
-        raise ValidationError(f"INVALID_TIMING: {nombre} inválido: {val!r}") from exc
+        raise ValidationError(_m("dl.tmp_avz.t02", p0=str(nombre), p1=repr(val))) from exc
     if not d.is_finite():
-        raise ValidationError(f"INVALID_TIMING: {nombre} debe ser finito")
+        raise ValidationError(_m("dl.tmp_avz.t03", p0=str(nombre)))
     return d
 
 
@@ -90,7 +108,7 @@ def analizar_camino_sincrono(
     sk = abs(_dec(t_skew, "t_skew"))
 
     if tp <= 0 or cq_min < 0 or cq_max < cq_min or lg_min < 0 or lg_max < lg_min or su < 0 or h < 0:
-        raise ValidationError("INVALID_TIMING: tiempos negativos o incoherentes (min > max)")
+        raise ValidationError(_m("dl.tmp_avz.t04"))
 
     t_min = cq_max + lg_max + su + sk
     f_max = Decimal("1") / t_min if t_min > 0 else Decimal("0")
@@ -98,9 +116,9 @@ def analizar_camino_sincrono(
     h_hold = (cq_min + lg_min) - (h + sk)
     viol: list[str] = []
     if h_setup < 0:
-        viol.append(f"Violación de setup: holgura = {h_setup} (T_min = {t_min} > T = {tp})")
+        viol.append(_m("dl.tmp_avz.t05", p0=str(h_setup), p1=str(t_min), p2=str(tp)))
     if h_hold < 0:
-        viol.append(f"Violación de hold: holgura = {h_hold} (t_cq_min + t_log_min < t_h + |t_skew|)")
+        viol.append(_m("dl.tmp_avz.t06", p0=str(h_hold)))
     return AnalisisCaminoSincrono(
         periodo=tp,
         t_min=t_min,
@@ -125,7 +143,7 @@ def logica_maxima_para_periodo(
     su = _dec(t_su, "t_su")
     sk = abs(_dec(t_skew, "t_skew"))
     if tp <= 0 or cq < 0 or su < 0:
-        raise ValidationError("INVALID_TIMING: parámetros inválidos")
+        raise ValidationError(_m("dl.tmp_avz.t07"))
     return tp - cq - su - sk
 
 
@@ -141,14 +159,14 @@ def analizar_reset_asincrono(
     antes = _dec(t_desactivacion_antes_flanco, "t_desactivacion_antes_flanco")
     despues = _dec(t_desactivacion_despues_flanco, "t_desactivacion_despues_flanco")
     if rec < 0 or rem < 0:
-        raise ValidationError("INVALID_TIMING: t_recovery y t_removal deben ser >= 0")
+        raise ValidationError(_m("dl.tmp_avz.t08"))
     h_rec = antes - rec
     h_rem = despues - rem
     viol: list[str] = []
     if h_rec < 0:
-        viol.append(f"Violación de recovery: holgura = {h_rec}")
+        viol.append(_m("dl.tmp_avz.t09", p0=str(h_rec)))
     if h_rem < 0:
-        viol.append(f"Violación de removal: holgura = {h_rem}")
+        viol.append(_m("dl.tmp_avz.t10", p0=str(h_rem)))
     return AnalisisResetAsincrono(h_rec, h_rem, h_rec >= 0, h_rem >= 0, tuple(viol))
 
 
@@ -166,7 +184,7 @@ def sincronizador_dos_etapas(
     su = _dec(t_su, "t_su")
     tau_d = _dec(tau, "tau")
     if etapas < 2 or tp <= 0 or cq < 0 or su < 0 or tau_d <= 0:
-        raise ValidationError("INVALID_TIMING: parámetros de sincronizador inválidos")
+        raise ValidationError(_m("dl.tmp_avz.t11"))
     t_res = tp - cq - su
     expo = (t_res * Decimal(etapas - 1)) / tau_d
     return AnalisisSincronizador(

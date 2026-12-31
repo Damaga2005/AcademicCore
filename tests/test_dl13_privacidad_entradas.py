@@ -123,7 +123,7 @@ def test_todo_json_de_fuera_pasa_por_el_cargador_con_limites():
             if (isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
                     and n.func.attr in ("loads", "load") and isinstance(n.func.value, ast.Name)
                     and n.func.value.id == "json" and f.name != "json_seguro.py"):
-                vistos.add(str(f.relative_to(SRC)))
+                vistos.add(f.relative_to(SRC).as_posix())
     assert vistos == {f for f, _ in internos}, vistos
 
 

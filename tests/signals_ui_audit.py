@@ -17,6 +17,7 @@ Not a test module: ``tests/test_signals_ui_dataflow_audit.py`` uses it.
 from __future__ import annotations
 
 import ast
+import os
 import sys
 import threading
 from pathlib import Path
@@ -370,10 +371,10 @@ def instrumented_run(qapp, monkeypatch, tmp_path, extra_actions=()):
             return local
         return None
 
-    guard_file = DOMAIN_DIR.rstrip("/") + "/signals/errors.py"
+    guard_file = os.path.normcase(str(Path(DOMAIN_DIR) / "signals" / "errors.py"))
 
     def guard(f):  # entry checks and decorators of errors.py sit between a tab and the engine
-        return f is not None and f.f_code.co_filename == guard_file and f.f_code.co_name != "__init__"
+        return f is not None and os.path.normcase(f.f_code.co_filename) == guard_file and f.f_code.co_name != "__init__"
 
     def prof(frame, event, arg):
         if event == "call" and frame.f_code.co_filename.startswith(DOMAIN_DIR) and not guard(frame):
@@ -381,8 +382,8 @@ def instrumented_run(qapp, monkeypatch, tmp_path, extra_actions=()):
             while guard(caller):
                 caller = caller.f_back
             if caller is not None and caller.f_code.co_filename in watched:
-                calls.add((frame.f_code.co_qualname, frame.f_code.co_filename.rsplit("/", 1)[1],
-                           caller.f_code.co_filename.rsplit("/", 1)[1]))
+                calls.add((frame.f_code.co_qualname, os.path.basename(frame.f_code.co_filename),
+                           os.path.basename(caller.f_code.co_filename)))
 
     from academic_core.ui.signals_lab import SignalsLabPanel
 

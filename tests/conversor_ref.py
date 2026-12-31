@@ -6,10 +6,11 @@ CI elsewhere stays green; here it runs the real 1:1 comparisons.
 """
 import importlib.util
 import os
+from pathlib import Path
 
 import pytest
 
-DEFAULT = r"C:\Users\dmart\Documents\HTML TO MD\conversor_html_notebooklm.py"
+DEFAULT = str(Path.home() / "Documents" / "HTML TO MD" / "conversor_html_notebooklm.py")
 
 
 def load_original():

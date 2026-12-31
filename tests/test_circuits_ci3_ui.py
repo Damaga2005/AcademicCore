@@ -23,9 +23,15 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 @pytest.fixture(autouse=True)
 def _movimiento_sin_reducir(monkeypatch):
     """Estas pruebas miran la animación: sin movimiento reducido aunque otra prueba de la
-    sesión haya dejado `ACORE_REDUCE_MOTION=1` (CI-16 A13: la página atiende a esa variable)."""
+    sesión haya dejado `ACORE_REDUCE_MOTION=1` (CI-16 A13: la página atiende a esa variable)
+    o el runner de Windows Server tenga `SPI_GETCLIENTAREAANIMATION=0`."""
+    from academic_core.ui import motion as _motion
     monkeypatch.delenv("ACORE_REDUCE_MOTION", raising=False)
     monkeypatch.delenv("ACORE_REDUCED_MOTION", raising=False)
+    monkeypatch.setattr(
+        _motion, "reduced_motion",
+        lambda: os.environ.get("ACORE_REDUCE_MOTION") == "1",
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -224,7 +230,7 @@ def test_reproducir_avanza_solo_y_para_al_llegar_al_final(page, qtbot):
     B = _B()
     page.set_pasos(B.pasos(rc(), "continua"))
     page.speed.setCurrentIndex(2)  # 2× = 400 ms
-    with qtbot.waitSignal(page.step_changed, timeout=3000) as got:
+    with qtbot.waitSignal(page.step_changed, timeout=8000) as got:
         page.btn_play.click()
     assert got.args == [1]
     page.btn_play.click()  # pausa

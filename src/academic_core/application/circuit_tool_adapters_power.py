@@ -114,81 +114,9 @@ def fiabilidad(estructura: str, lambdas: dict, t: str, unidad: str = "FIT", ea: 
 def caida_cable(longitud: str, seccion: str, corriente: str, tension: str = "230 V",
                 material: str = "cobre", sistema: str = "monofasica", fp: str = "1"):
     """Caída de tensión en un cable (REBT): ΔU = k·L·I·cosφ / (γ·S), con k=2 (monofásica) o √3 (trifásica)."""
-    from decimal import Decimal
-    from academic_core.domain.circuits.circuits.calculadoras import CALC, Calculadora, registra
-    from academic_core.domain.circuits.circuits.contrato import Resultado, Sello, Traza, VERIFICADO
-    from academic_core.domain.circuits.units import parse_quantity
+    from academic_core.domain.circuits.circuits.potencia_ac import calc_caida_cable
+    return calc_caida_cable(longitud, seccion, corriente, tension=tension, material=material, sistema=sistema, fp=fp)
 
-    def _num(raw: str, unit: str, label: str) -> Decimal:
-        s = str(raw).strip().replace(",", ".")
-        try:
-            return parse_quantity(s if any(c.isalpha() for c in s) else f"{s} {unit}").to_base()
-        except Exception as exc:
-            raise EntradaInvalida(f"{label} inválido: {raw!r}") from exc
-
-    L_m = _num(longitud, "m", "Longitud")
-    I_a = _num(corriente, "A", "Corriente")
-    U_v = _num(tension, "V", "Tensión")
-    sec_s = re.sub(r"\s*mm[²2]?\s*$", "", str(seccion).strip().replace(",", "."), flags=re.I)
-    try:
-        S_mm2 = Decimal(sec_s)
-    except Exception as exc:
-        raise EntradaInvalida(f"Sección inválida: {seccion!r}") from exc
-    try:
-        cosphi = Decimal(str(fp).strip().replace(",", "."))
-    except Exception as exc:
-        raise EntradaInvalida(f"Factor de potencia inválido: {fp!r}") from exc
-    if L_m <= 0 or S_mm2 <= 0 or I_a <= 0 or U_v <= 0 or not (Decimal(0) < cosphi <= Decimal(1)):
-        raise EntradaInvalida("Longitud, sección, corriente y tensión deben ser > 0 y 0 < cos φ ≤ 1")
-
-    mat = str(material).strip().lower()
-    gamma = Decimal("56") if mat in ("cobre", "cu") else Decimal("35") if mat in ("aluminio", "al") else None
-    if gamma is None:
-        raise EntradaInvalida("Material: cobre o aluminio")
-    sis = str(sistema).strip().lower()
-    k = Decimal("2") if sis.startswith("mono") else Decimal("3").sqrt() if sis.startswith("tri") else None
-    if k is None:
-        raise EntradaInvalida("Sistema: monofasica o trifasica")
-
-    R_linea = k * L_m / (gamma * S_mm2)
-    dU = R_linea * I_a * cosphi
-    dU_pct = (dU / U_v) * Decimal("100")
-    U_carga = U_v - dU
-    tr = Traza()
-    tr.anade("caida-cable", f"ΔU = k·L·I·cosφ/(γ·S) con γ={gamma} m/(Ω·mm²)",
-             despues=f"ΔU = {dU:.4f} V ({dU_pct:.2f} %)", motivo="caída óhmica en línea de baja tensión")
-    calc = CALC["CI-CALC-caida-cable"]
-    return Resultado(
-        id=calc.id,
-        formula="ΔU = k·L·I·cosφ / (γ·S)",
-        valor={"dU": dU, "dU_pct": dU_pct, "U_carga": U_carga, "R_linea": R_linea},
-        unidades="V, %, Ω",
-        traza=tr,
-        sello=Sello(VERIFICADO, "comprobación por resistencia de ida y vuelta R = k·L/(γ·S)"),
-        sustitucion=f"k={k:.4g}, L={L_m} m, I={I_a} A, cosφ={cosphi}, γ={gamma}, S={S_mm2} mm²",
-        hipotesis=("línea resistiva en régimen permanente",),
-        validez=calc.validez,
-        convenciones=(("rebt", calc.convencion),),
-    )
-
-
-def _register_caida_cable() -> None:
-    from academic_core.domain.circuits.circuits.calculadoras import CALC, Calculadora, registra
-    if "CI-CALC-caida-cable" not in CALC:
-        registra(Calculadora(
-            id="CI-CALC-caida-cable",
-            area="potencia",
-            titulo="Caída de tensión en un cable (REBT)",
-            entradas=(("longitud", "m"), ("seccion", "mm²"), ("corriente", "A"), ("tension", "V"), ("material", ""), ("sistema", ""), ("fp", "")),
-            salidas=(("dU", "V"), ("dU_pct", "%"), ("U_carga", "V"), ("R_linea", "Ω")),
-            convencion="γ_Cu = 56, γ_Al = 35 m/(Ω·mm²); k = 2 monofásica, √3 trifásica",
-            validez="línea resistiva en régimen permanente (sin reactancia inductiva)",
-            metodo_alt="R_linea·I·cosφ",
-            asignatura="Electrotecnia / REBT",
-        ))
-
-
-_register_caida_cable()
 
 ADAPTERS = {"dcdc": dcdc, "gvd": gvd, "spwm": spwm, "aislado": aislado, "potencia-armonicos": potencia_armonicos, "fiabilidad": fiabilidad, "caida-cable": caida_cable}
 

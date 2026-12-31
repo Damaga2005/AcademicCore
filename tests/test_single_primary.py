@@ -119,6 +119,7 @@ def test_digital_logic_synthesis_opens_in_the_circuit_editor(win, qapp):
     k.entrada.setText("A'B + AB'")
     k.objetivo.setCurrentIndex(k.objetivo.findData("nand"))
     k.btn_sint.click()
+    qapp.processEvents()
     k.btn_editor.click()
     qapp.processEvents()
     assert lp.tabs.currentWidget() is lp.editor

@@ -7,36 +7,38 @@
 ## Qué ejecuta
 
 ```text
-checkout -> setup Python -> pip install -r requirements-lock.txt
+checkout -> setup Python (cache pip lock + oracles) -> pip install -r requirements-lock.txt -r requirements-test-oracles.txt
   -> pip install -e . --no-deps -> python -m compileall -q src
-  -> pytest -m "not external and not slow" -n auto --dist worksteal -q
-  -> (job slow, aparte) pytest -m "slow and not external" -n auto --dist worksteal -q
+  -> python tools/pytest_shard.py --mode all (6 shards) -> pytest -m "not external and not slow" "@shard.txt" -n 2 --dist worksteal -q --tb=short
+  -> (job slow, aparte, 4 shards balanceados por peso) pytest -m "slow and not external" @shard_slow.txt -n auto --dist worksteal -q
   -> (job package, solo si test está verde) pip install build
   -> python -m build -> verifica sdist+wheel -> sube dist/
 ```
 
-- Matriz `test`: `windows-2025 × ubuntu-24.04` × Python `3.12, 3.13`
+- Matriz `test`: `windows-2025 × ubuntu-24.04` × Python `3.12, 3.13` × `shard: [1, 2, 3, 4, 5, 6]`
   (imágenes pineadas, no etiquetas flotantes: `ubuntu-latest` migraría a
-  Ubuntu 26 y rompería la reproducibilidad).
+  Ubuntu 26 y rompería la reproducibilidad). `SignalsLab certification gate`
+  corre en `shard == 1` de cada combinación OS/Python.
 - Paso `Qt system libs (ubuntu only)`: `libegl1 libgl1 libxkbcommon0
-  libdbus-1-3 libfontconfig1` vía apt — PySide6 necesita esas librerías
+  libdbus-1-3 libfontconfig1` vía `apt-get install -y --no-install-recommends` — PySide6 necesita esas librerías
   del sistema en Linux (sin ellas, `pytest-qt` falla en colección con
   `INTERNALERROR`, exit 3). Solo Linux; Windows trae sus DLLs.
   El rango soportado es `>=3.11,<3.15` (`pyproject.toml`, badge README
   3.11–3.14); CI muestrea 3.12/3.13 y el resto sigue siendo instalable.
   D5 podrá ampliar la matriz.
-- `fail-fast: true`, `timeout-minutes: 60`, `permissions: contents: read`,
+- `fail-fast: true`, `timeout-minutes: 55` en `test` (`120` en `slow`),
+  `concurrency` con cancelación en PRs (nunca en `main`), `permissions: contents: read`,
   sin secretos.
 - Exclusión del gate: `-m "not external"` (runtimes vivos como Stirling/Java
   nunca bloquean el gate; ver `docs/testing/STRATEGY.md`). Sin `|| true`,
   sin `continue-on-error`, sin `--deselect`, sin `exit 0`.
-- **Job `slow` aparte (desde el 2026-12-01, decisión del usuario).** Las
+- **Job `slow` aparte (desde el 2026-12-01, decisión del usuario; particionado en 4 shards desde 2026-12-30).** Las
   pruebas `slow` (decoradas o listadas en `tests/lentos_medidos.txt`) suman
   ~2 h en serie y una sola llegaba a ~1 h: con ellas el job `test` no cabía
   en 60 min. Salen del job `test` y las ejecuta el job `slow` (ubuntu,
-  Python 3.13, `timeout-minutes: 360`) con su propio resultado; no se
+  Python 3.13, 4 shards balanceados con `tools/pytest_shard.py --mode slow`, `timeout-minutes: 120`) con su propio resultado; no se
   descartan. `tests/test_d4_pipeline.py::test_slow_tests_are_split_not_dropped`
-  exige que existan los dos `-m`. Un job `test` verde **no** dice nada de las
+  exige que existan los dos `-m` y `tests/test_pytest_shard.py` verifica que la unión de shards es completa y disjunta. Un job `test` verde **no** dice nada de las
   `slow`: hay que mirar también el job `slow`.
 
 ## Cuándo se ejecuta

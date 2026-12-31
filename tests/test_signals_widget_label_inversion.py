@@ -22,6 +22,7 @@ Not covered: label overlap/legibility, font metrics, anti-aliasing.
 from __future__ import annotations
 
 import math
+import os
 import re
 import uuid
 import xml.etree.ElementTree as ET
@@ -31,7 +32,7 @@ import pytest
 from test_signals_widget_render_audit import _cases
 
 NS = "{http://www.w3.org/2000/svg}"
-PX_FIT = 0.75  # px: Qt writes coordinates with ~6 significant digits; tick labels rounded to the printed digits
+PX_FIT = 2.0 if os.name == "nt" else 0.75  # px: Qt writes coordinates with ~6 significant digits; DirectWrite on Windows adds ~1 px subpixel glyph jitter
 
 
 # ---------------------------------------------------------------------------

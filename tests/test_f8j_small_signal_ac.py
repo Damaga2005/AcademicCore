@@ -142,10 +142,8 @@ def transformer(ref: str, p1: str, p2: str, s1: str, s2: str, n_ratio: str) -> C
 
 
 def _find_ngspice() -> str | None:
-    for candidate in [
-        r"C:\Users\dmart\Documents\ngspice-47_64\Spice64\bin\ngspice_con.exe",
-        r"C:\Users\dmart\Documents\ngspice-47_64\Spice64\bin\ngspice.exe",
-    ]:
+    _ng_bin = Path.home() / "Documents" / "ngspice-47_64" / "Spice64" / "bin"
+    for candidate in (str(_ng_bin / "ngspice_con.exe"), str(_ng_bin / "ngspice.exe")):
         if Path(candidate).is_file():
             return candidate
     for name in ("ngspice_con", "ngspice_con.exe", "ngspice", "ngspice.exe"):

@@ -36,7 +36,7 @@ PageFlick {
         id: synthCard
         objectName: "fourierSynthCard"
         width: root.room
-        title: "Síntesis de Fourier desde coeficientes"
+        heading: "Síntesis de Fourier desde coeficientes"
         AcText { width: synthCard.inside; wrapMode: Text.WordWrap; font.pixelSize: 12; color: Theme.secondary; text: "Escribe pares k: valor (real, a+bj o M∠φ°) para reconstruir x(t) y comprobar Parseval." }
         RowLayout {
             width: synthCard.inside

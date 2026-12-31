@@ -24,6 +24,8 @@ data/
 !src/academic_core/ui/data/
 !src/academic_core/ui/data/earth_landmask_1440x720.png
 !src/academic_core/ui/data/earth_landmask_PROVENANCE.txt
+!tests/data/
+!tests/data/formulas.tex
 *.db
 *.db-journal
 *.sqlite

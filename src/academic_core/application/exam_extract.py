@@ -72,11 +72,70 @@ _PROBLEM_SPLIT = re.compile(
 _SOLUTION_START = re.compile(r"(?:^|\n)\s*(?:Soluci[oó]n?)\b", re.I)
 
 
+_POINTS_RE = re.compile(r"\(\s*(\d+(?:[.,]\d+)?)\s*(?:punts?|puntos?|pts?|%)\s*\)", re.I)
+
+
+def detect_exam_language(text: str) -> str:
+    """Mejora 31: detecta automáticamente el idioma predominante del examen ('ca', 'es' o 'en')."""
+    low = f" {text.lower()} "
+    ca_hits = sum(low.count(w) for w in (" calculeu ", " trobeu ", " obtingueu ", " sigui ", " amb ", " dels ", " les ", " freqüència ", " l'angle ", " alçada ", " punts)"))
+    es_hits = sum(low.count(w) for w in (" calcula ", " calcule ", " halla ", " obtén ", " sea ", " con ", " los ", " las ", " frecuencia ", " ángulo ", " puntos)"))
+    en_hits = sum(low.count(w) for w in (" calculate ", " find ", " compute ", " given ", " the ", " with ", " points)"))
+    if ca_hits >= es_hits and ca_hits > en_hits and ca_hits >= 1:
+        return "ca"
+    if en_hits > es_hits and en_hits >= 2:
+        return "en"
+    return "es"
+
+
+def extract_problem_points(text: str) -> float | None:
+    """Mejora 32: extrae la puntuación asignada a un problema (p. ej. '(2.5 punts)' -> 2.5)."""
+    m = _POINTS_RE.search(text)
+    if not m:
+        return None
+    try:
+        return float(m[1].replace(",", "."))
+    except ValueError:
+        return None
+
+
+def is_formula_sheet_or_duplicate(page_text: str, seen_hashes: set[str] | None = None) -> bool:
+    """Mejora 33: detecta páginas duplicadas o anexos de formulario sin enunciado."""
+    import hashlib
+
+    clean = re.sub(r"\s+", " ", (page_text or "").strip()).lower()
+    if not clean:
+        return True
+    if seen_hashes is not None:
+        h = hashlib.sha1(clean.encode("utf-8", errors="ignore")).hexdigest()
+        if h in seen_hashes:
+            return True
+        seen_hashes.add(h)
+    if re.search(r"^(?:formulari(?:o)?|taula\s+de\s+transformades|tabla\s+de\s+transformadas|anexo\s+de\s+f[oó]rmulas)\b", clean):
+        return True
+    return False
+
+
+def classify_problem_type(text: str, has_figure_ref: bool = False) -> str:
+    """Mejora 34: clasifica un enunciado en 'proof', 'schematic', 'numeric' o 'conceptual'."""
+    low = (text or "").lower()
+    if re.search(r"\b(?:demuestra|demostreu|demostrar|prueba\s+que|prova\s+que|por\s+inducci[oó]n)\b", low):
+        return "proof"
+    if has_figure_ref or re.search(r"\b(?:de\s+la\s+figura|seg[uú]ent\s+circuit|siguiente\s+circuito|cronograma)\b", low):
+        return "schematic"
+    if re.search(r"\d+(?:[.,]\d+)?\s*(?:v|a|w|ω|ohm|hz|khz|mhz|ghz|m|cm|mm|km|kg|s|ms|ns|f|nf|pf|µf|h|mh|db|°|%|bits?)\b", low):
+        return "numeric"
+    return "conceptual"
+
+
 @dataclass(frozen=True)
 class ExtractedProblem:
     title: str
     text: str
     has_figure_ref: bool
+    language: str = "es"
+    points: float | None = None
+    problem_type: str = "numeric"
 
 
 def strip_exam_headers(raw: str) -> str:
@@ -94,7 +153,13 @@ def strip_exam_headers(raw: str) -> str:
 
 def extract_problems(pages: list[str] | tuple[str, ...]) -> list[ExtractedProblem]:
     """Extrae problemas individuales limpios a partir de las páginas de texto de un examen PDF."""
-    full = "\n".join(strip_exam_headers(clean_pdf_math_unicode(p)) for p in pages if p and p.strip())
+    seen: set[str] = set()
+    kept_pages = [
+        strip_exam_headers(clean_pdf_math_unicode(p))
+        for p in pages
+        if p and p.strip() and not is_formula_sheet_or_duplicate(p, seen)
+    ]
+    full = "\n".join(p for p in kept_pages if p.strip())
     if not full.strip():
         return []
     # Si el documento incluye una sección explícita de "Solució / Solución", quedarnos con los enunciados previos
@@ -112,13 +177,37 @@ def extract_problems(pages: list[str] | tuple[str, ...]) -> list[ExtractedProble
             if len(chunk) < 35 or is_ocr_garbage(chunk):
                 continue
             has_fig = bool(re.search(r"(?i)\b(?:de\s+la\s+figura|seg[uú]ent\s+circuit|siguiente\s+circuito|fig\.\s*\d|cronograma|esquema\s+de\s+la\s+figura)\b", chunk))
-            out.append(ExtractedProblem(title=m["hdr"].strip(), text=chunk, has_figure_ref=has_fig))
+            out.append(ExtractedProblem(
+                title=m["hdr"].strip(),
+                text=chunk,
+                has_figure_ref=has_fig,
+                language=detect_exam_language(chunk),
+                points=extract_problem_points(chunk),
+                problem_type=classify_problem_type(chunk, has_fig),
+            ))
     elif len(full) >= 40:
         clean = re.sub(r"\s+", " ", full).strip()
         if not is_ocr_garbage(clean):
             has_fig = bool(re.search(r"(?i)\b(?:de\s+la\s+figura|seg[uú]ent\s+circuit|siguiente\s+circuito|fig\.\s*\d|cronograma)\b", clean))
-            out.append(ExtractedProblem(title="Enunciado", text=clean[:1500], has_figure_ref=has_fig))
+            out.append(ExtractedProblem(
+                title="Enunciado",
+                text=clean[:1500],
+                has_figure_ref=has_fig,
+                language=detect_exam_language(clean),
+                points=extract_problem_points(clean),
+                problem_type=classify_problem_type(clean, has_fig),
+            ))
     return out
 
 
-__all__ = ["ExtractedProblem", "clean_pdf_math_unicode", "extract_problems", "is_ocr_garbage", "strip_exam_headers"]
+__all__ = [
+    "ExtractedProblem",
+    "clean_pdf_math_unicode",
+    "classify_problem_type",
+    "detect_exam_language",
+    "extract_problem_points",
+    "extract_problems",
+    "is_formula_sheet_or_duplicate",
+    "is_ocr_garbage",
+    "strip_exam_headers",
+]

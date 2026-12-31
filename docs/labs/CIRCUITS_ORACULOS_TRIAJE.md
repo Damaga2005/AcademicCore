@@ -314,7 +314,7 @@ Muestra B: `CI-AN-53`, `CI-DEV-37`, `CI-ME-03`, `CI-DEV-10`, `CI-CCE-03`, `CI-RF
 
 1. **Una misma función de prueba sostiene varios ítems.** `test_clamp_parte_en_t_estrella_y_clava` es la que decide `CI-AC-19`, `-20` y `-22`; `test_treball_1` (un solo tramo) decide `CI-AC-15` y `CI-AC-18`. El oráculo es real, pero esa función **no ejerce lo que dicen los títulos**: «conmutaciones múltiples», «dos interruptores», «zener, dos diodos». Es una cobertura de ítem inferida por nombre de símbolo, no por alcance. Qué otras funciones los cubren no se comprobó.
 2. **Contraste con ngspice que pasa en silencio.** `tests/test_f8j_small_signal_ac.py` (5 apariciones de `if ng_exe:`; el ítem `CI-AC-43` lo cita) ejecuta el contraste solo si encuentra ngspice y, si no, la prueba **pasa sin contrastar nada**. Es el patrón que `AGENTS.md` pide evitar (un verificador no debe convertir «no pude comprobar» en éxito). Además usa **un diodo a 1 kHz**, no la «respuesta en frecuencia de la etapa» del título. Es una prueba F8: **no se ha modificado** (§21.3 d). El patrón no se repite en otros ficheros: 97 usan `skip` explícito.
-3. **Rutas locales de Windows** (`C:\Users\dmart\…`) como primera candidata de ngspice en ese mismo fichero. Inocuo en Linux, pero acopla la prueba a una máquina.
+3. **Rutas locales de Windows** (`~\…`) como primera candidata de ngspice en ese mismo fichero. Inocuo en Linux, pero acopla la prueba a una máquina.
 
 ### 6.4 Fiabilidad del triaje, ahora con 43 ítems leídos (13 de §2 + estas 30)
 

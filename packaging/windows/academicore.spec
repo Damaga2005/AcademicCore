@@ -81,10 +81,24 @@ a = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=["pytest", "pytest_qt", "tkinter", "unittest",
-              # no los importa la app; entran desde el Python del equipo
-              "matplotlib", "pandas", "sqlalchemy", "fontTools", "contourpy",
-              "kiwisolver", "greenlet"],
+    excludes=[
+        "pytest", "pytest_qt", "tkinter", "unittest", "doctest",
+        "IPython", "jupyter", "notebook", "sphinx", "docutils", "mypy", "ruff", "black",
+        # no los importa la app; entran desde el Python del equipo
+        "matplotlib", "pandas", "sqlalchemy", "fontTools", "contourpy",
+        "kiwisolver", "greenlet", "sympy.plotting",
+        # módulos pesados de PySide6 que AcademicCore no usa
+        "PySide6.QtMultimedia", "PySide6.QtMultimediaWidgets",
+        "PySide6.QtPositioning", "PySide6.QtLocation",
+        "PySide6.QtSensors", "PySide6.QtSerialPort", "PySide6.QtBluetooth", "PySide6.QtNfc",
+        "PySide6.QtSql", "PySide6.QtTest", "PySide6.QtWebSockets", "PySide6.QtWebChannel",
+        "PySide6.Qt3DCore", "PySide6.Qt3DRender", "PySide6.Qt3DInput", "PySide6.Qt3DLogic",
+        "PySide6.Qt3DAnimation", "PySide6.Qt3DExtras",
+        "PySide6.QtCharts", "PySide6.QtDataVisualization", "PySide6.QtGraphs",
+        "PySide6.QtDesigner", "PySide6.QtHelp", "PySide6.QtPdf", "PySide6.QtPdfWidgets",
+        "PySide6.QtRemoteObjects", "PySide6.QtScxml", "PySide6.QtStateMachine",
+        "PySide6.QtTextToSpeech", "PySide6.QtVirtualKeyboard",
+    ],
     noarchive=False,
 )
 _QML_ESTILOS_NO_USADOS = (
@@ -104,8 +118,17 @@ _QML_RAICES_USADAS = (
 )
 
 
+_QT_DLLS_NO_USADAS = (
+    "Qt6Multimedia", "Qt6Positioning", "Qt6Location", "Qt6Sensors", "Qt6SerialPort",
+    "Qt6Bluetooth", "Qt6Nfc", "Qt6Sql", "Qt6Test", "Qt6WebSockets", "Qt63D",
+    "Qt6Charts", "Qt6DataVisualization", "Qt6Graphs", "Qt6Designer", "Qt6Help",
+    "Qt6Pdf", "Qt6RemoteObjects", "Qt6Scxml", "Qt6StateMachine", "Qt6TextToSpeech",
+    "Qt6VirtualKeyboard", "Qt6QuickTimeline",
+)
+
+
 def _sobra(destino):
-    """Ficheros de Qt/OpenCV que la app (QML + respaldo Widgets, es/en) no usa."""
+    """Ficheros de Qt/OpenCV/tests que la app (QML + respaldo Widgets, es/en) no usa."""
     d = destino.replace("\\", "/")
     if "/translations/" in d:
         return not re.search(r"(_es|_en)\.qm$|/(es|en-US)\.pak$", d)
@@ -113,6 +136,10 @@ def _sobra(destino):
         if any(s in d for s in _QML_ESTILOS_NO_USADOS):
             return True
         return not any(r in d for r in _QML_RAICES_USADAS)
+    if any(dll in d for dll in _QT_DLLS_NO_USADAS):
+        return True
+    if "/tests/" in d and any(pkg in d for pkg in ("numpy/", "scipy/", "sympy/", "PIL/", "cv2/")):
+        return True
     return ("opencv_videoio_ffmpeg" in d
             or (d.startswith("PySide6/resources/") and (".debug." in d or "devtools" in d)))
 

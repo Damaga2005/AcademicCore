@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from typing import Any
 
 from PySide6.QtCore import QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QImage, QPainter, QPainterPath
@@ -44,26 +45,48 @@ def _top(raw: bytes, name: str) -> QImage:
     return shown
 
 
-def _blank(image: QImage) -> bool:
+def _sample_rgb(image: QImage) -> Any:
+    """Matriz (36, 48, 3) uint8 de la miniatura escalada para _blank y _colours."""
+    import numpy as np
+
+    small = image.scaled(
+        48, 36, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation
+    ).convertToFormat(QImage.Format.Format_RGBA8888)
+    arr = np.frombuffer(small.constBits(), dtype=np.uint8, count=36 * 48 * 4).reshape(36, 48, 4)
+    return arr[:, :, :3].copy()
+
+
+def _blank(image: QImage, rgb: Any = None) -> bool:
     """Casi toda igual: un escaneado en blanco o una portada sin nada dentro de lo que se ve."""
-    small = image.scaled(48, 36, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
-    greys = [QColor(small.pixel(x, y)).lightness() for x in range(48) for y in range(36)]
-    usual = sorted(greys)[len(greys) // 2]
-    return sum(abs(g - usual) > 12 for g in greys) < 0.02 * len(greys)
+    import numpy as np
+
+    if rgb is None:
+        rgb = _sample_rgb(image)
+    # QColor.lightness() == (max(r, g, b) + min(r, g, b)) // 2
+    hi = rgb.max(axis=2).astype(np.int16)
+    lo = rgb.min(axis=2).astype(np.int16)
+    greys = (hi + lo) // 2
+    usual = int(np.sort(greys.ravel())[greys.size // 2])
+    return int(np.count_nonzero(np.abs(greys - usual) > 12)) < 0.02 * greys.size
 
 
-def _colours(image: QImage) -> list[str]:
+def _colours(image: QImage, rgb: Any = None) -> list[str]:
     """El color de cada tercio, sin que lo aclare el papel: cada punto cuenta según lo vivo que es. Una hoja de texto no da ninguno: lo pone el tema."""
-    small = image.scaled(48, 36, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
-    sums = [[0.0] * 4 for _ in range(3)]
-    for x in range(48):
-        for y in range(36):
-            c = QColor(small.pixel(x, y))
-            rgb = (c.red(), c.green(), c.blue())
-            weight = max(0, max(rgb) - min(rgb) - 20) ** 2
-            for k, v in enumerate((*rgb, 1)):
-                sums[x // 16][k] += weight * v
-    total = [sum(s[k] for s in sums) for k in range(4)]
+    import numpy as np
+
+    if rgb is None:
+        rgb = _sample_rgb(image)
+    rgb_f = rgb.astype(np.float64)
+    chroma = rgb_f.max(axis=2) - rgb_f.min(axis=2) - 20.0
+    weight = np.maximum(0.0, chroma) ** 2  # (36, 48)
+    # 3 tercios horizontales de 16 columnas cada uno
+    sums = np.zeros((3, 4), dtype=np.float64)
+    for t in range(3):
+        w_t = weight[:, t * 16:(t + 1) * 16]
+        r_t = rgb_f[:, t * 16:(t + 1) * 16, :]
+        sums[t, :3] = (w_t[:, :, None] * r_t).sum(axis=(0, 1))
+        sums[t, 3] = w_t.sum()
+    total = sums.sum(axis=0)
     if total[3] < 0.02 * 48 * 36 * 60 ** 2:                 # menos de un 2 % de la hoja con color claro de ver
         return []
     parts = [s if s[3] > 0.05 * total[3] else total for s in sums]
@@ -76,7 +99,8 @@ def cover(raw: bytes, name: str) -> Cover:
         return Cover()
     wide = full.scaled(SIZE, Qt.AspectRatioMode.KeepAspectRatioByExpanding, Qt.TransformationMode.SmoothTransformation)
     seen = wide.copy((wide.width() - SIZE.width()) // 2, 0, SIZE.width(), SIZE.height())          # de una página, lo de arriba
-    if _blank(seen):
+    rgb = _sample_rgb(seen)
+    if _blank(seen, rgb):
         return Cover()
     out = QImage(SIZE, QImage.Format.Format_ARGB32_Premultiplied)
     out.fill(Qt.GlobalColor.transparent)
@@ -87,7 +111,7 @@ def cover(raw: bytes, name: str) -> Cover:
     painter.setClipPath(shape)
     painter.drawImage(0, 0, seen)
     painter.end()
-    return Cover(out, _colours(seen))
+    return Cover(out, _colours(seen, rgb))
 
 
 def tone(name: str) -> str:

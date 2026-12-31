@@ -341,6 +341,8 @@ def _corre_con_locale(loc: str, tmp_path) -> dict:
 
 
 def _hay_locale(nombre: str) -> bool:
+    if os.name == "nt":  # Windows UCRT ignora LC_ALL POSIX aunque MSYS2 exponga locale.exe
+        return False
     import subprocess
     try:
         return nombre.lower().replace("-", "") in subprocess.run(

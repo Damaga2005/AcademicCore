@@ -402,8 +402,17 @@ class DigitalDesdeImagenView(QWidget):
             falta = [TX.t("desde_imagen.no_pudo_comprobar_vision", exc=TX.error(exc, str(exc)))]
         self._falta = falta
         if falta:
+            shown = []
+            for item in falta:
+                low = item.lower()
+                if "tesseract" in low:
+                    shown.append(TX.t("desde_imagen.falta_tesseract"))
+                elif "opencv" in low or "cv2" in low:
+                    shown.append(TX.t("desde_imagen.falta_opencv"))
+                else:
+                    shown.append(TX.error(item, item))
             self.dependencias.setText(
-                TX.t("desde_imagen.leer_imagenes_ocr_falta") + "; ".join(falta)
+                TX.t("desde_imagen.leer_imagenes_ocr_falta") + "; ".join(shown)
                 + TX.t("desde_imagen.imagenes_exportadas_esta_app"))
         else:
             self.dependencias.setText("")

@@ -376,7 +376,7 @@ its own oracle for DC EXACT-mode cases. SymPy was not used anywhere
 
 ## 19. ngspice (real, not mocked)
 
-`C:\Users\dmart\Documents\ngspice-47_64\Spice64\bin\ngspice_con.exe`,
+`~\Documents\ngspice-47_64\Spice64\bin\ngspice_con.exe`,
 version confirmed live: `ngspice-47`. `NgSpiceBackend().detect().verified`
 is `True` on this machine; every `test_oracle_*`/`test_ngspice_*` test
 ran the real binary in this session — none were placeholder-skipped

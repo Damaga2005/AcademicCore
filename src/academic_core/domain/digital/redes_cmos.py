@@ -15,6 +15,21 @@ from dataclasses import dataclass, field, replace
 from fractions import Fraction
 from functools import cached_property
 
+from academic_core.domain.digital.mensajes import m as _m, registrar
+
+TEXTOS = {
+    'dl.red_cmos.t01': 'No hay ningún lazo realimentado en el circuito.',
+    'dl.red_cmos.t02': '{p0}: 1 débil (V_DD − V_th) por NMOS de paso',
+    'dl.red_cmos.t03': '{p0}: 0 débil (|V_th|) por PMOS de paso',
+    'dl.red_cmos.t04': 'Cortocircuito detectado dentro del lazo (conducen NMOS y PMOS simultáneamente).',
+    'dl.red_cmos.t05': 'La caída de umbral V_th reduce el margen de ruido y puede causar corriente estática en la etapa siguiente.',
+    'dl.red_cmos.t06': 'Un transistor de paso está en corte: el lazo queda abierto y el nodo conserva carga dinámica (flotante).',
+    'dl.red_cmos.t07': 'Lazo biestable: mantiene 0 o 1 según el estado previo (comportamiento de cerrojo/latch).',
+    'dl.red_cmos.t08': 'El lazo no converge a un estado lógico determinado ni a una oscilación periódica.',
+}
+registrar(TEXTOS)
+
+
 Red = tuple
 VUELTAS = 60
 
@@ -544,7 +559,7 @@ def analizar_lazo_paso(c: Circuito, d: Datos, entradas: dict[str, int]) -> Anali
     lazo = tuple(_dentro_de_lazo(c))
     pasos_lazo = tuple(e.salida for e in c.elementos if isinstance(e, Paso) and e.salida in lazo)
     if not lazo:
-        return AnalisisLazoPaso((), (), "fijo", None, (dict(evaluar(c, entradas).valores),), (), ("No hay ningún lazo realimentado en el circuito.",))
+        return AnalisisLazoPaso((), (), "fijo", None, (dict(evaluar(c, entradas).valores),), (), (_m("dl.red_cmos.t01"),))
 
     osc = oscila(c, d, entradas)
     if osc is not None:
@@ -562,11 +577,11 @@ def analizar_lazo_paso(c: Circuito, d: Datos, entradas: dict[str, int]) -> Anali
         for p in pasos_lazo:
             st = est.estados.get(p, "")
             if st == "debil1":
-                msg = f"{p}: 1 débil (V_DD − V_th) por NMOS de paso"
+                msg = _m("dl.red_cmos.t02", p0=str(p))
                 if msg not in caidas:
                     caidas.append(msg)
             elif st == "debil0":
-                msg = f"{p}: 0 débil (|V_th|) por PMOS de paso"
+                msg = _m("dl.red_cmos.t03", p0=str(p))
                 if msg not in caidas:
                     caidas.append(msg)
             elif st == "flotante":
@@ -579,20 +594,20 @@ def analizar_lazo_paso(c: Circuito, d: Datos, entradas: dict[str, int]) -> Anali
                 estables.append(snap)
 
     if hay_corto:
-        avisos.append("Cortocircuito detectado dentro del lazo (conducen NMOS y PMOS simultáneamente).")
+        avisos.append(_m("dl.red_cmos.t04"))
         return AnalisisLazoPaso(lazo, pasos_lazo, "corto", None, (), tuple(caidas), tuple(avisos))
     if caidas:
-        avisos.append("La caída de umbral V_th reduce el margen de ruido y puede causar corriente estática en la etapa siguiente.")
+        avisos.append(_m("dl.red_cmos.t05"))
         return AnalisisLazoPaso(lazo, pasos_lazo, "degradado", None, tuple(estables), tuple(caidas), tuple(avisos))
     if hay_abierto:
-        avisos.append("Un transistor de paso está en corte: el lazo queda abierto y el nodo conserva carga dinámica (flotante).")
+        avisos.append(_m("dl.red_cmos.t06"))
         return AnalisisLazoPaso(lazo, pasos_lazo, "abierto", None, tuple(estables), (), tuple(avisos))
     if len(estables) >= 2:
-        avisos.append("Lazo biestable: mantiene 0 o 1 según el estado previo (comportamiento de cerrojo/latch).")
+        avisos.append(_m("dl.red_cmos.t07"))
         return AnalisisLazoPaso(lazo, pasos_lazo, "biestable", None, tuple(estables), (), tuple(avisos))
     if len(estables) == 1:
         return AnalisisLazoPaso(lazo, pasos_lazo, "fijo", None, tuple(estables), (), ())
-    avisos.append("El lazo no converge a un estado lógico determinado ni a una oscilación periódica.")
+    avisos.append(_m("dl.red_cmos.t08"))
     return AnalisisLazoPaso(lazo, pasos_lazo, "indeterminado", None, (), (), tuple(avisos))
 
 

@@ -73,7 +73,7 @@ class OllamaBackend(ModelBackend):
         import urllib.request
         body = {"model": self.model, "stream": False, "format": schema, "options": {"temperature": 0, "seed": 1, "num_predict": 300, "num_ctx": 2048},
                 "messages": [{"role": "system", "content": system}, {"role": "user", "content": message}]}
-        if "qwen3" in self.model.lower() or "deepseek-r1" in self.model.lower():
+        if not self.model or "qwen3" in self.model.lower() or "deepseek-r1" in self.model.lower():
             body["think"] = False
         req = urllib.request.Request(self.host + "/api/chat", data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
         with urllib.request.urlopen(req, timeout=timeout) as r:

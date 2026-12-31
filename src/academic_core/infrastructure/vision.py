@@ -268,19 +268,43 @@ def _rotar_recto(gris, grados: int):
     return gris
 
 
+def _suffix_imagen(payload: bytes) -> str:
+    if payload.startswith(b"\xff\xd8\xff"):
+        return ".jpg"
+    if payload.startswith(b"BM"):
+        return ".bmp"
+    if payload.startswith((b"II*\x00", b"MM\x00*")):
+        return ".tiff"
+    return ".png"
+
+
 def _ocr_tsv(ruta_tess: str, payload: bytes, idiomas: tuple[str | None, ...], tiempo: float) -> tuple[str, float, tuple[str, ...]]:
     """Ejecuta Tesseract en modo TSV para obtener texto + confianza media + palabras dudosas (<60%)."""
     tmp = None
     try:
-        with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as fh:
+        with tempfile.NamedTemporaryFile(suffix=_suffix_imagen(payload), delete=False) as fh:
             fh.write(payload)
             tmp = fh.name
+        extra_tess = _tess_base_args(ruta_tess)[1:]
         mejor_texto, mejor_conf, mejor_bajas = "", -1.0, ()
+        hubo_exito = False
+        ultimo_err = ""
         for lang in idiomas:
-            cmd = [*_tess_base_args(ruta_tess), tmp, "stdout", "--oem", "3", "--psm", "6"] + (["-l", lang] if lang else []) + ["-c", "tessedit_create_tsv=1", "-c", "tessedit_create_txt=0"]
-            p = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=tiempo, check=False)
-            if p.returncode != 0 or not p.stdout.strip():
+            cmd = [ruta_tess, tmp, "stdout", *extra_tess, "--oem", "3", "--psm", "6"] + (["-l", lang] if lang else []) + ["-c", "tessedit_create_tsv=1", "-c", "tessedit_create_txt=0"]
+            try:
+                p = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=tiempo, check=False)
+            except subprocess.TimeoutExpired:
+                ultimo_err = "tiempo agotado"
+                break
+            if p.returncode != 0:
+                ultimo_err = (p.stderr or p.stdout or "").strip()
                 continue
+            hubo_exito = True
+            raw = p.stdout.strip()
+            if not raw:
+                continue
+            if not raw.startswith("level\tpage_num\t"):
+                return raw, 50.0, ()
             lineas_map: dict[tuple[str, str, str], list[str]] = {}
             confs: list[float] = []
             bajas: list[str] = []
@@ -307,6 +331,8 @@ def _ocr_tsv(ruta_tess: str, payload: bytes, idiomas: tuple[str | None, ...], ti
                 if media > mejor_conf:
                     mejor_texto, mejor_conf, mejor_bajas = texto, media, tuple(bajas[:12])
                 break
+        if not hubo_exito:
+            raise InfrastructureError(f"OCR: tesseract falló ({ultimo_err or 'sin datos'})")
         return mejor_texto, max(0.0, mejor_conf), mejor_bajas
     finally:
         if tmp is not None:
@@ -343,9 +369,15 @@ def texto_documento_con_confianza(
     try:
         cv2, np = _cv()
         gris = cargar(payload)
-    except VisionNoDisponible:
+    except (VisionNoDisponible, InfrastructureError):
         txt, conf, bajas = _ocr_tsv(ruta_tess, payload, idiomas, tiempo)
         return ResultadoOCR(txt, conf, bajas, "sin_opencv", 0.0)
+
+    # 0) Techo de resolución para CPUs modestas (evita atascos en fotos 4K / páginas A4 densas)
+    h0, w0 = gris.shape[:2]
+    if max(h0, w0) > 1500:
+        esc = 1500.0 / float(max(h0, w0))
+        gris = cv2.resize(gris, None, fx=esc, fy=esc, interpolation=cv2.INTER_AREA)
 
     # 1) Rectificación automática de perspectiva solo si los 4 bordes son oscuros (hoja sobre mesa)
     try:
@@ -371,9 +403,13 @@ def texto_documento_con_confianza(
         pass
 
     h_txt = alto_de_texto(componentes(tinta(gris)))
-    if 0 < h_txt < 28.0:
-        fac = min(3.0, 36.0 / h_txt)
-        gris = cv2.resize(gris, None, fx=fac, fy=fac, interpolation=cv2.INTER_CUBIC)
+    if 0 < h_txt < 22.0:
+        fac = min(2.0, 26.0 / h_txt)
+        # Mantener siempre el techo de 1500 px por lado para velocidad óptima en CPUs modestas
+        max_fac = 1500.0 / float(max(gris.shape[:2]))
+        fac = min(fac, max(1.0, max_fac))
+        if fac > 1.05:
+            gris = cv2.resize(gris, None, fx=fac, fy=fac, interpolation=cv2.INTER_CUBIC)
 
     def _pad(img):
         return a_png(cv2.copyMakeBorder(img, 24, 24, 24, 24, cv2.BORDER_CONSTANT, value=255))
@@ -384,7 +420,7 @@ def texto_documento_con_confianza(
     txt_a, conf_a, bajas_a = _ocr_tsv(ruta_tess, _pad(img_limpia), idiomas, tiempo)
     mejor = ResultadoOCR(txt_a, conf_a, bajas_a, "limpia", ang_corr)
 
-    if conf_a >= 84.0 and len(txt_a) >= 8 and not re.search(r"[a-z][A-Z]", txt_a):
+    if conf_a >= 74.0 and len(txt_a) >= 12:
         return mejor
 
     # Estrategia B: igualado de sombras + CLAHE + binarización Otsu (fotos de móvil con sombra o papel oscuro)
@@ -395,18 +431,28 @@ def texto_documento_con_confianza(
     if txt_b and (conf_b > mejor.confianza_media + 2.0 or (not mejor.texto and txt_b)):
         mejor = ResultadoOCR(txt_b, conf_b, bajas_b, "sombras_clahe", ang_corr)
 
-    if mejor.confianza_media >= 82.0 and len(mejor.texto) >= 8:
+    if mejor.confianza_media >= 68.0 and len(mejor.texto) >= 12:
         return mejor
 
-    # Estrategia C: realce de nitidez (unsharp mask) para escaneos borrosos o lápiz suave
+    # Estrategia C: realce de nitidez (unsharp mask) solo para escaneos realmente borrosos (< 68 %)
     blur = cv2.GaussianBlur(eq, (0, 0), 1.5)
     sharp = cv2.addWeighted(eq, 1.6, blur, -0.6, 0)
     txt_c, conf_c, bajas_c = _ocr_tsv(ruta_tess, _pad(sharp), idiomas, tiempo)
     if txt_c and (conf_c > mejor.confianza_media + 2.0 or (not mejor.texto and txt_c)):
         mejor = ResultadoOCR(txt_c, conf_c, bajas_c, "nitidez", ang_corr)
 
-    # Estrategia D: si la confianza es moderada/baja (< 84 %) o hay mezcla anómala de mayúsculas (boca abajo), probar 180°
-    if (mejor.confianza_media < 84.0 or re.search(r"[a-z][A-Z]", mejor.texto)) and rot_gruesa == 0:
+    # Estrategia E: umbral adaptativo gaussiano + filtrado de ruido solo si sigue bajo (< 62 %)
+    if mejor.confianza_media < 62.0 or len(mejor.texto) < 8:
+        den = cv2.medianBlur(eq, 3)
+        adap = cv2.adaptiveThreshold(
+            den, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY, 31, 11
+        )
+        txt_e, conf_e, bajas_e = _ocr_tsv(ruta_tess, _pad(adap), idiomas, tiempo)
+        if txt_e and (conf_e > mejor.confianza_media + 2.0 or (not mejor.texto and txt_e)):
+            mejor = ResultadoOCR(txt_e, conf_e, bajas_e, "adaptativa_denoise", ang_corr)
+
+    # Estrategia D: si la confianza sigue muy baja (< 50 %), probar 180° (boca abajo)
+    if mejor.confianza_media < 50.0 and rot_gruesa == 0:
         img_180 = _rotar_recto(img_limpia, 180)
         txt_r, conf_r, bajas_r = _ocr_tsv(ruta_tess, _pad(img_180), idiomas, tiempo)
         if txt_r and conf_r > mejor.confianza_media + 4.0:

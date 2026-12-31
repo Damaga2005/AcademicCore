@@ -2,7 +2,7 @@
 
 Fecha: 2026-12-08 · Colección: MIT_612 · Subagente del proyecto AcademicCore (Circuits).
 
-Fuentes, todas en `C:\Users\dmart\.local\share\opencode\files\docs\ejercicios_DE_CA_pdf\MIT_612\`
+Fuentes, todas en `~\.local\share\opencode\files\docs\ejercicios_DE_CA_pdf\MIT_612\`
 (los nombres de fichero llevan un prefijo hash; aquí se citan por su nombre corto):
 
 | Examen | Enunciado | Solución oficial |

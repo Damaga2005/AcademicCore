@@ -13,6 +13,11 @@ import re
 from decimal import Decimal
 
 from academic_core.application.deductive_chain import Law, deduce
+from academic_core.application.exam_laws_advanced import AERO_LAWS_ADVANCED
+from academic_core.application.exam_laws_extended import AERO_LAWS_EXTENDED
+from academic_core.application.exam_laws_rf_photonics import RF_PHOTONICS_LAWS
+from academic_core.application.exam_laws_thermo_quantum_astro import THERMO_QUANTUM_ASTRO_LAWS
+from academic_core.application.exam_laws_wave2 import MIXED_LAWS_WAVE2
 from academic_core.application.exam_solver import (
     ExamPartResult,
     ExamQuantity,
@@ -53,7 +58,7 @@ _AERO_LINK_LAWS: tuple[Law, ...] = (
         lambda s: s["P_rx"] - s["N0_dBW_Hz"]),
     Law("ebn0", "Relación energía de bit a ruido Eb/N0", ("CN0_dBHz", "R_b_bps"), "EbN0_dB", "E_b/N_0", "dB", "E_b/N_0 = C/N_0 − 10·log10(R_b)",
         lambda s: s["CN0_dBHz"] - 10.0 * math.log10(s["R_b_bps"]) if s["R_b_bps"] > 0 else None),
-)
+) + AERO_LAWS_EXTENDED + AERO_LAWS_ADVANCED + THERMO_QUANTUM_ASTRO_LAWS[14:] + RF_PHOTONICS_LAWS[:6] + tuple(l for l in MIXED_LAWS_WAVE2 if l.id in ("orbit_a", "orbit_e", "orbit_visviva"))
 
 
 def _body(text: str) -> tuple[str, Decimal, Decimal]:
@@ -260,6 +265,111 @@ def _update_aero_ctx(text: str, ctx: dict[str, float]) -> None:
     if rm := _RB_RE.search(text):
         sc = {"": 1.0, "k": 1e3, "m": 1e6, "g": 1e9}[rm[2].lower()]
         ctx["R_b_bps"] = float(rm[1].replace(",", ".")) * sc
+        ctx["Rb_bps"] = ctx["R_b_bps"]
+    # Propulsión Tsiolkovsky y FSPL directo en texto libre
+    if m := re.search(r"I_?sp\s*=\s*(\d+(?:[.,]\d+)?)\s*s?", text, re.I):
+        ctx["Isp_s"] = float(m[1].replace(",", "."))
+    if m := re.search(r"m_?0\s*=\s*(\d+(?:[.,]\d+)?)\s*kg?", text, re.I):
+        ctx["m0_kg"] = float(m[1].replace(",", "."))
+    if m := re.search(r"m_?f\s*=\s*(\d+(?:[.,]\d+)?)\s*kg?", text, re.I):
+        ctx["mf_kg"] = float(m[1].replace(",", "."))
+    if m := re.search(r"FSPL\s*=\s*(\d+(?:[.,]\d+)?)\s*dB?", text, re.I):
+        ctx["FSPL_dB"] = float(m[1].replace(",", "."))
+    if "eirp" in ctx:
+        ctx["EIRP_dBW"] = ctx["eirp"]
+    if "grx" in ctx:
+        ctx["G_rx_dBi"] = ctx["grx"]
+    # Entradas inversas (Δv, Eb/N0, C/N0, Prx) para despeje bidireccional
+    if m := re.search(r"(?:Δv|dv|delta[- ]?v)\s*=\s*(\d+(?:[.,]\d+)?)\s*(km/s|m/s)\b", text, re.I):
+        val = float(m[1].replace(",", "."))
+        ctx["dv_rocket"] = val * 1000.0 if m[2].lower() == "km/s" else val
+    if m := re.search(r"E_?b/N_?0\s*=\s*([-+]?\d+(?:[.,]\d+)?)\s*dB\b", text, re.I):
+        ctx["EbN0_dB"] = float(m[1].replace(",", "."))
+    if m := re.search(r"C/N_?0\s*=\s*([-+]?\d+(?:[.,]\d+)?)\s*dBHz\b", text, re.I):
+        ctx["CN0_dBHz"] = float(m[1].replace(",", "."))
+    if m := re.search(r"P_?rx\s*=\s*([-+]?\d+(?:[.,]\d+)?)\s*dBW\b", text, re.I):
+        ctx["Prx_dBW"] = float(m[1].replace(",", "."))
+    # Cambio de plano, visibilidad, equilibrio térmico, potencia solar y bi-elíptica
+    if m := re.search(r"(?:v_?orb|velocidad\s+orbital)\s*(?:de|=)?\s*(\d+(?:[.,]\d+)?)\s*(km/s|m/s)\b", text, re.I):
+        val = float(m[1].replace(",", "."))
+        ctx["v_orb_ms"] = val * 1000.0 if m[2].lower() == "km/s" else val
+    if m := re.search(r"(?:Δi|cambio\s+de\s+inclinaci[oó]n|inclinaci[oó]n)\s*(?:de|=)?\s*(\d+(?:[.,]\d+)?)\s*°", text, re.I):
+        ctx["di_deg"] = float(m[1].replace(",", "."))
+    if "h1_km" in ctx:
+        ctx.setdefault("h_sat_km", ctx["h1_km"])
+    if m := re.search(r"(?:constante\s+solar|flujo\s+solar|S)\s*(?:de|=)?\s*(\d+(?:[.,]\d+)?)\s*W/m[²2]\b", text, re.I):
+        ctx["S_solar"] = float(m[1].replace(",", "."))
+    if m := re.search(r"(?:absortividad|α)\s*(?:de|=)?\s*(\d+(?:[.,]\d+)?)", text, re.I):
+        ctx["alpha_abs"] = float(m[1].replace(",", "."))
+    if m := re.search(r"(?:emisividad|ε)\s*(?:de|=)?\s*(\d+(?:[.,]\d+)?)", text, re.I):
+        ctx["eps_ir"] = float(m[1].replace(",", "."))
+    if m := re.search(r"(?:[aá]rea\s+de\s+panel(?:es)?|A_?panel|A)\s*(?:de|=)?\s*(\d+(?:[.,]\d+)?)\s*m[²2]\b", text, re.I):
+        ctx["A_panel_m2"] = float(m[1].replace(",", "."))
+    if m := re.search(r"(?:eficiencia|rendimiento|η)\s*(?:de|=)?\s*(\d+(?:[.,]\d+)?)\s*(%?)", text, re.I):
+        v = float(m[1].replace(",", "."))
+        ctx["eta_solar"] = v / 100.0 if m[2] == "%" else v
+    if m := re.search(r"(?:incidencia\s+solar|θ_?sol)\s*(?:de|=)?\s*(\d+(?:[.,]\d+)?)\s*°", text, re.I):
+        ctx["theta_sun_deg"] = float(m[1].replace(",", "."))
+    elif "A_panel_m2" in ctx:
+        ctx.setdefault("theta_sun_deg", 0.0)
+    if m := re.search(r"r_?1\s*=\s*(\d+(?:[.,]\d+)?)\s*km\b", text, re.I):
+        ctx["r1_km"] = float(m[1].replace(",", "."))
+    if m := re.search(r"r_?2\s*=\s*(\d+(?:[.,]\d+)?)\s*km\b", text, re.I):
+        ctx["r2_km"] = float(m[1].replace(",", "."))
+    if m := re.search(r"r_?b\s*=\s*(\d+(?:[.,]\d+)?)\s*km\b", text, re.I):
+        ctx["rb_km"] = float(m[1].replace(",", "."))
+
+
+def _solve_aero_extended_part(asks: str, ctx: dict[str, float], label: str, inherited: tuple[str, ...]) -> ExamPartResult | None:
+    low = asks.lower()
+    targets: list[str] = []
+    if re.search(r"tsiolkovsky|cohete|impulso\s+Δv|Δv\s+de\s+tsiolkovsky", low) and "dv_rocket" not in ctx:
+        targets.append("dv_rocket")
+    if "FSPL_dB" in ctx or "Prx_dBW" in ctx or "CN0_dBHz" in ctx or "EbN0_dB" in ctx:
+        if re.search(r"p_?rx|potencia\s+recibida", low) and "Prx_dBW" not in ctx:
+            targets.append("Prx_dBW")
+        if re.search(r"c/n0|c/n_0", low) and "CN0_dBHz" not in ctx:
+            targets.append("CN0_dBHz")
+        if re.search(r"eb/n0|e_b/n_0", low) and "EbN0_dB" not in ctx:
+            targets.append("EbN0_dB")
+    if re.search(r"cambio\s+de\s+plano|cambio\s+de\s+inclinaci[oó]n|Δv_?inc", low):
+        targets.append("dv_plane")
+    if re.search(r"cobertura|horizonte.*([aá]ngulo|semi[aá]ngulo)", low):
+        targets.append("lambda_cov_deg")
+    if re.search(r"horizonte.*distancia|distancia.*horizonte|rango\s+oblicuo\s+m[aá]ximo", low):
+        targets.append("d_hor_km")
+    if re.search(r"temperatura\s+de\s+equilibrio|equilibrio\s+t[eé]rmico", low):
+        targets.append("T_eq_K")
+    if re.search(r"potencia.*panel|panel(?:es)?\s+solar", low):
+        targets.append("P_solar_W")
+    if re.search(r"bi[- ]?el[ií]ptic", low):
+        targets.append("dv_biel_kms")
+    # Objetivos inversos (masa inicial m0, masa final mf, Isp, EIRP mínima, tasa Rb máxima)
+    if not targets:
+        if re.search(r"masa\s+inicial|\bm_?0\b", low) and "m0_kg" not in ctx:
+            targets.append("m0_kg")
+        if re.search(r"masa\s+final|\bm_?f\b", low) and "mf_kg" not in ctx:
+            targets.append("mf_kg")
+        if re.search(r"impulso\s+espec[ií]fico|\bi_?sp\b", low) and "Isp_s" not in ctx:
+            targets.append("Isp_s")
+        if re.search(r"\beirp\b", low) and "EIRP_dBW" not in ctx:
+            targets.append("EIRP_dBW")
+        if re.search(r"tasa\s+de\s+bits|\br_?b\b", low) and "Rb_bps" not in ctx:
+            targets.append("Rb_bps")
+    if not targets:
+        return None
+    src = f"apartado {label})" if label else "motor"
+    ded = deduce(ctx, targets, _AERO_LINK_LAWS, part_source=src)
+    if ded.missing or not ded.steps:
+        return None
+    for q in ded.quantities:
+        if isinstance(q.value, (int, float)):
+            ctx[q.key] = float(q.value)
+    summary = "; ".join(f"{q.label} = {q.formatted()}" for q in ded.quantities if q.key in ded.reached)
+    return ExamPartResult(
+        label=label, asks=asks, solved=True, domain="aerospace",
+        summary=summary, values=ded.quantities, steps=ded.steps, inherited=inherited,
+    )
 
 
 def solve_exam_aero(text: str) -> ExamSolution:
@@ -275,7 +385,8 @@ def solve_exam_aero(text: str) -> ExamSolution:
         _update_aero_ctx(p.asks, ctx)
         inh = tuple(inherited_notes)
         res = (
-            _solve_hohmann_part(p.asks, ctx, body_name, mu, r_body, p.label, inh)
+            _solve_aero_extended_part(p.asks, ctx, p.label, inh)
+            or _solve_hohmann_part(p.asks, ctx, body_name, mu, r_body, p.label, inh)
             or _solve_orbit_part(p.asks, ctx, body_name, mu, r_body, p.label, inh)
             or _solve_link_part(p.asks, ctx, r_body, p.label, inh)
         )

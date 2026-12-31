@@ -13,6 +13,9 @@ import re
 from academic_core.application import math_detect as MD
 from academic_core.application import math_solver as MS
 from academic_core.application.deductive_chain import Law, deduce
+from academic_core.application.exam_laws_extended import PPE_LAWS_EXTENDED
+from academic_core.application.exam_laws_info_comm_comp import INFO_COMM_COMP_LAWS
+from academic_core.application.exam_laws_wave2 import MIXED_LAWS_WAVE2
 from academic_core.application.exam_solver import (
     ExamPartResult,
     ExamQuantity,
@@ -47,7 +50,7 @@ _PROB_LAWS: tuple[Law, ...] = (
         "P(X = k) = e^(−λ)·λ^k / k!",
         lambda s: math.exp(-s["lam_p"]) * (s["lam_p"] ** int(round(s["k_p"]))) / math.factorial(int(round(s["k_p"])))
         if s["lam_p"] > 0 and 0 <= int(round(s["k_p"])) <= 100 else None),
-)
+) + PPE_LAWS_EXTENDED + INFO_COMM_COMP_LAWS[7:10] + tuple(l for l in MIXED_LAWS_WAVE2 if l.id in ("clt_se", "ci95_me", "binary_entropy", "doubling_time"))
 
 _FUNC_RE = re.compile(r"\b([fgh])\s*\(\s*([a-zA-Z])\s*\)\s*=\s*([^,.;?\n]+)")
 _AT_X_RE = re.compile(r"(?i)\ben\s+([a-zA-Z])\s*=\s*([-+]?\d+(?:[.,]\d+)?(?:/\d+)?)")
@@ -96,6 +99,28 @@ def _extract_prob_known(text: str, base: dict[str, float]) -> dict[str, float]:
     elif ml := re.search(r"(?i)(?:λ|lambda)\s*=\s*([0-9]+(?:[.,][0-9]+)?)", text):
         if "poisson" in text.lower():
             out["lam_p"] = float(ml[1].replace(",", "."))
+    # 3) Normal N(μ, σ), Exponencial Exp(λ), Uniforme U(a, b)
+    if mn := re.search(r"(?i)\bN(?:ormal)?\s*\(\s*([-+]?[0-9]+(?:[.,][0-9]+)?)\s*[,;]\s*([0-9]+(?:[.,][0-9]+)?)\s*\)", text):
+        out["mu_norm"] = float(mn[1].replace(",", "."))
+        out["sigma_norm"] = float(mn[2].replace(",", "."))
+    if mx := re.search(r"(?i)\bP\s*\(\s*X\s*(?:<=|≤|<)\s*([-+]?[0-9]+(?:[.,][0-9]+)?)\s*\)", text):
+        out["x_norm"] = float(mx[1].replace(",", "."))
+    if me := re.search(r"(?i)\bExp(?:onencial)?\s*\(\s*(?:[λlambda]+\s*=\s*)?([0-9]+(?:[.,][0-9]+)?)\s*\)", text):
+        out["lam_exp"] = float(me[1].replace(",", "."))
+    if mt := re.search(r"(?i)\bP\s*\(\s*X\s*(?:>|≥|>=)\s*([0-9]+(?:[.,][0-9]+)?)\s*\)", text):
+        out["t_exp"] = float(mt[1].replace(",", "."))
+    if mu := re.search(r"(?i)\bU(?:niforme)?\s*\(\s*([-+]?[0-9]+(?:[.,][0-9]+)?)\s*[,;]\s*([-+]?[0-9]+(?:[.,][0-9]+)?)\s*\)", text):
+        out["a_unif"] = float(mu[1].replace(",", "."))
+        out["b_unif"] = float(mu[2].replace(",", "."))
+    # 4) TLC (sigma, n_samp), entropía binaria H(p) y tasa r
+    if ms := re.search(r"(?i)(?:σ|sigma|desviaci[oó]n)\s*=\s*([0-9]+(?:[.,][0-9]+)?)", text):
+        out["sigma"] = float(ms[1].replace(",", "."))
+    if mn := re.search(r"(?i)(?:muestra\s+de\s+|n\s*=\s*)(\d+)", text):
+        out["n_samp"] = float(mn[1])
+    if mp := re.search(r"(?i)\bp\s*=\s*(0(?:[.,]\d+)?|1(?:[.,]0+)?)\b", text):
+        out.setdefault("p_bin", float(mp[1].replace(",", ".")))
+    if mr := re.search(r"(?i)\br\s*=\s*([0-9]+(?:[.,][0-9]+)?)\b", text):
+        out["r_rate"] = float(mr[1].replace(",", "."))
     return out
 
 
@@ -104,8 +129,12 @@ def _detect_prob_targets(asks: str) -> list[str]:
     targets: list[str] = []
     if re.search(r"\bbayes\b|a\s+posteriori|\bp\s*\(\s*[a-z]\w*\s*\|\s*[a-z]\w*\s*\)", low):
         targets.append("P_A_B")
-    elif re.search(r"probabilidad\s+total|\bp\s*\(\s*[a-z]\w*\s*\)", low):
+    elif re.search(r"probabilidad\s+total|\bp\s*\(\s*[a-z]\w*\s*\)(?!\s*(?:<=|≤|<|>|≥|=))", low):
         targets.append("P_B")
+    if re.search(r"\bp\s*\(\s*x\s*(?:<=|≤|<)\s*[-+]?\d", low):
+        targets.append("P_norm_le")
+    if re.search(r"\bp\s*\(\s*x\s*(?:>|≥|>=)\s*\d", low):
+        targets.append("P_exp_gt")
     if re.search(r"\besperanza\b|\bmedia\b|\bvalor\s+esperado\b|\be\s*\[\s*x\s*\]", low):
         targets.append("E_X")
     if re.search(r"\bvarianza\b|\bvar\s*\(\s*x\s*\)", low):
@@ -117,6 +146,14 @@ def _detect_prob_targets(asks: str) -> list[str]:
             targets.append("P_pois_k")
         else:
             targets.append("P_X_k")
+    if re.search(r"error\s+est[aá]ndar|tlc|σ_?x", low):
+        targets.append("se_mean")
+    if re.search(r"margen\s+de\s+error|intervalo\s+de\s+confianza|ic\s*95", low):
+        targets.append("ME_95")
+    if re.search(r"entrop[ií]a|h\s*\(\s*p\s*\)", low):
+        targets.append("H_bin")
+    if re.search(r"tiempo\s+de\s+duplicaci[oó]n", low):
+        targets.append("t_double")
     return targets
 
 
@@ -439,9 +476,16 @@ def _solve_prob_chain(asks: str, full_text: str, label: str, inherited: tuple[st
     )
 
 
+from academic_core.application.math_exam_advanced import solve_advanced_math_part
+from academic_core.application.math_exam_proofs import try_formal_proof_or_identity
+
+
 def _solve_math_part(asks: str, full_text: str, ctx: dict[str, str], label: str) -> ExamPartResult:
     low = asks.lower()
     inherited: list[str] = []
+
+    if (proof_res := try_formal_proof_or_identity(asks, label, tuple(inherited))) is not None:
+        return proof_res
 
     if (pres := _solve_prob_chain(asks, full_text, label, tuple(inherited))) is not None:
         return pres
@@ -612,6 +656,9 @@ def _solve_math_part(asks: str, full_text: str, ctx: dict[str, str], label: str)
             except AcademicCoreError:
                 pass
 
+    if (adv_res := solve_advanced_math_part(asks, full_text, ctx, label, tuple(inherited))) is not None:
+        return adv_res
+
     # 3) Respaldo general: detector + motor real de Matemáticas
     for candidate in (asks, full_text):
         guesses = MD.detect(candidate)
@@ -660,12 +707,20 @@ def solve_exam_math(text: str) -> ExamSolution:
     for p in found_parts:
         local_prob = _extract_prob_known(p.asks, prob_known)
         prob_targets = _detect_prob_targets(p.asks)
-        if prob_targets and any(k in local_prob for k in ("P_A", "n_bin", "lam_p")):
-            # Ajustar target P_X_k vs P_pois_k según los datos disponibles
-            adj_targets = [
-                ("P_pois_k" if t == "P_X_k" and "lam_p" in local_prob and "n_bin" not in local_prob else t)
-                for t in prob_targets
-            ]
+        if prob_targets and any(k in local_prob for k in ("P_A", "n_bin", "lam_p", "mu_norm", "lam_exp", "a_unif", "sigma", "p_bin", "r_rate")):
+            # Ajustar targets genéricos según la distribución presente
+            adj_targets = []
+            for t in prob_targets:
+                if t == "P_X_k" and "lam_p" in local_prob and "n_bin" not in local_prob:
+                    adj_targets.append("P_pois_k")
+                elif t == "E_X" and "lam_exp" in local_prob and "n_bin" not in local_prob:
+                    adj_targets.append("E_exp")
+                elif t == "E_X" and "a_unif" in local_prob and "n_bin" not in local_prob:
+                    adj_targets.append("E_unif")
+                elif t == "Var_X" and "a_unif" in local_prob and "n_bin" not in local_prob:
+                    adj_targets.append("Var_unif")
+                else:
+                    adj_targets.append(t)
             src = f"apartado {p.label})" if p.label else "motor"
             ded = deduce(local_prob, adj_targets, _PROB_LAWS, part_source=src)
             if not ded.missing and ded.steps:

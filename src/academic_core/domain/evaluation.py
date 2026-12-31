@@ -27,13 +27,11 @@ No Qt. No SQLite. No I/O. No floats: weights/scores are Decimal (or text).
 
 from __future__ import annotations
 
-import ast
-import operator
-import unicodedata
-from collections.abc import Mapping
+import re
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from fractions import Fraction
+from typing import Mapping
 
 from academic_core.domain.entities import DomainError
 from academic_core.domain.grading import PASS_MARK, SCHEME_RULES, Aggregate, Scored, aggregate
@@ -351,8 +349,12 @@ def standing(scheme: AssessmentScheme, target: Decimal = PASS_MARK) -> Standing:
                     evaluated, 10 - evaluated, Fraction(target))
 
 
+_ACCENTS = str.maketrans("áéíóúàèìòùäëïöüñÁÉÍÓÚÀÈÌÒÙÄËÏÖÜÑ", "aeiouaeiouaeiounAEIOUAEIOUAEIOUN")
+_TOKEN_RE = re.compile(r"\s*(?:(\d+(?:\.\d+)?)|([A-Za-z_áéíóúñÁÉÍÓÚÑ][A-Za-z0-9_áéíóúñÁÉÍÓÚÑ]*)|([+\-*/(),]))")
+
+
 def _fold_name(name: str) -> str:
-    return "".join(c for c in unicodedata.normalize("NFD", name) if not unicodedata.combining(c)).casefold()
+    return name.translate(_ACCENTS).casefold()
 
 
 def evaluate_grade_formula(formula: str, scores: Mapping[str, Decimal]) -> Decimal:
@@ -364,45 +366,96 @@ def evaluate_grade_formula(formula: str, scores: Mapping[str, Decimal]) -> Decim
     text = str(formula or "").strip()
     if not text:
         raise DomainError("La fórmula de nota está vacía")
-    cleaned = text.replace("máx(", "max(").replace("mín(", "min(").replace("MÁX(", "max(").replace("MÍN(", "min(")
-    try:
-        tree = ast.parse(cleaned, mode="eval")
-    except SyntaxError as exc:
-        raise DomainError(f"Fórmula de nota no válida: {exc.msg}") from None
+
+    tokens: list[tuple[str, str]] = []
+    pos = 0
+    while pos < len(text):
+        m = _TOKEN_RE.match(text, pos)
+        if not m:
+            raise DomainError(f"Fórmula de nota no válida cerca de «{text[pos:pos + 12]}»")
+        pos = m.end()
+        if m.group(1) is not None:
+            tokens.append(("NUM", m.group(1)))
+        elif m.group(2) is not None:
+            tokens.append(("ID", m.group(2)))
+        else:
+            tokens.append(("OP", m.group(3)))
+    tokens.append(("EOF", ""))
 
     env = {_fold_name(k): to_decimal(v, k, low=0, high=10) for k, v in scores.items() if v is not None}
-    ops = {
-        ast.Add: operator.add,
-        ast.Sub: operator.sub,
-        ast.Mult: operator.mul,
-        ast.Div: operator.truediv,
-    }
+    idx = 0
 
-    def _eval(node: ast.AST) -> Decimal:
-        if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)) and not isinstance(node.value, bool):
-            return Decimal(str(node.value))
-        if isinstance(node, ast.Name):
-            key = _fold_name(node.id)
+    def _peek() -> tuple[str, str]:
+        return tokens[idx]
+
+    def _eat(expected_val: str | None = None) -> tuple[str, str]:
+        nonlocal idx
+        tok = tokens[idx]
+        if expected_val is not None and tok[1] != expected_val:
+            raise DomainError(f"Se esperaba «{expected_val}» en la fórmula de nota")
+        idx += 1
+        return tok
+
+    def _expr() -> Decimal:
+        val = _term()
+        while _peek()[0] == "OP" and _peek()[1] in ("+", "-"):
+            op = _eat()[1]
+            rhs = _term()
+            val = val + rhs if op == "+" else val - rhs
+        return val
+
+    def _term() -> Decimal:
+        val = _unary()
+        while _peek()[0] == "OP" and _peek()[1] in ("*", "/"):
+            op = _eat()[1]
+            rhs = _unary()
+            if op == "/":
+                if rhs == 0:
+                    raise DomainError("División entre cero en la fórmula de nota")
+                val = val / rhs
+            else:
+                val = val * rhs
+        return val
+
+    def _unary() -> Decimal:
+        if _peek()[0] == "OP" and _peek()[1] in ("+", "-"):
+            op = _eat()[1]
+            v = _unary()
+            return v if op == "+" else -v
+        return _primary()
+
+    def _primary() -> Decimal:
+        kind, val = _peek()
+        if kind == "NUM":
+            _eat()
+            return Decimal(val)
+        if kind == "OP" and val == "(":
+            _eat("(")
+            inner = _expr()
+            _eat(")")
+            return inner
+        if kind == "ID":
+            _eat()
+            if _peek() == ("OP", "("):
+                fn = _fold_name(val)
+                if fn not in ("max", "min"):
+                    raise DomainError(f"Función «{val}» no admitida; usa max() o min()")
+                _eat("(")
+                if _peek() == ("OP", ")"):
+                    raise DomainError(f"{val}() necesita al menos un argumento")
+                args = [_expr()]
+                while _peek() == ("OP", ","):
+                    _eat(",")
+                    args.append(_expr())
+                _eat(")")
+                return max(args) if fn == "max" else min(args)
+            key = _fold_name(val)
             if key not in env:
-                raise DomainError(f"Falta la nota de «{node.id}» para calcular la fórmula")
+                raise DomainError(f"Falta la nota de «{val}» para calcular la fórmula")
             return env[key]
-        if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
-            v = _eval(node.operand)
-            return v if isinstance(node.op, ast.UAdd) else -v
-        if isinstance(node, ast.BinOp) and type(node.op) in ops:
-            left, right = _eval(node.left), _eval(node.right)
-            if isinstance(node.op, ast.Div) and right == 0:
-                raise DomainError("División entre cero en la fórmula de nota")
-            return ops[type(node.op)](left, right)
-        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
-            fn = _fold_name(node.func.id)
-            if fn not in ("max", "min"):
-                raise DomainError(f"Función «{node.func.id}» no admitida; usa max() o min()")
-            if not node.args:
-                raise DomainError(f"{node.func.id}() necesita al menos un argumento")
-            vals = [_eval(arg) for arg in node.args]
-            return max(vals) if fn == "max" else min(vals)
         raise DomainError("Expresión no admitida en la fórmula de nota")
 
-    result = _eval(tree.body)
+    result = _expr()
+    if _peek()[0] != "EOF":
+        raise DomainError(f"Fórmula de nota no válida cerca de «{_peek()[1]}»")
     return result.quantize(Decimal("0.01"))

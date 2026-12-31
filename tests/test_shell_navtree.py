@@ -72,7 +72,7 @@ def test_active_rows_are_208_wide_when_expanded(win, qtbot):
     from academic_core.ui import routes
     for r in routes.ROUTES:
         win.navigate_to(r.id)
-        qtbot.wait(5)
+        qtbot.wait(25)
         item = win.rail.items[r.id]
         assert item.isChecked() and item.width() == 208, (r.id, item.width())
 

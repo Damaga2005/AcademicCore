@@ -1122,12 +1122,44 @@ __all__ = [
 ]
 
 
+_LOADERS = {
+    'academic_core.domain.circuits.orbital.advanced_orbit': lambda: importlib.import_module('academic_core.domain.circuits.orbital.advanced_orbit'),
+    'academic_core.domain.circuits.orbital.ascent': lambda: importlib.import_module('academic_core.domain.circuits.orbital.ascent'),
+    'academic_core.domain.circuits.orbital.astrometry': lambda: importlib.import_module('academic_core.domain.circuits.orbital.astrometry'),
+    'academic_core.domain.circuits.orbital.bodies': lambda: importlib.import_module('academic_core.domain.circuits.orbital.bodies'),
+    'academic_core.domain.circuits.orbital.calendar_dates': lambda: importlib.import_module('academic_core.domain.circuits.orbital.calendar_dates'),
+    'academic_core.domain.circuits.orbital.constants': lambda: importlib.import_module('academic_core.domain.circuits.orbital.constants'),
+    'academic_core.domain.circuits.orbital.earth_attitude': lambda: importlib.import_module('academic_core.domain.circuits.orbital.earth_attitude'),
+    'academic_core.domain.circuits.orbital.elements': lambda: importlib.import_module('academic_core.domain.circuits.orbital.elements'),
+    'academic_core.domain.circuits.orbital.equilibrium': lambda: importlib.import_module('academic_core.domain.circuits.orbital.equilibrium'),
+    'academic_core.domain.circuits.orbital.ground': lambda: importlib.import_module('academic_core.domain.circuits.orbital.ground'),
+    'academic_core.domain.circuits.orbital.interplanetary': lambda: importlib.import_module('academic_core.domain.circuits.orbital.interplanetary'),
+    'academic_core.domain.circuits.orbital.j2_numeric': lambda: importlib.import_module('academic_core.domain.circuits.orbital.j2_numeric'),
+    'academic_core.domain.circuits.orbital.kepler': lambda: importlib.import_module('academic_core.domain.circuits.orbital.kepler'),
+    'academic_core.domain.circuits.orbital.lambert': lambda: importlib.import_module('academic_core.domain.circuits.orbital.lambert'),
+    'academic_core.domain.circuits.orbital.maneuvers': lambda: importlib.import_module('academic_core.domain.circuits.orbital.maneuvers'),
+    'academic_core.domain.circuits.orbital.moc_nozzle': lambda: importlib.import_module('academic_core.domain.circuits.orbital.moc_nozzle'),
+    'academic_core.domain.circuits.orbital.nozzle_contour': lambda: importlib.import_module('academic_core.domain.circuits.orbital.nozzle_contour'),
+    'academic_core.domain.circuits.orbital.orbit_design': lambda: importlib.import_module('academic_core.domain.circuits.orbital.orbit_design'),
+    'academic_core.domain.circuits.orbital.orbit_state': lambda: importlib.import_module('academic_core.domain.circuits.orbital.orbit_state'),
+    'academic_core.domain.circuits.orbital.orbits': lambda: importlib.import_module('academic_core.domain.circuits.orbital.orbits'),
+    'academic_core.domain.circuits.orbital.rocket': lambda: importlib.import_module('academic_core.domain.circuits.orbital.rocket'),
+    'academic_core.domain.circuits.orbital.sgp4': lambda: importlib.import_module('academic_core.domain.circuits.orbital.sgp4'),
+    'academic_core.domain.circuits.orbital.spacecraft_systems': lambda: importlib.import_module('academic_core.domain.circuits.orbital.spacecraft_systems'),
+    'academic_core.domain.circuits.orbital.state_vector': lambda: importlib.import_module('academic_core.domain.circuits.orbital.state_vector'),
+    'academic_core.domain.circuits.orbital.system_model': lambda: importlib.import_module('academic_core.domain.circuits.orbital.system_model'),
+    'academic_core.domain.circuits.orbital.thermo_species': lambda: importlib.import_module('academic_core.domain.circuits.orbital.thermo_species'),
+    'academic_core.domain.circuits.orbital.transfers': lambda: importlib.import_module('academic_core.domain.circuits.orbital.transfers'),
+    'academic_core.domain.circuits.orbital.us76_upper': lambda: importlib.import_module('academic_core.domain.circuits.orbital.us76_upper'),
+}
+
+
 def __getattr__(name: str) -> Any:
     target = _EXPORTS.get(name)
     if target is None:
         raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
     mod_name, attr = target
-    mod = importlib.import_module(mod_name)
+    mod = _LOADERS[mod_name]()
     val = getattr(mod, attr)
     globals()[name] = val
     return val

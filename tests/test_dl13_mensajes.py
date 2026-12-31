@@ -41,6 +41,15 @@ TRAZAS = tuple(SRC.parent / "execution" / f"{m}.py"
                for m in ("digital", "digital2", "digital_calc", "digital_fsm", "digital_logica", "digital_verif"))
 
 
+@pytest.fixture(autouse=True)
+def _region_c_por_defecto():
+    """Fija la región C (punto decimal, sin separador de miles) como base en cualquier SO."""
+    antes = QLocale()
+    QLocale.setDefault(QLocale.c())
+    yield
+    QLocale.setDefault(antes)
+
+
 @pytest.fixture
 def en_espanol():
     antes = QLocale()
@@ -860,14 +869,25 @@ def test_vista_de_fsm_muestra_las_plantillas(qapp, idioma_prueba):
 TOPE_TEXTOS_SIN_PLANTILLA = 19
 
 
+_NO_DIGITAL_APP = {"digital_link_study.py"}  # SignalsLab (comunicaciones digitales: QPSK/APSK/ojo)
+
+
+def _ficheros_digitales() -> list[Path]:
+    raiz = SRC.parent.parent
+    return [
+        *SRC.rglob("*.py"),
+        *(p for p in (raiz / "application").glob("digital*.py") if p.name not in _NO_DIGITAL_APP),
+        *TRAZAS,
+    ]
+
+
 def _textos_sin_plantilla(detalle: dict | None = None) -> int:
     """Cuenta los textos sin plantilla. Si se pasa ``detalle``, anota aparte cuántos de ellos
     son literales idénticos a un texto del catálogo (etiquetas que la interfaz traduce con
     ``TX.tr``): solo informa; el tope cuenta todos."""
     import ast
     catalogo = set(TX.ES.values())
-    raiz = SRC.parent.parent
-    ficheros = list(SRC.rglob("*.py")) + list((raiz / "application").glob("digital*.py")) + list(TRAZAS)
+    ficheros = _ficheros_digitales()
     n = 0
     for f in ficheros:
         arbol = ast.parse(f.read_text(encoding="utf-8"))
@@ -924,7 +944,7 @@ def _textos_cortos_sin_plantilla(lista: list | None = None) -> int:
     catalogo = {v for k, v in TX.ES.items() if not k.startswith("mensaje.")}
     raiz = SRC.parent.parent
     n = 0
-    for f in [*SRC.rglob("*.py"), *(raiz / "application").glob("digital*.py"), *TRAZAS]:
+    for f in _ficheros_digitales():
         arbol = ast.parse(f.read_text(encoding="utf-8"))
         padres = {id(h): x for x in ast.walk(arbol) for h in ast.iter_child_nodes(x)}
         fuera = {id(x.body[0].value) for x in ast.walk(arbol)
@@ -996,7 +1016,7 @@ def _etiquetas_sueltas_sin_plantilla(lista: list | None = None) -> int:
     catalogo = {v for k, v in TX.ES.items() if not k.startswith("mensaje.")}
     raiz = SRC.parent.parent
     n = 0
-    for f in [*SRC.rglob("*.py"), *(raiz / "application").glob("digital*.py"), *TRAZAS]:
+    for f in _ficheros_digitales():
         arbol = ast.parse(f.read_text(encoding="utf-8"))
         padres = {id(h): x for x in ast.walk(arbol) for h in ast.iter_child_nodes(x)}
         fuera = {id(x.body[0].value) for x in ast.walk(arbol)

@@ -299,6 +299,17 @@ def solve_exam(text: str, domain: str = "auto", ai_reader=None) -> ExamSolution:
     dom = domain.strip().lower()
     work = normalize_catalan(text)
     sol: ExamSolution | None = None
+
+    # Prioridad para los 80 dominios especializados nuevos (Antenas/RF/Fotónica, Control/SM/DSP, Info/Arq, Termo/Cuántica/Astro)
+    # si el enunciado pide explícitamente sus objetivos y se resuelven al 100 % sin ambigüedad
+    if dom in ("physics", "fisica", "física", "maths", "math", "matematicas", "matemáticas",
+               "circuits", "circuitos", "digital", "logic", "logica", "lógica",
+               "signals", "senales", "señales", "aerospace", "aero", "aeroespacial", "orbital", "auto"):
+        from academic_core.application.exam_universal_extract import solve_exam_universal_advanced
+        univ_pre = solve_exam_universal_advanced(work, domain=dom)
+        if univ_pre is not None and univ_pre.all_solved:
+            return univ_pre
+
     if dom in ("physics", "fisica", "física"):
         from academic_core.application.physics_parts import solve_exam_physics
         sol = solve_exam_physics(work)
@@ -344,6 +355,42 @@ def solve_exam(text: str, domain: str = "auto", ai_reader=None) -> ExamSolution:
         sol = best or ExamSolution("auto", ())
     else:
         return ExamSolution(dom, (ExamPartResult("", text, False, dom, error=f"Dominio desconocido: {domain!r}"),))
+
+    has_trivial_echo = sol is not None and any(
+        all(st.result == "el texto canónico coincide" for st in p.steps) and p.steps
+        for p in sol.parts
+    )
+
+    # Respaldo universal multi-apartado para las 80 leyes avanzadas (RF/Fotónica, Control/SM/DSP, Info/Colas/Arq, Termo/Cuántica/Astro)
+    if sol is not None and (not sol.all_solved or has_trivial_echo):
+        from academic_core.application.exam_universal_extract import solve_exam_universal_advanced
+        univ_sol = solve_exam_universal_advanced(work, domain=sol.domain)
+        if univ_sol is not None and len(univ_sol.parts) == len(sol.parts):
+            if univ_sol.all_solved and (univ_sol.solved_count > sol.solved_count or has_trivial_echo):
+                sol = univ_sol
+                has_trivial_echo = False
+            else:
+                merged_u = tuple(
+                    up if (not orig.solved and up.solved) else orig
+                    for orig, up in zip(sol.parts, univ_sol.parts, strict=True)
+                )
+                if sum(p.solved for p in merged_u) > sol.solved_count:
+                    sol = ExamSolution(sol.domain, merged_u)
+
+    # Respaldo simbólico encadenado de N apartados si quedaron apartados sin resolver (o solo eco trivial) y hay ecuaciones explícitas
+    if sol is not None and (not sol.all_solved or has_trivial_echo) and "=" in work:
+        from academic_core.application.exam_symbolic_chain import solve_exam_symbolic_chain
+        sym_sol = solve_exam_symbolic_chain(work, domain=sol.domain)
+        if sym_sol is not None and len(sym_sol.parts) == len(sol.parts):
+            if sym_sol.all_solved and (sym_sol.solved_count > sol.solved_count or has_trivial_echo):
+                sol = sym_sol
+            else:
+                merged = tuple(
+                    sp_part if (not orig.solved and sp_part.solved) else orig
+                    for orig, sp_part in zip(sol.parts, sym_sol.parts, strict=True)
+                )
+                if sum(p.solved for p in merged) > sol.solved_count:
+                    sol = ExamSolution(sol.domain, merged)
 
     if ai_reader is not None and not sol.all_solved and sol.domain in ("physics", "circuits", "digital", "signals"):
         _stem, raw_parts = split_exam_parts(work)

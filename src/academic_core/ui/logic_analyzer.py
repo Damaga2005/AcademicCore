@@ -590,6 +590,7 @@ class LogicAnalyzerPanel(QWidget):
             self._pending_row = row
             self.explanation.setPlainText(TX.t("captura.explicando_ejecutando_captura_modo"))
             worker = ServiceWorker(self.app.explain.capture_trace, self._request, True, True)
+            self._trace_worker = worker
             worker.signals.finished.connect(self._on_trace)
             worker.signals.failed.connect(self._on_error)
             self.pool.start(worker)

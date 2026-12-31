@@ -417,4 +417,56 @@ def calc_spwm(topologia: str, vdc: str, ma: str, mf: str, f1: str = "50 Hz", l: 
                 hipotesis=("zona lineal m_a ≤ 1", "muestreo natural", "sin tiempo muerto"))
 
 
-__all__ = ["calc_rectificador_3f", "calc_potencia_armonicos", "calc_spwm"]
+registra(Calculadora(
+    "CI-CALC-caida-cable", "potencia", "Caída de tensión en un cable (REBT)",
+    (("longitud", "m"), ("seccion", "mm²"), ("corriente", "A"), ("tension", "V"), ("material", ""), ("sistema", ""), ("fp", "")),
+    ("dU", "dU_pct", "U_carga", "R_linea"),
+    "γ_Cu = 56, γ_Al = 35 m/(Ω·mm²); k = 2 monofásica, √3 trifásica",
+    "línea resistiva en régimen permanente (sin reactancia inductiva)",
+    "R_linea·I·cosφ", "PW"))
+
+
+def calc_caida_cable(longitud, seccion, corriente, tension="230 V", material="cobre", sistema="monofasica", fp="1"):
+    """Caída de tensión óhmica en línea de baja tensión (REBT): ΔU = k·L·I·cosφ/(γ·S)."""
+    from academic_core.domain.circuits.units import parse_quantity as _pq
+    calc = CALC["CI-CALC-caida-cable"]
+    try:
+        L_m = _pq(str(longitud)).to_base()
+    except Exception:
+        L_m = _num(str(longitud), "longitud")
+    try:
+        I_a = _pq(str(corriente)).to_base()
+    except Exception:
+        I_a = _num(str(corriente), "corriente")
+    try:
+        U_v = _pq(str(tension)).to_base()
+    except Exception:
+        U_v = _num(str(tension), "tension")
+    S_mm2 = _num(str(seccion).strip().lower().replace("mm2", "").replace("mm²", "").strip(), "seccion")
+    cosphi = _num(str(fp), "fp")
+    if L_m <= 0 or S_mm2 <= 0 or I_a <= 0 or U_v <= 0 or not (D0 < cosphi <= Decimal(1)):
+        raise EntradaInvalida("Longitud, sección, corriente y tensión deben ser > 0 y 0 < cos φ ≤ 1")
+    mat = str(material).strip().lower()
+    gamma = Decimal("56") if mat in ("cobre", "cu") else Decimal("35") if mat in ("aluminio", "al") else None
+    if gamma is None:
+        raise EntradaInvalida("Material: cobre o aluminio")
+    sis = str(sistema).strip().lower()
+    k = Decimal("2") if sis.startswith("mono") else decimal_sqrt(Decimal("3")) if sis.startswith("tri") else None
+    if k is None:
+        raise EntradaInvalida("Sistema: monofasica o trifasica")
+    R_linea = k * L_m / (gamma * S_mm2)
+    dU = R_linea * I_a * cosphi
+    dU_pct = (dU / U_v) * Decimal("100")
+    U_carga = U_v - dU
+    tr = Traza()
+    tr.anade("caida-cable", f"ΔU = k·L·I·cosφ/(γ·S) con γ={gamma} m/(Ω·mm²)",
+             despues=f"ΔU = {dU:.4f} V ({dU_pct:.2f} %)", motivo="caída óhmica en línea de baja tensión")
+    ok = _cerca(dU, R_linea * I_a * cosphi, Decimal("1e-12"))
+    return _res(calc, "ΔU = k·L·I·cosφ / (γ·S)",
+                {"dU": dU, "dU_pct": dU_pct, "U_carga": U_carga, "R_linea": R_linea},
+                f"k={k:.4g}, L={L_m} m, I={I_a} A, cosφ={cosphi}, γ={gamma}, S={S_mm2} mm²",
+                tr, ok, "comprobación por resistencia de ida y vuelta R = k·L/(γ·S)", "V, %, Ω",
+                hipotesis=("línea resistiva en régimen permanente",))
+
+
+__all__ = ["calc_rectificador_3f", "calc_potencia_armonicos", "calc_spwm", "calc_caida_cable"]

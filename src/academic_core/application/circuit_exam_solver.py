@@ -15,6 +15,13 @@ import re
 from academic_core.application import circuit_tools as CT
 from academic_core.application import statement_tools as ST
 from academic_core.application.deductive_chain import Law, deduce
+from academic_core.application.exam_laws_advanced import CIRCUIT_LAWS_ADVANCED
+from academic_core.application.exam_laws_control_dsp import CONTROL_DSP_LAWS
+from academic_core.application.exam_laws_extended import CIRCUIT_LAWS_EXTENDED
+from academic_core.application.exam_laws_info_comm_comp import INFO_COMM_COMP_LAWS
+from academic_core.application.exam_laws_rf_photonics import RF_PHOTONICS_LAWS
+from academic_core.application.exam_laws_wave2 import CIRCUIT_LAWS_WAVE2
+from academic_core.application.switched_circuit_transient import solve_switched_netlist_transient
 from academic_core.application.exam_solver import (
     ExamPartResult,
     ExamQuantity,
@@ -88,7 +95,7 @@ _CIRCUIT_LAWS: tuple[Law, ...] = (
         lambda s: -s["R2"] / s["R1"] if s["R1"] > 0 else None),
     Law("av_opamp_noinv", "Ganancia de AO no inversor", ("R1", "R2"), "Av_noinv", "A_v (no inv)", "", "A_v = 1 + R_2 / R_1",
         lambda s: 1.0 + s["R2"] / s["R1"] if s["R1"] > 0 else None),
-)
+) + CIRCUIT_LAWS_EXTENDED + CIRCUIT_LAWS_WAVE2 + CIRCUIT_LAWS_ADVANCED + CONTROL_DSP_LAWS[:15] + INFO_COMM_COMP_LAWS[17:] + RF_PHOTONICS_LAWS[6:9]
 
 _UNIT_MULT = {"p": 1e-12, "n": 1e-9, "u": 1e-6, "µ": 1e-6, "μ": 1e-6, "m": 1e-3, "": 1.0, "k": 1e3, "M": 1e6, "G": 1e9}
 
@@ -134,6 +141,79 @@ def _extract_circuit_known(text: str, existing: dict[str, float]) -> dict[str, f
         out["C"] = float(m[1]) * _UNIT_MULT.get(m[2], 1.0)
     if m := re.search(r"\bL\s*=\s*(\d+(?:\.\d+)?)\s*([pnuµμmkMG]?)H\b", s):
         out["L"] = float(m[1]) * _UNIT_MULT.get(m[2], 1.0)
+    # Parámetros Friis, Buck/Boost, transformador y adaptador λ/4 desde texto libre
+    if m := re.search(r"\bF_?1\s*=\s*(\d+(?:\.\d+)?)", s):
+        out["F1"] = float(m[1])
+    if m := re.search(r"\bF_?2\s*=\s*(\d+(?:\.\d+)?)", s):
+        out["F2"] = float(m[1])
+    if m := re.search(r"\bG_?1\s*=\s*(\d+(?:\.\d+)?)", s):
+        out["G1"] = float(m[1])
+    if m := re.search(r"\bV_?in\s*=\s*(\d+(?:\.\d+)?)\s*V?", s, re.I):
+        out["V_in"] = float(m[1])
+    if m := re.search(r"\bV_?out\s*=\s*(\d+(?:\.\d+)?)\s*V?", s, re.I):
+        out["V_out"] = float(m[1])
+    # Divisor de corriente, transformador, OpAmp, diodo, BJT, AC/trifásica, ruido térmico, S11, 555, Zener
+    if m := re.search(r"\bI_?tot\s*=\s*(\d+(?:\.\d+)?)\s*([pnuµμmkMG]?)A\b", s, re.I):
+        out["I_tot"] = float(m[1]) * _UNIT_MULT.get(m[2], 1.0)
+    if m := re.search(r"\bN_?1\s*=\s*(\d+(?:\.\d+)?)", s):
+        out["N1"] = float(m[1])
+    if m := re.search(r"\bN_?2\s*=\s*(\d+(?:\.\d+)?)", s):
+        out["N2"] = float(m[1])
+    if m := re.search(r"\bV_?1\s*=\s*(\d+(?:\.\d+)?)\s*V?", s):
+        out["V1"] = float(m[1])
+    if m := re.search(r"\bR_?f\s*=\s*(\d+(?:\.\d+)?)\s*([pnuµμmkMG]?)[Ωω]", s, re.I):
+        out["Rf"] = float(m[1]) * _UNIT_MULT.get(m[2], 1.0)
+    if m := re.search(r"\bR_?in\s*=\s*(\d+(?:\.\d+)?)\s*([pnuµμmkMG]?)[Ωω]", s, re.I):
+        out["Rin"] = float(m[1]) * _UNIT_MULT.get(m[2], 1.0)
+    if m := re.search(r"(?:β|beta)\s*=\s*(\d+(?:\.\d+)?)", s, re.I):
+        out["beta_bjt"] = float(m[1])
+    if m := re.search(r"\bI_?B\s*=\s*(\d+(?:\.\d+)?)\s*([pnuµμmkMG]?)A\b", s):
+        out["I_B"] = float(m[1]) * _UNIT_MULT.get(m[2], 1.0)
+    if m := re.search(r"\bV_?(?:gamma|γ)\s*=\s*(\d+(?:\.\d+)?)\s*V?", s, re.I):
+        out["V_gamma"] = float(m[1])
+    if m := re.search(r"\bV_?rms\s*=\s*(\d+(?:\.\d+)?)\s*V?", s, re.I):
+        out["V_rms"] = float(m[1])
+    if m := re.search(r"\bI_?rms\s*=\s*(\d+(?:\.\d+)?)\s*([mµu]?)A\b", s, re.I):
+        out["I_rms"] = float(m[1]) * _UNIT_MULT.get(m[2], 1.0)
+    if m := re.search(r"(?:cos\s*\(?φ\)?|fp|factor\s+de\s+potencia)\s*(?:de|=)?\s*(\d+(?:\.\d+)?)", s, re.I):
+        out["pf"] = float(m[1])
+    if m := re.search(r"\|?S_?11\|?\s*=\s*(\d+(?:\.\d+)?)", s, re.I):
+        out["S11_mag"] = float(m[1])
+    if m := re.search(r"\bV_?Z\s*=\s*(\d+(?:\.\d+)?)\s*V?", s):
+        out["V_Z"] = float(m[1])
+    if m := re.search(r"\bI_?Z\s*=\s*(\d+(?:\.\d+)?)\s*([mµu]?)A\b", s):
+        out["I_Z"] = float(m[1]) * _UNIT_MULT.get(m[2], 1.0)
+    if m := re.search(r"\bI_?L\s*=\s*(\d+(?:\.\d+)?)\s*([mµu]?)A\b", s):
+        out["I_L"] = float(m[1]) * _UNIT_MULT.get(m[2], 1.0)
+    if m := re.search(r"\bf\s*=\s*(\d+(?:\.\d+)?)\s*([kMG]?)Hz\b", s, re.I):
+        out["f"] = float(m[1]) * _UNIT_MULT.get(m[2], 1.0)
+    # Entradas inversas (f0_rlc, P_ac, S_VA, IL_dB, P_dBm) para despeje bidireccional
+    if m := re.search(r"\bf_?0\s*=\s*(\d+(?:\.\d+)?)\s*([kMG]?)Hz\b", s, re.I):
+        out["f0_rlc"] = float(m[1]) * _UNIT_MULT.get(m[2], 1.0)
+    if m := re.search(r"\bP_?ac\s*=\s*(\d+(?:\.\d+)?)\s*([kM]?)W\b", s, re.I):
+        out["P_ac"] = float(m[1]) * _UNIT_MULT.get(m[2], 1.0)
+    if m := re.search(r"\bS\s*=\s*(\d+(?:\.\d+)?)\s*([kM]?)VA\b", s, re.I):
+        out["S_VA"] = float(m[1]) * _UNIT_MULT.get(m[2], 1.0)
+    if m := re.search(r"\bIL\s*=\s*(\d+(?:\.\d+)?)\s*dB\b", s, re.I):
+        out["IL_dB"] = float(m[1])
+    if m := re.search(r"([-+]?\d+(?:\.\d+)?)\s*dBm\b", s, re.I):
+        out["P_dBm"] = float(m[1])
+    # Semiconductores avanzados: Shockley (I_S, V_D, n) y MOSFET triodo (K_mos, V_ov, V_DS)
+    if m := re.search(r"\bI_?S\s*=\s*(\d+(?:\.\d+)?(?:e[+-]?\d+)?)\s*([pnuµμm]?)A\b", s):
+        out["I_S"] = float(m[1]) * _UNIT_MULT.get(m[2], 1.0)
+    if m := re.search(r"\bV_?D\s*=\s*(\d+(?:\.\d+)?)\s*V\b", s):
+        out["V_D"] = float(m[1])
+    if m := re.search(r"\bn\s*=\s*(\d+(?:\.\d+)?)\b", s) and "I_S" in out:
+        if mn := re.search(r"\bn\s*=\s*(\d+(?:\.\d+)?)\b", s):
+            out["n_id"] = float(mn[1])
+    elif "I_S" in out:
+        out.setdefault("n_id", 1.0)
+    if m := re.search(r"\bV_?ov\s*=\s*(\d+(?:\.\d+)?)\s*V\b", s, re.I):
+        out["V_ov"] = float(m[1])
+    if m := re.search(r"\bV_?DS\s*=\s*(\d+(?:\.\d+)?)\s*V\b", s, re.I):
+        out["V_DS"] = float(m[1])
+    if "K_mos" not in out and (m := re.search(r"\bK\s*=\s*(\d+(?:\.\d+)?)\s*(m?)A/V[²2]", s, re.I)):
+        out["K_mos"] = float(m[1]) * (1e-3 if m[2].lower() == "m" else 1.0)
     return out
 
 
@@ -143,14 +223,14 @@ def _detect_circuit_targets(asks: str) -> list[str]:
     checks = (
         ("Vth", r"v_?th|tensi[oó]n\s+de\s+th[eé]venin|equivalente\s+de\s+th[eé]venin"),
         ("Rth", r"r_?th|resistencia\s+de\s+th[eé]venin|equivalente\s+de\s+th[eé]venin"),
-        ("I_L", r"i_?l\b|corriente\s+en\s+(?:la\s+)?carga"),
+        ("I_L", r"\bi_l\b|corriente\s+en\s+(?:la\s+)?carga"),
         ("V_L", r"v_?l\b|tensi[oó]n\s+en\s+(?:la\s+)?carga"),
         ("P_L", r"p_?l\b|potencia\s+en\s+(?:la\s+)?carga"),
         ("P_max", r"m[aá]xima\s+potencia"),
         ("V", r"\btensi[oó]n\b|\bvoltaje\b"),
-        ("I", r"\bcorriente\b(?!\s+(?:de\s+drenador|en\s+(?:la\s+)?carga))|\bintensidad\b"),
-        ("R", r"\bresistencia\b"),
-        ("P", r"\bpotencia\b(?!\s+(?:incidente|reflejada|transmitida|en\s+la\s+carga|m[aá]xima))"),
+        ("I", r"\bcorriente\b(?!\s+(?:de\s+drenador|en\s+(?:la\s+)?carga|en\s+zona\s+triodo|del\s+diodo|de\s+colector))|\bintensidad\b"),
+        ("R", r"\bresistencia\b(?!\s+(?:de\s+canal|din[aá]mica|limitadora|de\s+th[eé]venin))"),
+        ("P", r"(?<!factor\sde\s)\bpotencia\b(?!\s+(?:incidente|reflejada|transmitida|en\s+la\s+carga|m[aá]xima|aparente|activa|reactiva))"),
         ("E_Wh", r"\bwh\b|vatios[- ]?hora"),
         ("E_J", r"\benerg[ií]a\b(?!\s+en\s+wh)"),
         ("Gamma_L", r"reflexi[oó]n|gamma"),
@@ -163,6 +243,48 @@ def _detect_circuit_targets(asks: str) -> list[str]:
         ("gm", r"\bg_?m\b|transconductancia"),
         ("Av_carga", r"ganancia\s+con\s+carga|a_?v.*carga"),
         ("Av", r"\ba_?v\b|ganancia\s+(?:de\s+tensi[oó]n|en\s+peque[ñn]a\s+se[ñn]al)"),
+        ("f0_rlc", r"frecuencia\s+de\s+resonancia|\bf_?0\b"),
+        ("Q_rlc", r"factor\s+de\s+calidad|\bq\b"),
+        ("BW_rlc", r"ancho\s+de\s+banda|\bbw\b"),
+        ("F_tot", r"factor\s+de\s+ruido|friis"),
+        ("NF_tot_dB", r"figura\s+de\s+ruido|(?<![0-9.,]\s)\bnf\b"),
+        ("D_buck", r"ciclo\s+de\s+trabajo.*buck|\bbuck\b"),
+        ("D_boost", r"ciclo\s+de\s+trabajo.*boost|\bboost\b"),
+        ("Z_q", r"cuarto\s+de\s+onda|λ/4|z_?λ/4|adaptador"),
+        ("I_R1", r"divisor\s+de\s+corriente|corriente\s+en\s+r_?1|\bi_?1\b"),
+        ("V2", r"tensi[oó]n\s+secundaria|\bv_?2\b"),
+        ("Z_ref", r"impedancia\s+reflejada|z_?ref"),
+        ("P_dBm", r"\bdbm\b"),
+        ("Av_inv", r"inversor(?!.*no)"),
+        ("Av_noninv", r"no\s+inversor"),
+        ("I_D", r"corriente\s+del\s+diodo|diodo.*\bi_?d\b"),
+        ("I_C", r"corriente\s+de\s+colector|\bi_?c\b"),
+        ("gm_bjt", r"transconductancia\s+(?:del\s+)?bjt"),
+        ("X_L", r"reactancia\s+inductiva|\bx_?l\b"),
+        ("X_C", r"reactancia\s+capacitiva|\bx_?c\b"),
+        ("S_VA", r"potencia\s+aparente"),
+        ("P_ac", r"potencia\s+activa"),
+        ("Q_var", r"potencia\s+reactiva"),
+        ("S21_mag", r"\|?s_?21\|?"),
+        ("IL_dB", r"p[eé]rdidas?\s+de\s+inserci[oó]n|\bil\b"),
+        ("R_s_zener", r"resistencia\s+limitadora|zener"),
+        ("C", r"\bcapacidad\b|condensador\s+c\b"),
+        ("L", r"\binductancia\b|bobina\s+l\b"),
+        ("pf", r"factor\s+de\s+potencia|cos\s*\(?φ\)?"),
+        ("S11_mag", r"\|?s_?11\|?"),
+        ("alpha_rlc", r"factor\s+de\s+amortiguamiento|\bα\b|\balpha\b"),
+        ("w0_rlc", r"frecuencia\s+natural|\bω_?0\b"),
+        ("zeta_rlc", r"coeficiente\s+de\s+amortiguamiento|\bζ\b|\bzeta\b"),
+        ("wd_rlc", r"frecuencia\s+amortiguada|\bω_?d\b"),
+        ("Mp_pct", r"sobreimpulso|\bm_?p\b"),
+        ("tp_s", r"tiempo\s+de\s+pico|\bt_?p\b"),
+        ("H_mag", r"m[oó]dulo.*\|h|\|h\(j"),
+        ("H_dB", r"ganancia\s+en\s+db|bode.*db"),
+        ("phase_deg", r"fase\s+de\s+transferencia|∠h|\bfase\b.*bode"),
+        ("I_D_sh", r"shockley|corriente.*diodo.*shockley"),
+        ("r_d", r"resistencia\s+din[aá]mica|\br_d\b"),
+        ("ID_triode", r"triodo|zona\s+[oó]hmica"),
+        ("r_on", r"resistencia\s+de\s+canal|\br_?on\b"),
     )
     for key, pat in checks:
         if re.search(pat, low):
@@ -387,6 +509,153 @@ def _solve_filter_chain(asks: str, params: dict[str, str], label: str, inherited
     )
 
 
+def _rlc_step_interval(
+    v0: float, i0: float, r_val: float, l_val: float, c_val: float, vs: float, dt: float,
+) -> tuple[float, float, str]:
+    """Evolución exacta de un RLC serie en un tramo Δt con continuidad v_C(t_k^+) y i_L(t_k^+)."""
+    alpha = r_val / (2.0 * l_val)
+    w0 = 1.0 / math.sqrt(l_val * c_val)
+    dv0 = i0 / c_val
+    u0 = v0 - vs
+    if alpha < w0 * (1.0 - 1e-9):
+        wd = math.sqrt(w0 ** 2 - alpha ** 2)
+        b1 = u0
+        b2 = (dv0 + alpha * u0) / wd
+        e = math.exp(-alpha * dt)
+        c_t, s_t = math.cos(wd * dt), math.sin(wd * dt)
+        v_end = vs + e * (b1 * c_t + b2 * s_t)
+        dv_end = e * ((-alpha * b1 + wd * b2) * c_t + (-alpha * b2 - wd * b1) * s_t)
+        regime = "subamortiguado"
+    elif alpha > w0 * (1.0 + 1e-9):
+        disc = math.sqrt(alpha ** 2 - w0 ** 2)
+        s1, s2 = -alpha + disc, -alpha - disc
+        a1 = (dv0 - s2 * u0) / (s1 - s2)
+        a2 = u0 - a1
+        e1, e2 = math.exp(s1 * dt), math.exp(s2 * dt)
+        v_end = vs + a1 * e1 + a2 * e2
+        dv_end = a1 * s1 * e1 + a2 * s2 * e2
+        regime = "sobreamortiguado"
+    else:
+        a1 = u0
+        a2 = dv0 + alpha * u0
+        e = math.exp(-alpha * dt)
+        v_end = vs + e * (a1 + a2 * dt)
+        dv_end = e * (a2 - alpha * (a1 + a2 * dt))
+        regime = "críticamente amortiguado"
+    return v_end, c_val * dv_end, regime
+
+
+def _solve_multiswitch_transient_part(
+    asks: str, full_text: str, work_si: dict[str, float], label: str, inherited: tuple[str, ...],
+) -> ExamPartResult | None:
+    """Transitorio RC o RLC (2.º orden) a tramos con conmutación múltiple y cambio de R/V_s sin netlist."""
+    if not re.search(r"v\s*\(\s*\d|i\s*\(\s*\d|conmuta|interruptor", full_text, re.I):
+        return None
+    if "R" not in work_si or "C" not in work_si:
+        return None
+    r_val, c_val = work_si["R"], work_si["C"]
+    l_val = work_si.get("L")
+    if r_val <= 0 or c_val <= 0 or (l_val is not None and l_val <= 0):
+        return None
+
+    s = full_text.replace(",", ".")
+    v0 = 0.0
+    if m0 := re.search(r"v_?c?\s*\(\s*0\s*\)\s*=\s*([-+]?\d+(?:\.\d+)?)\s*V?", s, re.I):
+        v0 = float(m0[1])
+    i0 = 0.0
+    if mi0 := re.search(r"i_?l?\s*\(\s*0\s*\)\s*=\s*([-+]?\d+(?:\.\d+)?)\s*([mµu]?)A\b", s, re.I):
+        i0 = float(mi0[1]) * _UNIT_MULT.get(mi0[2], 1.0)
+    vs0 = work_si.get("V")
+    if ms0 := re.search(r"V_?s(?:0|1)?\s*=\s*([-+]?\d+(?:\.\d+)?)\s*V\b", s, re.I):
+        vs0 = float(ms0[1])
+    if vs0 is None:
+        return None
+
+    # Detectar eventos de conmutación: (t_k, V_s_k, R_k) — admite cambio de fuente V_s y/o cambio de resistencia R
+    t_scale = {"s": 1.0, "ms": 1e-3, "us": 1e-6, "µs": 1e-6}
+    events: list[tuple[float, float, float]] = [(0.0, vs0, r_val)]
+    for em in re.finditer(
+        r"(?:en\s+t\s*=\s*|a\s+los\s+)(\d+(?:\.\d+)?)\s*(ms|us|µs|s)\b([^.;]{0,90})",
+        s,
+        re.I,
+    ):
+        tk = float(em[1]) * t_scale[em[2].lower()]
+        clause = em[3]
+        vk = events[-1][1]
+        rk = events[-1][2]
+        changed = False
+        if vm := re.search(r"(?:V_?s\d?\s*=\s*|cambia\s+a\s+|conmuta\s+a\s+)([-+]?\d+(?:\.\d+)?)\s*V\b", clause, re.I):
+            vk = float(vm[1])
+            changed = True
+        if rm := re.search(r"R_?\d?\s*=\s*(\d+(?:\.\d+)?)\s*([kM]?)[Ωω]", clause, re.I):
+            rk = float(rm[1]) * _UNIT_MULT.get(rm[2], 1.0)
+            changed = True
+        if tk > 0 and changed:
+            events.append((tk, vk, rk))
+    events.sort(key=lambda item: item[0])
+
+    # Instantes pedidos en asks: v(0.1 s), v_C(2 ms), i(0.2 s), i_L(2 ms)
+    eval_reqs: list[tuple[str, float]] = []
+    for qm in re.finditer(r"\b([vi])(?:_?[cl])?\s*\(\s*(\d+(?:\.\d+)?)\s*(ms|us|µs|s)?\s*\)", asks.replace(",", "."), re.I):
+        tk = float(qm[2]) * t_scale[(qm[3] or "s").lower()]
+        if tk > 0:
+            eval_reqs.append((qm[1].lower(), tk))
+    if not eval_reqs:
+        return None
+
+    def _eval_at(t_target: float) -> tuple[float, float, list[ExamStep]]:
+        v_cur, i_cur = v0, i0
+        local_steps: list[ExamStep] = []
+        for idx, (t_start, v_inf, r_cur) in enumerate(events):
+            t_next = events[idx + 1][0] if idx + 1 < len(events) else float("inf")
+            if t_target <= t_start:
+                break
+            dt = min(t_target, t_next) - t_start
+            if l_val is not None:
+                v_end, i_end, regime = _rlc_step_interval(v_cur, i_cur, r_cur, l_val, c_val, v_inf, dt)
+                local_steps.append(ExamStep(
+                    title=f"Tramo RLC {idx + 1} ({regime}): t ∈ [{t_start:g}, {min(t_target, t_next):g}] s (V_s={v_inf:g} V, R={r_cur:g} Ω)",
+                    formula="L·C·v'' + R·C·v' + v = V_s (continuidad v_C, i_L)",
+                    substitution=f"v(t_k)={v_cur:.4g} V, i(t_k)={i_cur:.4g} A, Δt={dt:.4g} s",
+                    result=f"v_C = {v_end:.5g} V, i_L = {i_end:.5g} A",
+                    source="cálculo previo",
+                ))
+            else:
+                tau = r_cur * c_val
+                v_end = v_inf + (v_cur - v_inf) * math.exp(-dt / tau)
+                i_end = (v_inf - v_end) / r_cur
+                local_steps.append(ExamStep(
+                    title=f"Tramo RC {idx + 1}: t ∈ [{t_start:g}, {min(t_target, t_next):g}] s (V_s={v_inf:g} V, R={r_cur:g} Ω)",
+                    formula="v(t) = V_s + (v(t_k) − V_s)·exp(−Δt/τ)",
+                    substitution=f"τ = {tau:.4g} s, v(t_k) = {v_cur:.4g} V, Δt = {dt:.4g} s",
+                    result=f"v = {v_end:.5g} V",
+                    source="cálculo previo",
+                ))
+            v_cur, i_cur = v_end, i_end
+            if t_target <= t_next:
+                return v_cur, i_cur, local_steps
+        return v_cur, i_cur, local_steps
+
+    src = f"apartado {label})" if label else "motor"
+    all_steps: list[ExamStep] = []
+    if l_val is None:
+        all_steps.append(ExamStep(title="Constante de tiempo RC", formula="τ = R · C", substitution=f"R = {r_val:g} Ω, C = {c_val:g} F", result=f"τ = {r_val * c_val:.4g} s", source="cálculo previo"))
+    qs: list[ExamQuantity] = []
+    for kind, t_eval in eval_reqs:
+        v_val, i_val, st_list = _eval_at(t_eval)
+        all_steps.extend(st_list)
+        if kind == "v":
+            qs.append(ExamQuantity(f"v_{t_eval:g}", f"v({t_eval:g} s)", v_val, "V", source=src))
+        else:
+            qs.append(ExamQuantity(f"i_{t_eval:g}", f"i({t_eval:g} s)", i_val, "A", source=src))
+
+    summary = "; ".join(f"{q.label} = {q.formatted()}" for q in qs)
+    return ExamPartResult(
+        label=label, asks=asks, solved=True, domain="circuits",
+        summary=summary, values=tuple(qs), steps=tuple(all_steps), inherited=inherited,
+    )
+
+
 def _solve_circuit_part(
     asks: str, full_text: str, params: dict[str, str], known_si: dict[str, float], accumulated_notes: list[str], label: str
 ) -> ExamPartResult:
@@ -401,10 +670,15 @@ def _solve_circuit_part(
     inherited = tuple(accumulated_notes) if (accumulated_notes and not override) else ()
     src = f"apartado {label})" if label else "motor"
 
+    if (mna_sw := solve_switched_netlist_transient(asks, full_text, label, inherited)) is not None:
+        return mna_sw
+    if (sw_res := _solve_multiswitch_transient_part(asks, full_text, work_si, label, inherited)) is not None:
+        return sw_res
+
     # 1) Si el apartado pide varias magnitudes encadenadas (p.ej. R, P, t -> I, V, E_Wh; o Z0, ZL, P_inc -> Γ, ROE, P_ref, P_trans),
     #    resolverlas todas de una vez con el motor deductivo encadenado
     targets = _detect_circuit_targets(asks)
-    if len(targets) >= 2 and any(t in ("E_J", "E_Wh", "P_ref", "P_trans", "I", "V", "I_L", "P_L") for t in targets):
+    if len(targets) >= 2 and any(t in ("E_J", "E_Wh", "P_ref", "P_trans", "I", "V", "I_L", "P_L", "H_dB") for t in targets):
         ded = deduce(work_si, targets, _CIRCUIT_LAWS, part_source=src)
         if not ded.missing and ded.steps:
             if not override:
@@ -435,7 +709,8 @@ def _solve_circuit_part(
 
     # 3) Respaldo deductivo multi-salto para cadenas de 2-5 pasos con pocos datos
     if targets:
-        ded = deduce(work_si, targets, _CIRCUIT_LAWS, part_source=src)
+        unknown_targets = [t for t in targets if t not in work_si] or targets
+        ded = deduce(work_si, unknown_targets, _CIRCUIT_LAWS, part_source=src)
         if not ded.missing and ded.steps:
             if not override:
                 for q in ded.quantities:
@@ -482,14 +757,152 @@ def _solve_circuit_part(
     )
 
 
+_SPICE_LINE_RE = re.compile(
+    r"^\s*([RVLICDMQEXGFHUSTZ]\w*)\s+([A-Za-z0-9_]+)\s+([A-Za-z0-9_]+)(?:\s+([A-Za-z0-9_]+))?(?:\s+([A-Za-z0-9_]+))?\s+([^\s;#]+)\s*$",
+    re.I,
+)
+
+
+def parse_spice_line(line: str) -> tuple[str, tuple[str, ...], str] | None:
+    """Analiza una línea SPICE de 2, 3 o 4 terminales -> (ref, nodos, valor/modelo) o None."""
+    toks = line.strip().split()
+    if len(toks) < 4:
+        return None
+    ref = toks[0]
+    if not re.fullmatch(r"[RVLICDMQEXGFHUSTZ]\w*", ref, re.I):
+        return None
+    lead = ref[0].upper()
+    if lead in ("Q", "M", "U") and len(toks) >= 5:
+        return ref.upper(), (toks[1], toks[2], toks[3]), " ".join(toks[4:])
+    if lead in ("E", "F", "G", "H", "T") and len(toks) >= 6:
+        return ref.upper(), (toks[1], toks[2], toks[3], toks[4]), " ".join(toks[5:])
+    return ref.upper(), (toks[1], toks[2]), " ".join(toks[3:])
+
+
+def _extract_netlist(text: str) -> str:
+    """Extrae una netlist SPICE (bloque NETLIST: o >= 2 líneas válidas de componentes con nodos)."""
+    lines: list[str] = []
+    # Admitir netlists en bloque multilínea o separadas por ';' tras 'NETLIST:'
+    if m := re.search(r"(?is)\bNETLIST\s*:\s*(.+?)(?:\n\s*\n|$)", text):
+        block = m[1].replace(";", "\n")
+        for raw in block.splitlines():
+            s = raw.strip()
+            if _SPICE_LINE_RE.match(s):
+                lines.append(s)
+    if len(lines) < 2:
+        lines = []
+        for raw in text.replace(";", "\n").splitlines():
+            s = raw.strip()
+            if _SPICE_LINE_RE.match(s):
+                lines.append(s)
+    return "\n".join(lines) if len(lines) >= 2 else ""
+
+
+def _pick_netlist_ask(asks: str) -> str:
+    low = asks.lower()
+    if re.search(r"th[eé]venin", low):
+        return "Thevenin"
+    if re.search(r"\bnorton\b", low):
+        return "Norton"
+    if re.search(r"frecuencia\s+de\s+corte|\bfc\b", low):
+        return "fc"
+    if re.search(r"\bbode\b", low):
+        return "Bode"
+    if re.search(r"funci[oó]n\s+de\s+transferencia|\bh\s*\(", low):
+        return "H"
+    if re.search(r"impedancia|\bz_", low):
+        return "Z"
+    if re.search(r"\bpotencias?\b|\bdisipa", low):
+        return "P"
+    if re.search(r"\bcorrientes?\b|\bintensidad(?:es)?\b|\bcorrents?\b", low):
+        return "I"
+    return "V"
+
+
+def _netlist_nodes_and_branches(netlist: str) -> tuple[list[str], list[str]]:
+    nodes: list[str] = []
+    branches: list[str] = []
+    for raw in netlist.splitlines():
+        m = _SPICE_LINE_RE.match(raw.strip())
+        if not m:
+            continue
+        comp, n1, n2 = m[1], m[2], m[3]
+        if comp not in branches:
+            branches.append(comp)
+        for nd in (n1, n2):
+            if nd not in ("0", "gnd", "GND") and nd not in nodes:
+                nodes.append(nd)
+    return nodes, branches
+
+
+def _solve_netlist_part(netlist: str, asks: str, label: str, inherited: tuple[str, ...]) -> ExamPartResult | None:
+    """Resuelve una netlist general (procedente de figura o enunciado) con el solver MNA exacto ``circuit_desk``."""
+    if not netlist:
+        return None
+    from academic_core.application import circuit_desk as CD
+
+    nodes, branches = _netlist_nodes_and_branches(netlist)
+    kind = _pick_netlist_ask(asks)
+    queries: list[str] = []
+    # Si el enunciado pide explícitamente V(2), I(R1), P(R2), Thevenin(2,0)...
+    if m_exp := re.search(r"\b(V|I|P|Thevenin|Norton|Z|H)\s*\(\s*([^)]+)\s*\)", asks, re.I):
+        queries.append(f"{m_exp[1]}({m_exp[2].strip()})")
+    elif kind == "V":
+        queries = [f"V({n})" for n in nodes[:6]]
+    elif kind == "I":
+        queries = [f"I({b})" for b in branches[:6]]
+    elif kind == "P":
+        queries = [f"P({b})" for b in branches[:6]]
+    elif kind in ("Thevenin", "Norton") and nodes:
+        queries = [f"{kind}({nodes[-1]},0)"]
+    else:
+        queries = [kind]
+
+    src = f"apartado {label})" if label else "MNA (circuit_desk)"
+    vals: list[ExamQuantity] = []
+    steps: list[ExamStep] = []
+    parts_txt: list[str] = []
+    for qstr in queries:
+        ans = CD.answer(netlist, qstr)
+        if ans.error:
+            continue
+        val_obj: float | str = ans.value if isinstance(ans.value, (int, float)) else str(ans.text)
+        vals.append(ExamQuantity(key=qstr, label=qstr, value=val_obj, unit=str(ans.unit or ""), source=src))
+        parts_txt.append(f"{qstr} = {ans.text}")
+        if not steps and ans.steps:
+            for i, st in enumerate(ans.steps[:6]):
+                steps.append(ExamStep(
+                    title=str(getattr(st, "title", None) or getattr(st, "head", None) or f"Paso {i+1}"),
+                    result=str(getattr(st, "body", None) or str(st)),
+                    source=src,
+                ))
+        else:
+            steps.append(ExamStep(title=f"Análisis exacto {qstr}", result=str(ans.text), source=src))
+
+    if not vals:
+        return None
+    return ExamPartResult(
+        label=label, asks=asks, solved=True, domain="circuits",
+        summary="; ".join(parts_txt), values=tuple(vals), steps=tuple(steps), inherited=inherited,
+    )
+
+
 def solve_exam_circuits(text: str) -> ExamSolution:
     """Resuelve un ejercicio completo de Circuitos (uno o varios apartados encadenados) con traza paso a paso."""
+    netlist = _extract_netlist(text)
     stem, found_parts = split_exam_parts(text)
     params = _extract_named(stem or text)
     known_si = _extract_circuit_known(stem or text, {})
     accumulated_notes: list[str] = []
-    results = tuple(_solve_circuit_part(p.asks, p.text, params, known_si, accumulated_notes, p.label) for p in found_parts)
-    return ExamSolution("circuits", results)
+    results: list[ExamPartResult] = []
+    for p in found_parts:
+        res = _solve_circuit_part(p.asks, p.text, params, known_si, accumulated_notes, p.label)
+        if not res.solved and netlist:
+            nres = _solve_netlist_part(netlist, p.asks, p.label, res.inherited)
+            if nres is not None:
+                res = nres
+        results.append(res)
+    return ExamSolution("circuits", tuple(results))
 
 
 __all__ = ["solve_exam_circuits"]

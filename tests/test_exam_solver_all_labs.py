@@ -494,3 +494,158 @@ def test_fail_closed_when_unsolvable_or_noisy():
     from academic_core.application.exam_solver import split_exam_parts
     _stem, pts = split_exam_parts("Test. Selecciona la opción correcta: a) 0 b) 1 c) 2 d) 3")
     assert len(pts) == 1
+
+
+def test_formal_proofs_and_symbolic_identity_verification():
+    # 1. Demostraciones axiomáticas catalogadas (Cálculo Vectorial, Pau Martín 2022)
+    sol_th = solve_exam(
+        "a) Demuestra el teorema de Schwarz sobre derivadas cruzadas. "
+        "b) Demostreu el teorema dels multiplicadors de Lagrange.",
+        "maths",
+    )
+    assert sol_th.all_solved is True
+    assert len(sol_th.parts[0].steps) >= 7
+    assert "Q.E.D." in sol_th.parts[0].summary
+    assert "Q.E.D." in sol_th.parts[1].summary
+
+    # 2. Verificación simbólica exacta de identidades con SymPy
+    sol_id = solve_exam(
+        "a) Demuestra que sin(x)^2 + cos(x)^2 = 1. "
+        "b) Comprueba que (x + 1)^2 = x^2 + 2*x + 1.",
+        "maths",
+    )
+    assert sol_id.all_solved is True
+    assert "LHS − RHS = 0" in sol_id.parts[0].summary
+    assert "LHS − RHS = 0" in sol_id.parts[1].summary
+
+    # 3. Identidad FALSA debe fallar cerrado (jamás darla por demostrada)
+    sol_false = solve_exam("Demuestra que sin(x) = cos(x).", "maths")
+    assert sol_false.solved_count == 0
+
+    # 4. Catálogo ampliado de teoremas (Cálculo 1D, Álgebra Lineal, PPE, Vectorial)
+    sol_extra = solve_exam(
+        "a) Demuestra la desigualdad de Cauchy-Schwarz. "
+        "b) Demuestra la desigualdad de Chebyshev. "
+        "c) Demuestra el teorema de rango-nulidad.",
+        "maths",
+    )
+    assert sol_extra.all_solved is True
+    assert all("Q.E.D." in p.summary for p in sol_extra.parts)
+
+    # 5. Demostración por inducción (caso base + paso inductivo verificados en SymPy)
+    sol_ind = solve_exam(
+        "a) Demuestra por inducción que sum(k, k=1..n) = n*(n+1)/2. "
+        "b) Demuestra por inducción que sum(k^2, k=1..n) = n*(n+1)*(2*n+1)/6.",
+        "maths",
+    )
+    assert sol_ind.all_solved is True
+    assert len(sol_ind.parts[0].steps) == 3
+    assert len(sol_ind.parts[1].steps) == 3
+    # Inducción FALSA debe fallar cerrado
+    sol_ind_bad = solve_exam("Demuestra por inducción que sum(k, k=1..n) = n^2.", "maths")
+    assert sol_ind_bad.solved_count == 0
+
+    # 6. Demostración de solución de EDO + derivada + desigualdad por cuadrado perfecto
+    sol_ode_p = solve_exam(
+        "a) Demuestra que y(x) = cos(2*x) es solución de y'' + 4*y = 0. "
+        "b) Demuestra que d/dx(x^3*sin(x)) = 3*x^2*sin(x) + x^3*cos(x). "
+        "c) Demuestra que a^2 + b^2 >= 2*a*b.",
+        "maths",
+    )
+    assert sol_ode_p.all_solved is True
+    assert all("Q.E.D." in p.summary for p in sol_ode_p.parts)
+    # EDO FALSA debe fallar cerrado
+    sol_ode_bad = solve_exam("Demuestra que y(x) = cos(2*x) es solución de y'' + 9*y = 0.", "maths")
+    assert sol_ode_bad.solved_count == 0
+
+
+def test_exam_pdf_vision_pipeline_text_and_scanned_fail_closed(tmp_path):
+    fitz = pytest.importorskip("fitz")
+
+    from academic_core.application.exam_pdf_vision import solve_exam_from_file
+
+    # 1. PDF con texto limpio + glifos matemáticos
+    pdf_ok = tmp_path / "examen_ppe.pdf"
+    doc = fitz.open()
+    page = doc.new_page()
+    page.insert_text(
+        (50, 72),
+        "Un detector tiene P(F) = 0.02, P(A|F) = 0.95 y P(A|Fc) = 0.05.\n"
+        "a) Calcule la probabilidad total P(A).\n"
+        "b) Calcule la probabilidad a posteriori P(F|A) por Bayes.",
+    )
+    doc.save(str(pdf_ok))
+    doc.close()
+
+    res_ok = solve_exam_from_file(pdf_ok, domain="maths", use_vlm=False)
+    assert res_ok.pages_processed == 1
+    assert res_ok.solution.all_solved is True
+    assert res_ok.solution.parts[0].values[0].value == pytest.approx(0.068, rel=1e-6)
+    assert res_ok.solution.parts[1].values[-1].value == pytest.approx(19.0 / 68.0, rel=1e-6)
+
+    # 2. PDF escaneado sin texto y sin VLM -> falla cerrado limpiamente con aviso
+    pdf_blank = tmp_path / "escaneado_vacio.pdf"
+    doc2 = fitz.open()
+    doc2.new_page()
+    doc2.save(str(pdf_blank))
+    doc2.close()
+
+    res_blank = solve_exam_from_file(pdf_blank, domain="circuits", use_vlm=False)
+    assert res_blank.pages_processed == 1
+    assert res_blank.solution.solved_count == 0
+
+    # 3. Foto simulada con sombra y desenfoque (100% CPU, sin VLM/GPU) -> OCR local + motor exacto
+    from academic_core.infrastructure import vision as _v
+    if _v.tesseract() is not None:
+        from PIL import Image, ImageDraw, ImageFilter, ImageFont
+
+        img_path = tmp_path / "foto_sombra_cpu.png"
+        im = Image.new("RGB", (960, 280), (210, 210, 205))
+        dr = ImageDraw.Draw(im)
+        try:
+            font = ImageFont.truetype("arial.ttf", 24)
+        except Exception:
+            font = ImageFont.load_default()
+        dr.text((28, 40), "Un detector tiene P(F) = 0.02, P(A|F) = 0.95 y P(A|Fc) = 0.05.", fill=(35, 35, 35), font=font)
+        dr.text((28, 100), "a) Calcule la probabilidad total P(A).", fill=(35, 35, 35), font=font)
+        dr.text((28, 160), "b) Calcule la probabilidad a posteriori P(F|A) por Bayes.", fill=(35, 35, 35), font=font)
+        im.filter(ImageFilter.GaussianBlur(radius=0.8)).save(img_path)
+
+        res_cpu = solve_exam_from_file(img_path, domain="maths", use_vlm=False)
+        assert res_cpu.used_vlm is False
+        assert res_cpu.solution.all_solved is True
+        assert res_cpu.solution.parts[0].values[0].value == pytest.approx(0.068, rel=1e-6)
+        assert res_cpu.solution.parts[1].values[-1].value == pytest.approx(19.0 / 68.0, rel=1e-6)
+
+
+def test_circuit_general_netlist_mna_and_pdf_figure_crops(tmp_path):
+    fitz = pytest.importorskip("fitz")
+    from PIL import Image
+
+    from academic_core.application.exam_pdf_vision import extract_figure_crops_from_pdf
+
+    # 1. Netlist general extraída de una figura -> resuelta por el solver MNA exacto (circuit_desk)
+    sol = solve_exam(
+        "Circuito de la figura:\nNETLIST:\nV1 1 0 12\nR1 1 2 1k\nR2 2 0 2k\n\n"
+        "a) Calcula las tensiones en los nodos.\n"
+        "b) Calcula las corrientes de rama.\n"
+        "c) Calcula las potencias disipadas.",
+        "circuits",
+    )
+    assert sol.all_solved is True
+    assert "8" in sol.parts[0].summary
+    assert "4" in sol.parts[1].summary
+
+    # 2. Recorte automático de figura raster incrustada en un PDF
+    fig_png = tmp_path / "esquema.png"
+    Image.new("RGB", (300, 180), "white").save(fig_png)
+    pdf_fig = tmp_path / "examen_con_figura.pdf"
+    doc = fitz.open()
+    pg = doc.new_page()
+    pg.insert_text((50, 50), "Al circuit de la figura calculeu la tensio del node 2.")
+    pg.insert_image(fitz.Rect(50, 90, 350, 270), filename=str(fig_png))
+    doc.save(str(pdf_fig))
+    doc.close()
+
+    crops = extract_figure_crops_from_pdf(pdf_fig, max_pages=1)
+    assert len(crops) >= 1

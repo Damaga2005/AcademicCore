@@ -79,7 +79,7 @@ Cada una tiene su evidencia en el `INFORME.md` de la colección. Las dos únicas
 
 ## Material
 
-`docs/labs/ci9_ejercicios_reales/` contiene el protocolo y una carpeta por colección con catálogo, informe y netlists. Los PDF de las fuentes están en `C:\Users\dmart\.local\share\opencode\files\docs\ejercicios_DE_CA_pdf` y el catálogo de enlaces en `docs/labs/_cierre_2026-12-07/EJERCICIOS_DE_CA.md`.
+`docs/labs/ci9_ejercicios_reales/` contiene el protocolo y una carpeta por colección con catálogo, informe y netlists. Los PDF de las fuentes están en `~\.local\share\opencode\files\docs\ejercicios_DE_CA_pdf` y el catálogo de enlaces en `docs/labs/_cierre_2026-12-07/EJERCICIOS_DE_CA.md`.
 
 ## Segunda tanda (2026-12-08)
 

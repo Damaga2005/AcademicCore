@@ -11,7 +11,7 @@ Parte 1 del documento: **§0 Cómo leer, §1 Objetivo y requisitos, §2 Punto de
 
 Plantilla de estructura, estilo y nivel de detalle: `DIGITAL_DESIGN_LAB.md`. Capa matemática compartida (motor de pasos, justificación de método, hipótesis): `MATH_LAB.md` §5 y §5.5b. Lo circuital y de alta frecuencia que el catálogo matemático había dejado aparte (`math_catalog/extra_circuitos_control.md`, `math_catalog/extra_electromagnetismo.md`) **vive aquí por decisión del usuario**. Fronteras con los otros laboratorios (todos hermanos de este documento): `MATH_LAB.md` §16, `SIGNALS_LAB.md` §3.1 y §23.4 (D8), `DIGITAL_DESIGN_LAB.md` §23 y el futuro `AEROSPACE_LAB.md` (en preparación: allí van `orbital\`, `satcom\`, `ui\aerospace.py` y todo análisis estructural aeroespacial; ver §3.8).
 
-Todo lo que dice «existe» en esta parte se ha **comprobado leyendo el código** del repositorio `C:\Users\dmart\Documents\AcademicCore` el 2026-10-01 (rutas, nombres de funciones, número de líneas y de tests). Lo que dice «falta» se ha buscado por nombre de módulo, de función y por texto; se indica cuando la ausencia es solo por nombre.
+Todo lo que dice «existe» en esta parte se ha **comprobado leyendo el código** del repositorio `~\Documents\AcademicCore` el 2026-10-01 (rutas, nombres de funciones, número de líneas y de tests). Lo que dice «falta» se ha buscado por nombre de módulo, de función y por texto; se indica cuando la ausencia es solo por nombre.
 
 ## Índice general
 
@@ -4483,7 +4483,7 @@ Todas están decididas en la tabla única de §22.3 (D11, D21, D40, D41, D42, D4
 # PARTE 6 — Calculadoras, ejercicios, tutor, interfaz, persistencia, pruebas, fases y riesgos (§14–§22 y Anexos)
 
 > Parte 6 de CIRCUITS_LAB (§14 a §22 y Anexos). Numeración única con las partes 1 a 5. Estilo y nivel de detalle tomados de `DIGITAL_DESIGN_LAB.md` (§10, §15 a §20, Anexos).
-> Rutas relativas a `C:\Users\dmart\Documents\AcademicCore\src\academic_core\` salvo indicación. Los ids `BL-`, `CI-`, `FE-` (§0.3) y `D1..D47` (§22.3) son estables. Las referencias `§N` apuntan a las demás partes.
+> Rutas relativas a `~\Documents\AcademicCore\src\academic_core\` salvo indicación. Los ids `BL-`, `CI-`, `FE-` (§0.3) y `D1..D47` (§22.3) son estables. Las referencias `§N` apuntan a las demás partes.
 > Convención de estado en las tablas: **EXISTE** (ya en el repositorio, reutilizar), **AMPLIAR** (existe pero faltan casos), **NUEVO** (a escribir), **MUEVE** (cambia de ubicación en la fase de renombrado §21).
 
 ---
@@ -4943,7 +4943,7 @@ Se importan ejercicios en el formato B.2 (JSON) desde un fichero, y por **enunci
 
 Los exámenes resueltos que ya posee el usuario son el **conjunto de prueba dorado** del laboratorio. **Estado (2026-12-07): pendiente/bloqueado** (la fila CI-13 lo declara): `tests/fixtures/circuits_exams/` no existe todavía y los casos viven en código (`examenes.CASOS`). Cuando se transcriban, cada examen producirá un fichero `tests/fixtures/circuits_exams/<asignatura>/<examen>.json` con enunciado transcrito (los PDF no se copian al repositorio por derechos), datos, **solución oficial** y el resultado esperado de cada apartado. La suite de aceptación (§20) exige que el motor **reproduzca el resultado oficial** de cada apartado, con la tolerancia de §15.4.1, y que el resultado lleve el sello de verificación por segundo camino.
 
-Fuentes (rutas relativas a `C:\Users\dmart\OneDrive\Ingenieria Electronica de Telecomunicaciones\`):
+Fuentes (rutas relativas a `~\OneDrive\Ingenieria Electronica de Telecomunicaciones\`):
 
 | Asignatura | Ruta | Contenido |
 |---|---|---|
@@ -5898,7 +5898,7 @@ Cada ejercicio, calculadora y resultado lleva un **bloque de convenciones** visi
 
 ## Anexo D: Mapa asignatura → bloques → pruebas
 
-Rutas de datos de prueba relativas a `C:\Users\dmart\OneDrive\Ingenieria Electronica de Telecomunicaciones\`.
+Rutas de datos de prueba relativas a `~\OneDrive\Ingenieria Electronica de Telecomunicaciones\`.
 
 | Asignatura | Bloques `BL` · tipos `CI` · familias `FE` | Fuente de datos de prueba | Fase |
 |---|---|---|---|

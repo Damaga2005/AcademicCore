@@ -19,6 +19,23 @@ from decimal import Decimal
 
 from academic_core.errors import ValidationError
 
+from academic_core.domain.digital.mensajes import m as _m, registrar
+
+TEXTOS = {
+    'dl.de2.t01': 'INVALID_DE2: dígito 7-seg fuera de 0..15: {p0}',
+    'dl.de2.t02': 'INVALID_DE2: parámetros de divisor inválidos',
+    'dl.de2.t03': 'INVALID_DE2: SW debe ser un entero de 18 bits',
+    'dl.de2.t04': 'INVALID_DE2: coordenadas fuera de 0..7',
+    'dl.de2.t05': 'INVALID_DE2: fitxa debe ser 0 (alfil) o 1 (torre)',
+    'dl.de2.t06': 'INVALID_DE2: tecla no válida para calc: {p0}',
+    'dl.de2.t07': 'INVALID_DE2: semilla LFSR debe ser > 0',
+    'dl.de2.t08': 'INVALID_DE2: el intento debe estar entre 0 y 99',
+    'dl.de2.t09': 'INVALID_DE2: t_final_ns debe ser múltiplo positivo de rejilla_ns',
+    'dl.de2.t10': 'INVALID_DE2: periodo inválido para {p0}',
+}
+registrar(TEXTOS)
+
+
 CLOCK_50_HZ = 50_000_000
 CLOCK_27_HZ = 27_000_000
 
@@ -55,7 +72,7 @@ def bcd_a_7seg_activo_bajo(digito: int | None) -> int:
     if digito is None:
         return HEX_APAGADO
     if not (0 <= digito <= 15):
-        raise ValidationError(f"INVALID_DE2: dígito 7-seg fuera de 0..15: {digito}")
+        raise ValidationError(_m("dl.de2.t01", p0=str(digito)))
     return (~_SEG7_ACTIVO_ALTO[digito]) & 0x7F
 
 
@@ -84,7 +101,7 @@ class EstadoPlacaDE2:
 def divisor_frecuencia_de2(f_in_hz: int = CLOCK_50_HZ, bits_contador: int = 16) -> Decimal:
     """Calcula la frecuencia exacta de ``f_div``: ``f_in / 2^bits_contador``."""
     if f_in_hz <= 0 or bits_contador < 1:
-        raise ValidationError("INVALID_DE2: parámetros de divisor inválidos")
+        raise ValidationError(_m("dl.de2.t02"))
     return Decimal(f_in_hz) / Decimal(1 << bits_contador)
 
 
@@ -94,7 +111,7 @@ def divisor_frecuencia_de2(f_in_hz: int = CLOCK_50_HZ, bits_contador: int = 16) 
 def practica0_mux4_bcd(sw: int) -> EstadoPlacaDE2:
     """Simula la Práctica 0: ``SW[17..14]`` (A), ``SW[13..10]`` (B), ``SW[0]`` (sel) → HEX6, HEX4, HEX0."""
     if not (0 <= sw < (1 << 18)):
-        raise ValidationError("INVALID_DE2: SW debe ser un entero de 18 bits")
+        raise ValidationError(_m("dl.de2.t03"))
     a = (sw >> 14) & 0xF
     b = (sw >> 10) & 0xF
     sel = sw & 1
@@ -112,14 +129,14 @@ def practica0_mux4_bcd(sw: int) -> EstadoPlacaDE2:
 def delta_abs(a: int, b: int) -> int:
     """Bloque ``DELTA``: diferencia absoluta de dos coordenadas de 3 bits (0..7)."""
     if not (0 <= a <= 7 and 0 <= b <= 7):
-        raise ValidationError("INVALID_DE2: coordenadas fuera de 0..7")
+        raise ValidationError(_m("dl.de2.t04"))
     return a - b if a >= b else b - a
 
 
 def dcsr_ajedrez(dx: int, dy: int, fitxa: int) -> tuple[int, int, int]:
     """Bloque ``DCSR``: devuelve ``(A_OK, T_OK, MOK)``; ``fitxa=0`` alfil, ``fitxa=1`` torre."""
     if fitxa not in (0, 1):
-        raise ValidationError("INVALID_DE2: fitxa debe ser 0 (alfil) o 1 (torre)")
+        raise ValidationError(_m("dl.de2.t05"))
     mov_no_nulo = (dx != 0) or (dy != 0)
     a_ok = 1 if (mov_no_nulo and dx == dy) else 0
     t_ok = 1 if (mov_no_nulo and (dx == 0 or dy == 0)) else 0
@@ -195,7 +212,7 @@ class CalculadoraDE2:
                 self.reg_b = int(t)
                 self.mostrando_resultado = False
         else:
-            raise ValidationError(f"INVALID_DE2: tecla no válida para calc: {tecla!r}")
+            raise ValidationError(_m("dl.de2.t06", p0=repr(tecla)))
         return self.estado_placa()
 
     def estado_placa(self) -> EstadoPlacaDE2:
@@ -227,7 +244,7 @@ class JuegoDE2:
 
     def __init__(self, semilla: int = 0x5A) -> None:
         if semilla <= 0:
-            raise ValidationError("INVALID_DE2: semilla LFSR debe ser > 0")
+            raise ValidationError(_m("dl.de2.t07"))
         self._lfsr = semilla & 0xFF
         self.secreto = self._siguiente_secreto()
         self.intento = 0
@@ -247,7 +264,7 @@ class JuegoDE2:
 
     def probar(self, numero: int) -> EstadoPlacaDE2:
         if not (0 <= numero <= 99):
-            raise ValidationError("INVALID_DE2: el intento debe estar entre 0 y 99")
+            raise ValidationError(_m("dl.de2.t08"))
         self.intento = numero
         if numero < self.secreto:
             self.indicacion = "MENOR"
@@ -274,13 +291,13 @@ def cronograma_quartus(
 ) -> tuple[tuple[int, dict[str, int]], ...]:
     """Genera muestras sobre la rejilla ``0, rejilla, ..., t_final - rejilla`` con relojes de periodo dado."""
     if t_final_ns <= 0 or rejilla_ns <= 0 or t_final_ns % rejilla_ns != 0:
-        raise ValidationError("INVALID_DE2: t_final_ns debe ser múltiplo positivo de rejilla_ns")
+        raise ValidationError(_m("dl.de2.t09"))
     muestras: list[tuple[int, dict[str, int]]] = []
     for t in range(0, t_final_ns, rejilla_ns):
         vals: dict[str, int] = {}
         for nom, per in relojes_periodo_ns.items():
             if per <= 0:
-                raise ValidationError(f"INVALID_DE2: periodo inválido para {nom}")
+                raise ValidationError(_m("dl.de2.t10", p0=str(nom)))
             mitad = per // 2
             vals[nom] = 0 if (t % per) < mitad else 1
         muestras.append((t, vals))

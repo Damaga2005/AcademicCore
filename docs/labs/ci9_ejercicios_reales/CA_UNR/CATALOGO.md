@@ -2,7 +2,7 @@
 
 Fecha: 2026-12-07 · Colección: CA_UNR · Subagente del proyecto AcademicCore (Circuits).
 
-Fuentes, todas en C:\Users\dmart\.local\share\opencode\files\docs\ejercicios_DE_CA_pdf:
+Fuentes, todas en ~\.local\share\opencode\files\docs\ejercicios_DE_CA_pdf:
 
 | Id | Documento | Contenido |
 |---|---|---|

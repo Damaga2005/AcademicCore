@@ -2,7 +2,7 @@
 
 > **En la app nueva (QML, rama `ui/qml-base`, 2026-12-26), punto UI-13:** órbitas, maniobras, cobertura y balance de enlace. Lo que hace cada una y sus límites, en [`PENDIENTES_MOTOR_REDISENO_UI.md`](../roadmap/PENDIENTES_MOTOR_REDISENO_UI.md); lo hecho, a medias y pendiente, en [`ESTADO_APP_QML.md`](../ux/ESTADO_APP_QML.md), § 5. Que haya pantalla no certifica nada de este laboratorio.
 
-Documento de **especificación**: no describe código escrito, describe lo que se va a construir y en qué orden. Se redacta **solo con lectura** del repositorio `C:\Users\dmart\Documents\AcademicCore`, de `guias_upc\` y de los documentos hermanos de `C:\Users\dmart\Downloads\labs\`. No se ha tocado el repositorio, ni OneDrive, ni `guias_upc\`.
+Documento de **especificación**: no describe código escrito, describe lo que se va a construir y en qué orden. Se redacta **solo con lectura** del repositorio `~\Documents\AcademicCore`, de `guias_upc\` y de los documentos hermanos de `~\Downloads\labs\`. No se ha tocado el repositorio, ni OneDrive, ni `guias_upc\`.
 
 Fecha de la inspección de código y guías de origen: **2026-10-01** (histórica; no equivale a verificación del estado actual). Esta ficha sigue siendo una **especificación de diseño**, no una certificación global de AerospaceLab. Cualquier módulo o demostración aeroespacial individual que exista debe documentarse y validarse por separado, sin inferir de ello que todo el laboratorio está implementado. Revisión documental: 2026-10-18 (histórica). Sincronización de estado: 2026-12-16 (solo documentación; sin cambios de motor).
 

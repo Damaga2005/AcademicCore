@@ -14,6 +14,20 @@ from decimal import Decimal
 
 from academic_core.errors import ValidationError
 
+from academic_core.domain.digital.mensajes import m as _m, registrar
+
+TEXTOS = {
+    'dl.tst_cns.t01': 'INVALID_TEST: vector_entrada debe contener bits 0/1 no vacío',
+    'dl.tst_cns.t02': 'INVALID_TEST: funcion_captura devolvió tamaño o bits inválidos',
+    'dl.tst_cns.t03': 'INVALID_TEST: parámetros BIST inválidos',
+    'dl.tst_cns.t04': 'INVALID_POWER: parámetros de clock gating inválidos',
+    'dl.tst_cns.t05': 'INVALID_PIPE: se requiere al menos una etapa y una instrucción',
+    'dl.tst_cns.t06': 'INVALID_PIPE: retardos de etapa deben ser > 0 y t_registro >= 0',
+    'dl.tst_cns.t07': 'INVALID_CDC: periodos positivos e instante >= 0 requeridos',
+}
+registrar(TEXTOS)
+
+
 
 @dataclass(frozen=True)
 class ResultadoScanChain:
@@ -68,7 +82,7 @@ def simular_scan_chain(
     """Simula una cadena de barrido: N ciclos shift-in, 1 ciclo capture, N ciclos shift-out."""
     vec = tuple(int(b) for b in vector_entrada)
     if not vec or any(b not in (0, 1) for b in vec):
-        raise ValidationError("INVALID_TEST: vector_entrada debe contener bits 0/1 no vacío")
+        raise ValidationError(_m("dl.tst_cns.t01"))
     n = len(vec)
     # Shift-in (N ciclos): se desplaza bit a bit hasta cargar el estado
     reg = [0] * n
@@ -78,7 +92,7 @@ def simular_scan_chain(
     # Capture (1 ciclo)
     capturado = tuple(int(b) for b in funcion_captura(cargado))
     if len(capturado) != n or any(b not in (0, 1) for b in capturado):
-        raise ValidationError("INVALID_TEST: funcion_captura devolvió tamaño o bits inválidos")
+        raise ValidationError(_m("dl.tst_cns.t02"))
     # Shift-out (N ciclos)
     reg_out = list(capturado)
     extraidos: list[int] = []
@@ -108,7 +122,7 @@ def ejecutar_bist(
 ) -> ResultadoBIST:
     """Ejecuta un esquema BIST: generador LFSR + compresor de firma MISR."""
     if bits < 2 or bits > 16 or semilla <= 0 or semilla >= (1 << bits) or ciclos < 1:
-        raise ValidationError("INVALID_TEST: parámetros BIST inválidos")
+        raise ValidationError(_m("dl.tst_cns.t03"))
     mask = (1 << bits) - 1
     estado_lfsr = semilla
     firma = 0
@@ -132,7 +146,7 @@ def estimar_ahorro_clock_gating(
     fi = Decimal(str(fraccion_inactivo))
     ov = Decimal(str(sobrecarga_celda_cg))
     if p0 <= 0 or not (Decimal("0") <= fi <= Decimal("1")) or ov < 0:
-        raise ValidationError("INVALID_POWER: parámetros de clock gating inválidos")
+        raise ValidationError(_m("dl.tst_cns.t04"))
     p_cg = p0 * (Decimal("1") - fi + ov)
     ahorro = ((p0 - p_cg) / p0) * Decimal("100")
     return AhorroConsumo(p0, p_cg, ahorro)
@@ -147,11 +161,11 @@ def analizar_pipeline(
 ) -> AnalisisPipeline:
     """Analiza la segmentación de un camino combinacional en ``k`` etapas."""
     if not retardos_etapas or n_instrucciones < 1 or burbujas < 0:
-        raise ValidationError("INVALID_PIPE: se requiere al menos una etapa y una instrucción")
+        raise ValidationError(_m("dl.tst_cns.t05"))
     etapas = tuple(Decimal(str(d)) for d in retardos_etapas)
     t_reg = Decimal(str(t_registro))
     if any(d <= 0 for d in etapas) or t_reg < 0:
-        raise ValidationError("INVALID_PIPE: retardos de etapa deben ser > 0 y t_registro >= 0")
+        raise ValidationError(_m("dl.tst_cns.t06"))
 
     k = len(etapas)
     t_sin = sum(etapas, Decimal("0"))
@@ -182,7 +196,7 @@ def simular_cruce_dominios(
     tb = Decimal(str(periodo_destino))
     t0 = Decimal(str(instante_inicio_pulso))
     if ta <= 0 or tb <= 0 or t0 < 0:
-        raise ValidationError("INVALID_CDC: periodos positivos e instante >= 0 requeridos")
+        raise ValidationError(_m("dl.tst_cns.t07"))
     t1 = t0 + ta
     # Flancos ascendentes de destino: n * tb en (t0, t1)
     n = int(t0 // tb)

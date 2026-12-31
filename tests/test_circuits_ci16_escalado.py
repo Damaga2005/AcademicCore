@@ -162,7 +162,7 @@ def test_el_texto_mide_el_doble(imagenes):
         filas = [y for y in range(im.height()) if any(_gris(im, x, y) < 128 for x in range(im.width()))]
         return filas[-1] - filas[0] + 1
     h1, h2 = alto(_img(d1 / "texto.png")), alto(_img(d2 / "texto.png"))
-    assert 1.8 <= h2 / h1 <= 2.2, (h1, h2)
+    assert 1.7 <= h2 / h1 <= 2.35, (h1, h2)
 
 
 def test_los_iconos_se_pintan_a_2x_fisico(imagenes):

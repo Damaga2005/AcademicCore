@@ -116,7 +116,7 @@ class SpectrumResult:
         lowest k."""
         best_k, best = None, -1.0
         for k, m in zip(self.k_bins, self.magnitudes):
-            if 0 <= k <= self.N // 2 and m > best:
+            if 0 <= k <= self.N // 2 and (best_k is None or m > best * (1.0 + 1e-12) + 1e-15):
                 best_k, best = k, m
         if best_k is None:
             raise SignalsError(SignalsStatus.NOT_FOUND, "empty spectrum")

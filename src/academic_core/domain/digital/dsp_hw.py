@@ -19,6 +19,25 @@ from decimal import ROUND_FLOOR, ROUND_HALF_UP, Decimal
 
 from academic_core.errors import ValidationError
 
+from academic_core.domain.digital.mensajes import m as _m, registrar
+
+TEXTOS = {
+    'dl.dsp_hw.t01': 'INVALID_DSP: bits debe ser >= 1',
+    'dl.dsp_hw.t02': 'INVALID_DSP: formato Qm.n inválido',
+    'dl.dsp_hw.t03': "INVALID_DSP: estructura debe ser 'directa' o 'transpuesta'",
+    'dl.dsp_hw.t04': 'INVALID_DSP: se requiere al menos un coeficiente',
+    'dl.dsp_hw.t05': 'INVALID_DSP: iteraciones CORDIC fuera de rango 1..16',
+    'dl.dsp_hw.t06': 'INVALID_DSP: comparadores debe ser una secuencia de 0/1',
+    'dl.dsp_hw.t07': 'INVALID_DSP: parámetros SAR fuera de rango',
+    'dl.dsp_hw.t08': 'INVALID_DSP: parámetros UART inválidos',
+    'dl.dsp_hw.t09': 'INVALID_DSP: longitud o bits de trama UART inválidos',
+    'dl.dsp_hw.t10': 'INVALID_DSP: bits SPI debe estar entre 1 y 16',
+    'dl.dsp_hw.t11': 'INVALID_DSP: dirección (7 bits) o dato (8 bits) I2C fuera de rango',
+    'dl.dsp_hw.t12': 'INVALID_DSP: pesos y x_ventana deben tener igual longitud > 0',
+}
+registrar(TEXTOS)
+
+
 # Tabla exacta de atan(2^-i) en radianes para i = 0..15 (precisión 20 decimales)
 _ATAN_TABLA: tuple[Decimal, ...] = (
     Decimal("0.78539816339744830962"),  # atan(1)
@@ -96,7 +115,7 @@ class DecodificacionUART:
 def sqnr_teorico_db(bits: int) -> Decimal:
     """``SQNR ≈ 6,02·N + 1,76 dB`` para cuantizador uniforme de ``N`` bits."""
     if bits < 1:
-        raise ValidationError("INVALID_DSP: bits debe ser >= 1")
+        raise ValidationError(_m("dl.dsp_hw.t01"))
     return Decimal("6.02") * Decimal(bits) + Decimal("1.76")
 
 
@@ -110,7 +129,7 @@ def cuantizar_qmn(
 ) -> ValorQmn:
     """Cuantiza ``valor`` en complemento a 2 formato ``Qm.n`` (1 bit signo + m-1 enteros + n frac)."""
     if m < 1 or n < 0 or m + n > 32:
-        raise ValidationError("INVALID_DSP: formato Qm.n inválido")
+        raise ValidationError(_m("dl.dsp_hw.t02"))
     v = Decimal(str(valor))
     escala = Decimal(1 << n)
     q_raw = v * escala
@@ -139,9 +158,9 @@ def fir_hardware(
 ) -> tuple[tuple[Decimal, ...], tuple[Decimal, ...]]:
     """Simula un filtro FIR en ``Qm.n`` (directa o transpuesta) y devuelve ``(salida_hw, ref_exacta)``."""
     if estructura not in ("directa", "transpuesta"):
-        raise ValidationError("INVALID_DSP: estructura debe ser 'directa' o 'transpuesta'")
+        raise ValidationError(_m("dl.dsp_hw.t03"))
     if not coeficientes:
-        raise ValidationError("INVALID_DSP: se requiere al menos un coeficiente")
+        raise ValidationError(_m("dl.dsp_hw.t04"))
     xs = [Decimal(str(x)) for x in entrada]
     hs = [Decimal(str(h)) for h in coeficientes]
     hs_q = [cuantizar_qmn(h, m, n).valor for h in hs]
@@ -195,7 +214,7 @@ def cordic_rotacion(
 ) -> ResultadoCORDIC:
     """CORDIC en modo rotación (``z → 0``): gira ``(x0, y0)`` un ángulo ``angulo_rad``."""
     if not (1 <= iteraciones <= len(_ATAN_TABLA)):
-        raise ValidationError("INVALID_DSP: iteraciones CORDIC fuera de rango 1..16")
+        raise ValidationError(_m("dl.dsp_hw.t05"))
     k_g = _ganancia_cordic(iteraciones)
     x = Decimal(str(x0)) / k_g
     y = Decimal(str(y0)) / k_g
@@ -220,7 +239,7 @@ def cordic_vectorial(
 ) -> ResultadoCORDIC:
     """CORDIC en modo vectorial (``y → 0``): calcula módulo ``x_final`` y ángulo ``z_final``."""
     if not (1 <= iteraciones <= len(_ATAN_TABLA)):
-        raise ValidationError("INVALID_DSP: iteraciones CORDIC fuera de rango 1..16")
+        raise ValidationError(_m("dl.dsp_hw.t05"))
     k_g = _ganancia_cordic(iteraciones)
     x = Decimal(str(x0))
     y = Decimal(str(y0))
@@ -240,7 +259,7 @@ def cordic_vectorial(
 def codificador_prioridad_flash(comparadores: Sequence[int]) -> int:
     """Codificador de prioridad de un ADC flash (código termómetro → binario)."""
     if not comparadores or any(c not in (0, 1) for c in comparadores):
-        raise ValidationError("INVALID_DSP: comparadores debe ser una secuencia de 0/1")
+        raise ValidationError(_m("dl.dsp_hw.t06"))
     for idx in range(len(comparadores) - 1, -1, -1):
         if comparadores[idx] == 1:
             return idx + 1
@@ -252,7 +271,7 @@ def registro_sar(v_in: Decimal | str, v_ref: Decimal | str, bits: int) -> Result
     vin = Decimal(str(v_in))
     vref = Decimal(str(v_ref))
     if bits < 1 or bits > 16 or vref <= 0 or vin < 0 or vin > vref:
-        raise ValidationError("INVALID_DSP: parámetros SAR fuera de rango")
+        raise ValidationError(_m("dl.dsp_hw.t07"))
     codigo = 0
     ensayos: list[tuple[int, int, Decimal, int]] = []
     denom = Decimal(1 << bits)
@@ -278,7 +297,7 @@ def registro_sar(v_in: Decimal | str, v_ref: Decimal | str, bits: int) -> Result
 def codificar_trama_uart(dato: int, *, paridad: str = "par", bits_stop: int = 1) -> TramaUART:
     """Genera trama UART (start=0, 8 bits LSB primero, paridad opcional, stop=1)."""
     if not (0 <= dato <= 255) or paridad not in ("ninguna", "par", "impar") or bits_stop not in (1, 2):
-        raise ValidationError("INVALID_DSP: parámetros UART inválidos")
+        raise ValidationError(_m("dl.dsp_hw.t08"))
     datos_bits = [(dato >> i) & 1 for i in range(8)]
     trama = [0] + datos_bits
     if paridad != "ninguna":
@@ -293,7 +312,7 @@ def decodificar_trama_uart(bits: Sequence[int], *, paridad: str = "par", bits_st
     """Decodifica una trama UART y señala errores de paridad o de trama (start/stop)."""
     esperado_len = 1 + 8 + (0 if paridad == "ninguna" else 1) + bits_stop
     if len(bits) != esperado_len or any(b not in (0, 1) for b in bits):
-        raise ValidationError("INVALID_DSP: longitud o bits de trama UART inválidos")
+        raise ValidationError(_m("dl.dsp_hw.t09"))
     err_trama = (bits[0] != 0) or any(b != 1 for b in bits[-bits_stop:])
     datos_bits = list(bits[1:9])
     dato = sum(b << i for i, b in enumerate(datos_bits))
@@ -309,7 +328,7 @@ def decodificar_trama_uart(bits: Sequence[int], *, paridad: str = "par", bits_st
 def simular_trama_spi(tx_master: int, tx_slave: int, *, bits: int = 8) -> tuple[int, int]:
     """Intercambio full-duplex SPI MSB primero: devuelve ``(rx_master, rx_slave)``."""
     if bits < 1 or bits > 16:
-        raise ValidationError("INVALID_DSP: bits SPI debe estar entre 1 y 16")
+        raise ValidationError(_m("dl.dsp_hw.t10"))
     rx_m = 0
     rx_s = 0
     for i in range(bits - 1, -1, -1):
@@ -323,7 +342,7 @@ def simular_trama_spi(tx_master: int, tx_slave: int, *, bits: int = 8) -> tuple[
 def construir_trama_i2c(direccion_7b: int, lectura: bool, dato: int, *, ack_dir: bool = True, ack_dato: bool = True) -> tuple[str, ...]:
     """Construye la secuencia simbólica de una transacción I2C (START, DIR, R/W, ACK, DATO, ACK, STOP)."""
     if not (0 <= direccion_7b <= 127) or not (0 <= dato <= 255):
-        raise ValidationError("INVALID_DSP: dirección (7 bits) o dato (8 bits) I2C fuera de rango")
+        raise ValidationError(_m("dl.dsp_hw.t11"))
     return (
         "START",
         f"ADDR=0x{direccion_7b:02X}",
@@ -345,7 +364,7 @@ def paso_lms_hw(
 ) -> tuple[Decimal, Decimal, tuple[Decimal, ...]]:
     """Un ciclo MAC hardware de LMS en coma fija ``Qm.n``: devuelve ``(y, error, nuevos_pesos)``."""
     if len(pesos) != len(x_ventana) or not pesos:
-        raise ValidationError("INVALID_DSP: pesos y x_ventana deben tener igual longitud > 0")
+        raise ValidationError(_m("dl.dsp_hw.t12"))
     ws = [cuantizar_qmn(w, m, n).valor for w in pesos]
     xs = [cuantizar_qmn(x, m, n).valor for x in x_ventana]
     d = cuantizar_qmn(deseado, m, n).valor

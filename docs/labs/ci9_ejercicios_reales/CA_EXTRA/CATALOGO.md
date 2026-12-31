@@ -2,7 +2,7 @@
 
 Fecha: 2026-12-07 · Colección: CA_EXTRA (PLL, convertidores, ruido y estabilidad) · Subagente del proyecto AcademicCore (Circuits).
 
-Fuentes, todas en `C:\Users\dmart\.local\share\opencode\files\docs\ejercicios_DE_CA_pdf\CA_EXTRA`:
+Fuentes, todas en `~\.local\share\opencode\files\docs\ejercicios_DE_CA_pdf\CA_EXTRA`:
 
 | Documento | Contenido | Solución oficial |
 |---|---|---|

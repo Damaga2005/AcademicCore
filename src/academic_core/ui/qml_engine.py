@@ -198,7 +198,7 @@ class EngineBridge(_Saved):
 
     @Property("QVariantList", notify=changed)
     def saved(self) -> list[dict]:
-        return [{"id": n, "text": f"#{n} · {type(x).__name__}", "from": E.name_of(t)} for n, (t, x) in self._kept.items()]
+        return [{"id": n, "text": f"#{n} · " + getattr(type(x), "__name__", "objeto"), "from": E.name_of(t)} for n, (t, x) in self._kept.items()]
 
     @Property("QVariantList", notify=changed)
     def missing(self) -> list[dict]:

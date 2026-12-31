@@ -52,7 +52,7 @@ _AUTO = {"trace", "traza", "tr", "log"}
 
 
 def _first(doc: str | None) -> str:
-    text = re.sub(r"\s+", " ", (doc or "").strip().split("\n\n")[0]).replace("``", "").strip()
+    text = re.sub(r"\s+", " ", inspect.cleandoc(doc or "").split("\n\n")[0]).replace("``", "").strip()
     return text if len(text) <= 240 else text[:237].rsplit(" ", 1)[0] + "…"
 
 
@@ -196,7 +196,17 @@ def scan() -> tuple[dict, dict]:
             out["study"].append(full)
             continue
         items = []
-        for name, thing in sorted(vars(module).items(), key=lambda p: getattr(p[1], "__code__", None) and p[1].__code__.co_firstlineno or 0):
+        def _sort_key(p: tuple[str, object]) -> tuple[int, str]:
+            obj = p[1]
+            if callable(obj) and not isinstance(obj, type):
+                try:
+                    obj = inspect.unwrap(obj)
+                except Exception:
+                    pass
+            code = getattr(obj, "__code__", None)
+            return (code.co_firstlineno if code is not None else 0, p[0])
+
+        for name, thing in sorted(vars(module).items(), key=_sort_key):
             if name.startswith("_") or getattr(thing, "__module__", None) != full:
                 continue
             where = f"{full}:{name}"
@@ -421,8 +431,19 @@ def main() -> int:
     print(f"{len(index)} módulos; funciones {count['f']}, objetos {count['o']}, acciones {count['a']}, datos de un objeto {count['p']}")
     print("fuera: " + "; ".join(f"{len(v)} {EXCLUDED[k]}" for k, v in out.items()))
     if "--check" in sys.argv:
-        same = json.loads(OUT.read_text(encoding="utf-8"))["modules"] == json.loads(json.dumps(index))
-        print("al día" if same else "el índice no es el del código: ejecuta python tools/engine_index.py")
+        disk = json.loads(OUT.read_text(encoding="utf-8"))["modules"]
+        cur = json.loads(json.dumps(index))
+        same = disk == cur
+        if not same:
+            diffs = []
+            for k in sorted(set(disk) | set(cur)):
+                if disk.get(k) != cur.get(k):
+                    diffs.append(k)
+                    if len(diffs) >= 5:
+                        break
+            print(f"el índice no es el del código (difiere en {diffs}): ejecuta python tools/engine_index.py")
+        else:
+            print("al día")
         return 0 if same else 1
     sample = examples(index) if "--quick" not in sys.argv else json.loads(OUT.read_text(encoding="utf-8"))["examples"] if OUT.exists() else {}
     OUT.write_text(dump(index, sample), encoding="utf-8")

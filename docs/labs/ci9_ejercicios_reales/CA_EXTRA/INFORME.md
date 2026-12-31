@@ -1,6 +1,6 @@
 # Informe · CA_EXTRA · PLL, convertidores, ruido y estabilidad
 
-Fecha: 2026-12-07 · Colección: CA_EXTRA · Fuentes en `C:\Users\dmart\.local\share\opencode\files\docs\ejercicios_DE_CA_pdf\CA_EXTRA` · Detalle caso por caso en `CATALOGO.md`.
+Fecha: 2026-12-07 · Colección: CA_EXTRA · Fuentes en `~\.local\share\opencode\files\docs\ejercicios_DE_CA_pdf\CA_EXTRA` · Detalle caso por caso en `CATALOGO.md`.
 
 ## Recuento
 

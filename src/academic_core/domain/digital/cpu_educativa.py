@@ -18,6 +18,17 @@ from dataclasses import dataclass
 
 from academic_core.errors import ValidationError
 
+from academic_core.domain.digital.mensajes import m as _m, registrar
+
+TEXTOS = {
+    'dl.cpu_edu.t01': 'INVALID_CPU: registro inválido: {p0}',
+    'dl.cpu_edu.t02': 'INVALID_CPU: inmediato fuera de 0..255: {p0}',
+    'dl.cpu_edu.t03': 'INVALID_CPU: instrucción desconocida: {p0}',
+    'dl.cpu_edu.t04': 'INVALID_CPU: valor o n_bytes fuera de rango',
+}
+registrar(TEXTOS)
+
+
 OPCODES: dict[str, int] = {
     "NOP": 0x0,
     "LDI": 0x1,   # Rd = imm8
@@ -44,7 +55,7 @@ _CON_RS = {"LDX": 2, "STX": 3, "MOV": 4}   # opcode F, en imm8
 def _reg_num(tok: str) -> int:
     t = tok.strip().upper()
     if t not in ("R0", "R1", "R2", "R3"):
-        raise ValidationError(f"INVALID_CPU: registro inválido: {tok!r}")
+        raise ValidationError(_m("dl.cpu_edu.t01", p0=repr(tok)))
     return int(t[1])
 
 
@@ -54,7 +65,7 @@ def _imm8(tok: str, etiquetas: Mapping[str, int]) -> int:
         return etiquetas[t]
     val = int(t, 0)
     if not (0 <= val <= 255):
-        raise ValidationError(f"INVALID_CPU: inmediato fuera de 0..255: {tok!r}")
+        raise ValidationError(_m("dl.cpu_edu.t02", p0=repr(tok)))
     return val
 
 
@@ -88,7 +99,7 @@ def ensamblar(codigo: str) -> tuple[int, ...]:
             palabras.append(OPCODES["HALT"] << 12 | _reg_num(partes[1]) << 10 | _reg_num(partes[2]) << 8 | _CON_RS[mnem])
             continue
         if mnem not in OPCODES:
-            raise ValidationError(f"INVALID_CPU: instrucción desconocida: {mnem!r}")
+            raise ValidationError(_m("dl.cpu_edu.t03", p0=repr(mnem)))
         op = OPCODES[mnem]
         rd = rs = imm = 0
         if mnem in ("NOP", "HALT"):
@@ -354,7 +365,7 @@ def interpretar_isa_referencia(
 def visualizar_endianness(valor: int, n_bytes: int = 4) -> tuple[tuple[int, ...], tuple[int, ...]]:
     """Devuelve ``(big_endian, little_endian)`` como tuplas de bytes."""
     if n_bytes < 1 or n_bytes > 8 or valor < 0 or valor >= (1 << (8 * n_bytes)):
-        raise ValidationError("INVALID_CPU: valor o n_bytes fuera de rango")
+        raise ValidationError(_m("dl.cpu_edu.t04"))
     be = tuple(valor.to_bytes(n_bytes, "big"))
     le = tuple(valor.to_bytes(n_bytes, "little"))
     return be, le

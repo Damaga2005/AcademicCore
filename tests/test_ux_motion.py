@@ -35,10 +35,11 @@ def test_reduced_motion_removes_every_animation(qtbot, monkeypatch):
 def test_fade_in_is_one_shot_and_cleans_up(qtbot, motion_on):
     w = QWidget()
     qtbot.addWidget(w)
+    w.show()
     anim = motion.fade_in(w)
     assert anim is not None and anim.duration() == motion.SLOW and anim.loopCount() == 1
     assert w.graphicsEffect() is not None
-    qtbot.waitUntil(lambda: w.graphicsEffect() is None, timeout=2000)  # no idle effect left behind
+    qtbot.waitUntil(lambda: w.graphicsEffect() is None, timeout=5000)  # no idle effect left behind
 
 
 def test_status_pill_flashes_only_when_the_state_changes(qtbot, motion_on):

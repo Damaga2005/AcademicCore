@@ -32,6 +32,7 @@ PARTS = [{"name": "ngspice", "note": "Comprobar", "found": False, "state": "No e
 def own_look(monkeypatch):
     monkeypatch.setattr(theme, "ORG", f"AcademicCore-prueba-{uuid.uuid4().hex}")
     monkeypatch.setattr(components, "found", lambda _core: PARTS)
+    monkeypatch.setattr(motion, "_os_reduced_motion", lambda: False)
     yield
     QSettings(theme.ORG, theme.APP).clear()
     qml_base.apply_theme()
@@ -43,8 +44,11 @@ def bridge(qapp, core):  # noqa: F811
 
 
 def _wait():
+    from PySide6.QtCore import QCoreApplication
     QThreadPool.globalInstance().waitForDone(20000)
-    QTest.qWait(50)
+    QCoreApplication.processEvents()
+    QTest.qWait(120)
+    QCoreApplication.processEvents()
 
 
 # -- puente ----------------------------------------------------------------------------------------

@@ -256,6 +256,14 @@ def test_propagacion_de_nan_en_single_como_numpy_float32():
     rnd = random.Random(62)
     f32 = np.float32
     ufs = {"+": np.add, "-": np.subtract, "*": np.multiply, "/": np.divide}
+    # Sonda igual que _orden_de_cpython: en Windows/AVX, NumPy puede evaluar a+b o a*b como b+a
+    qa, qb = 0x7FC00AAA, 0x7FC00BBB
+    xa = np.array([qa], dtype=np.uint32).view(f32)
+    xb = np.array([qb], dtype=np.uint32).view(f32)
+    en_orden_f32 = {}
+    for o, uf in ufs.items():
+        with np.errstate(all="ignore"):
+            en_orden_f32[o] = int(uf(xa, xb).view(np.uint32)[0]) == qa
     for _ in range(1500):
         def pat():
             if rnd.random() < 0.5:
@@ -266,7 +274,8 @@ def test_propagacion_de_nan_en_single_como_numpy_float32():
         for o, uf in ufs.items():
             with np.errstate(all="ignore"):
                 hw = int(uf(a, b).view(np.uint32)[0])
-            r = I.operacion(f"0x{pa:08X}", f"0x{pb:08X}", o, "single", nan_defecto=PERFIL[1],
+            oa, ob = (pa, pb) if en_orden_f32[o] else (pb, pa)
+            r = I.operacion(f"0x{oa:08X}", f"0x{ob:08X}", o, "single", nan_defecto=PERFIL[1],
                             nan_prioridad=PERFIL[0])
             assert r.datos["patron"] == hw, (_MAQ, o, hex(pa), hex(pb), hex(hw))
 

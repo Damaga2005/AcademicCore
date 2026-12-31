@@ -15,6 +15,10 @@ from academic_core.application import logic_calcs as LC
 from academic_core.application import logic_table as LT
 from academic_core.application import statement_logic as SL
 from academic_core.application.deductive_chain import Law, deduce
+from academic_core.application.exam_laws_advanced import DIGITAL_LAWS_ADVANCED
+from academic_core.application.exam_laws_extended import DIGITAL_LAWS_EXTENDED
+from academic_core.application.exam_laws_info_comm_comp import INFO_COMM_COMP_LAWS
+from academic_core.application.exam_laws_wave2 import MIXED_LAWS_WAVE2
 from academic_core.application.exam_solver import (
     ExamPartResult,
     ExamQuantity,
@@ -43,7 +47,7 @@ _TIMING_LAWS: tuple[Law, ...] = (
         lambda s: float(2 ** int(round(s["n_addr"]))) if 1 <= s["n_addr"] <= 48 else None),
     Law("mem_bytes", "Capacidad de memoria en bytes", ("n_words", "n_data"), "cap_bytes", "Capacidad", "B", "Cap = (2^n_dir · n_datos) / 8",
         lambda s: s["n_words"] * s["n_data"] / 8.0 if s["n_data"] > 0 else None),
-)
+) + DIGITAL_LAWS_EXTENDED + DIGITAL_LAWS_ADVANCED + INFO_COMM_COMP_LAWS[10:17] + tuple(l for l in MIXED_LAWS_WAVE2 if l.id in ("amdahl", "adc_lsb", "hamming_r"))
 _CLK_MHZ_RE = re.compile(r"(\d+(?:[.,]\d+)?)\s*([GM])Hz\b", re.I)
 _GATE_NS_RE = re.compile(r"(?:puertas?\s+de\s+retardo|retardo\s+por\s+(?:puerta|nivel)|t_?gate\s*=)\s*(\d+(?:[.,]\d+)?)\s*(ps|ns)", re.I)
 
@@ -109,7 +113,113 @@ def _extract_times_ns(text: str) -> dict[str, float]:
     if gm := _GATE_NS_RE.search(text):
         val = float(gm[1].replace(",", "."))
         out["t_gate"] = val * 1e-3 if gm[2].lower() == "ps" else val
+    # Parámetros de memoria, Amdahl, ADC/DAC y Hamming desde texto libre
+    if m := re.search(r"(\d+)\s*palabras?", text, re.I):
+        out["N_words"] = float(m[1])
+    if m := re.search(r"de\s+(\d{1,2})\s*bits?\b", text, re.I):
+        out["word_bits"] = float(m[1])
+        out["N_bits"] = float(m[1])
+    if m := re.search(r"(\d+(?:[.,]\d+)?)\s*%\s*paralel", text, re.I):
+        out["p_par"] = float(m[1].replace(",", ".")) / 100.0
+    if m := re.search(r"(\d+)\s*n[uú]cleos?", text, re.I):
+        out["N_cores"] = float(m[1])
+    if m := re.search(r"V_?ref\s*=\s*(\d+(?:[.,]\d+)?)\s*V?", text, re.I):
+        out["V_ref"] = float(m[1].replace(",", "."))
+    if m := re.search(r"(\d+)\s*bits?\s+de\s+datos", text, re.I):
+        out["m_data"] = float(m[1])
+    if m := re.search(r"f_?max\s*=\s*(\d+(?:[.,]\d+)?)\s*MHz\b", text, re.I):
+        out["f_max_MHz"] = float(m[1].replace(",", "."))
+    if m := re.search(r"T_?min\s*=\s*(\d+(?:[.,]\d+)?)\s*ns\b", text, re.I):
+        out["T_min"] = float(m[1].replace(",", "."))
+    # Caché, paginación, CDC y potencia CMOS
+    if m := re.search(r"cach[eé]\s+de\s+(\d+)\s*(KiB|KB|MiB|MB|B)\b", text, re.I):
+        sc = {"b": 1.0, "kb": 1024.0, "kib": 1024.0, "mb": 1048576.0, "mib": 1048576.0}[m[2].lower()]
+        out["cache_bytes"] = float(m[1]) * sc
+    if m := re.search(r"bloques?\s+de\s+(\d+)\s*B\b", text, re.I):
+        out["block_bytes"] = float(m[1])
+    if m := re.search(r"asociatividad\s*(?:de|=)?\s*(\d+)|(\d+)[-\s]?v[ií]as", text, re.I):
+        out["assoc"] = float(m[1] or m[2])
+    if m := re.search(r"direcciones?\s+(?:f[ií]sicas?\s+)?de\s+(\d+)\s*bits?", text, re.I):
+        out["addr_total_bits"] = float(m[1])
+    if m := re.search(r"direcciones?\s+virtuales?\s+de\s+(\d+)\s*bits?", text, re.I):
+        out["vaddr_bits"] = float(m[1])
+    if m := re.search(r"p[aá]ginas?\s+de\s+(\d+)\s*(KiB|KB|B)\b", text, re.I):
+        sc = {"b": 1.0, "kb": 1024.0, "kib": 1024.0}[m[2].lower()]
+        out["page_bytes"] = float(m[1]) * sc
+    if m := re.search(r"t_?hit\s*=\s*(\d+(?:[.,]\d+)?)", text, re.I):
+        out["t_hit"] = float(m[1].replace(",", "."))
+    if m := re.search(r"(?:tasa\s+de\s+fallos?|miss_?rate)\s*(?:de|=)?\s*(\d+(?:[.,]\d+)?)\s*(%?)", text, re.I):
+        v = float(m[1].replace(",", "."))
+        out["miss_rate"] = v / 100.0 if m[2] == "%" else v
+    if m := re.search(r"(?:penalizaci[oó]n|miss_?penalty)\s*(?:de|=)?\s*(\d+(?:[.,]\d+)?)", text, re.I):
+        out["miss_penalty"] = float(m[1].replace(",", "."))
+    if m := re.search(r"(?:α|alpha)\s*=\s*(\d+(?:[.,]\d+)?)", text, re.I):
+        out["alpha_sw"] = float(m[1].replace(",", "."))
+    if m := re.search(r"C_?L\s*=\s*(\d+(?:[.,]\d+)?)\s*([pnuµμm]?)F\b", text, re.I):
+        sc = {"": 1.0, "m": 1e-3, "u": 1e-6, "µ": 1e-6, "μ": 1e-6, "n": 1e-9, "p": 1e-12}[m[2]]
+        out["C_load_F"] = float(m[1].replace(",", ".")) * sc
+    if m := re.search(r"V_?DD\s*=\s*(\d+(?:[.,]\d+)?)\s*V\b", text, re.I):
+        out["V_dd"] = float(m[1].replace(",", "."))
+    if m := re.search(r"I_?leak\s*=\s*(\d+(?:[.,]\d+)?)\s*([nuµμm]?)A\b", text, re.I):
+        sc = {"": 1.0, "m": 1e-3, "u": 1e-6, "µ": 1e-6, "μ": 1e-6, "n": 1e-9}[m[2]]
+        out["I_leak_A"] = float(m[1].replace(",", ".")) * sc
+    if "f_clk_mhz" in out:
+        out["f_clk_hz"] = out["f_clk_mhz"] * 1e6
     return out
+
+
+def _solve_digital_deductive_part(asks: str, ctx: dict[str, float], label: str, inherited: tuple[str, ...]) -> ExamPartResult | None:
+    low = asks.lower()
+    targets: list[str] = []
+    if re.search(r"bits?\s+de\s+direcci[oó]n|n_?addr", low):
+        targets.append("addr_bits")
+    if re.search(r"capacidad.*kib|\bkib\b", low):
+        targets.append("mem_KiB")
+    if re.search(r"amdahl|aceleraci[oó]n|speedup", low):
+        targets.append("S_amdahl")
+    if re.search(r"\blsb\b|resoluci[oó]n.*(?:adc|dac)", low):
+        targets.append("LSB_V")
+    if re.search(r"hamming|bits?\s+de\s+paridad", low):
+        targets.append("r_hamming")
+    if re.search(r"\btag\b|etiqueta", low):
+        targets.append("tag_bits")
+    if re.search(r"bits?\s+de\s+[ií]ndice|\bindex\b", low):
+        targets.append("index_bits")
+    if re.search(r"bits?\s+de\s+offset|desplazamiento\s+de\s+bloque", low):
+        targets.append("offset_bits")
+    if re.search(r"\bamat\b|tiempo\s+medio\s+de\s+acceso", low):
+        targets.append("AMAT")
+    if re.search(r"\bvpn\b|p[aá]gina\s+virtual", low):
+        targets.append("vpn_bits")
+    if re.search(r"entradas?\s+de\s+(?:la\s+)?tabla\s+de\s+p[aá]ginas", low):
+        targets.append("pt_entries")
+    if re.search(r"potencia\s+din[aá]mica", low):
+        targets.append("P_dyn_W")
+    if re.search(r"potencia\s+est[aá]tica", low):
+        targets.append("P_stat_W")
+    if re.search(r"potencia\s+total.*cmos|consumo\s+total", low):
+        targets.append("P_cmos_W")
+    if not targets:
+        if re.search(r"retardo\s+combinacional|t_?comb", low) and "t_comb" not in ctx:
+            targets.append("t_comb")
+        if re.search(r"n[uú]mero\s+de\s+n[uú]cleos|n_?cores", low) and "N_cores" not in ctx:
+            targets.append("N_cores")
+        if re.search(r"tensi[oó]n\s+de\s+referencia|v_?ref", low) and "V_ref" not in ctx:
+            targets.append("V_ref")
+    if not targets:
+        return None
+    src = f"apartado {label})" if label else "motor"
+    ded = deduce(ctx, targets, _TIMING_LAWS, part_source=src)
+    if ded.missing or not ded.steps:
+        return None
+    for q in ded.quantities:
+        if isinstance(q.value, (int, float)):
+            ctx[q.key] = float(q.value)
+    summary = "; ".join(f"{q.label} = {q.formatted()}" for q in ded.quantities if q.key in ded.reached)
+    return ExamPartResult(
+        label=label, asks=asks, solved=True, domain="digital",
+        summary=summary, values=ded.quantities, steps=ded.steps, inherited=inherited,
+    )
 
 
 def _solve_timing_part(asks: str, times: dict[str, float], label: str, inherited: tuple[str, ...]) -> ExamPartResult | None:
@@ -242,6 +352,204 @@ def _solve_boolean_part(asks: str, table: LT.Table, label: str, inherited: tuple
     )
 
 
+_FSM_TRANS_RE = re.compile(
+    r"\b([A-Za-z]\w*)\s*(?:--\s*([01])(?:/([01]))?\s*-->|,\s*([01])\s*->)\s*([A-Za-z]\w*)(?:/([01]))?",
+)
+
+
+def _build_sequence_detector_fsm(pattern: str, overlapping: bool = True) -> tuple[list[str], dict[tuple[str, str], tuple[str, str | None]]]:
+    """Construye el autómata Mealy mínimo exacto para detectar ``pattern`` (con o sin solapamiento)."""
+    n = len(pattern)
+    states = [f"S{i}" for i in range(n)]
+    trans: dict[tuple[str, str], tuple[str, str | None]] = {}
+    for i in range(n):
+        prefix = pattern[:i]
+        for bit in ("0", "1"):
+            cand = prefix + bit
+            if cand == pattern:
+                # Match completo: salida 1; si solapa, ir al mayor sufijo propio que sea prefijo de pattern
+                nxt_len = 0
+                if overlapping:
+                    for k in range(n - 1, 0, -1):
+                        if cand.endswith(pattern[:k]):
+                            nxt_len = k
+                            break
+                trans[(f"S{i}", bit)] = (f"S{nxt_len}", "1")
+            else:
+                nxt_len = 0
+                for k in range(min(len(cand), n - 1), 0, -1):
+                    if cand.endswith(pattern[:k]):
+                        nxt_len = k
+                        break
+                trans[(f"S{i}", bit)] = (f"S{nxt_len}", "0")
+    return states, trans
+
+
+def _minimize_fsm_states(
+    states: list[str], transitions: dict[tuple[str, str], tuple[str, str | None]],
+) -> int:
+    """Minimización exacta por partición de equivalencia de Moore (estados alcanzables y equivalentes)."""
+    reachable: list[str] = []
+    queue = [states[0]]
+    seen = {states[0]}
+    while queue:
+        cur = queue.pop(0)
+        reachable.append(cur)
+        for inp in ("0", "1"):
+            nxt = transitions.get((cur, inp))
+            if nxt and nxt[0] not in seen:
+                seen.add(nxt[0])
+                queue.append(nxt[0])
+    part: dict[str, int] = {}
+    sig_map: dict[tuple, int] = {}
+    for st in reachable:
+        sig = tuple(transitions.get((st, b), ("", None))[1] for b in ("0", "1"))
+        if sig not in sig_map:
+            sig_map[sig] = len(sig_map)
+        part[st] = sig_map[sig]
+    while True:
+        new_part: dict[str, int] = {}
+        new_map: dict[tuple, int] = {}
+        for st in reachable:
+            sig = (part[st],) + tuple(part.get(transitions.get((st, b), ("", None))[0], -1) for b in ("0", "1"))
+            if sig not in new_map:
+                new_map[sig] = len(new_map)
+            new_part[st] = new_map[sig]
+        if len(new_map) == len(sig_map):
+            return len(new_map)
+        part, sig_map = new_part, new_map
+
+
+def _solve_fsm_prose_part(asks: str, full_text: str, label: str, inherited: tuple[str, ...]) -> ExamPartResult | None:
+    """Analiza y simula una máquina de estados finitos (FSM Mealy/Moore) desde transiciones o descripción verbal."""
+    low = asks.lower()
+    full_low = full_text.lower()
+    if not re.search(r"\bfsm\b|m[aá]quina\s+de\s+estados|biestables|secuencia\s+de\s+estados|salida\s+para\s+la\s+entrada|simula|detector\s+de\s+(?:la\s+)?secuencia|contador\s+(?:ascendente|descendente|binario|m[oó]d)|paridad|divisible\s+por|m[uú]ltiplo\s+de", low):
+        return None
+    transitions: dict[tuple[str, str], tuple[str, str | None]] = {}
+    states_order: list[str] = []
+    for m in _FSM_TRANS_RE.finditer(full_text):
+        st_from = m[1]
+        inp = m[2] or m[4]
+        out_bit = m[3] or m[6]
+        st_to = m[5]
+        if st_from not in states_order:
+            states_order.append(st_from)
+        if st_to not in states_order:
+            states_order.append(st_to)
+        transitions[(st_from, inp)] = (st_to, out_bit)
+
+    # Transiciones descritas en prosa española: "en S0 si x=1 pasa a S1 con salida 0"
+    if len(transitions) < 2:
+        prose_re = re.compile(
+            r"(?:en|desde)\s+([A-Za-z]\w*)\s+(?:si\s+x\s*=\s*|con\s+(?:entrada\s+)?x?\s*=?\s*)([01])\s+"
+            r"(?:pasa|va|transita)\s+a\s+([A-Za-z]\w*)(?:\s+con\s+salida\s+([01]))?",
+            re.I,
+        )
+        for pm in prose_re.finditer(full_text):
+            st_from, inp, st_to, out_bit = pm[1], pm[2], pm[3], pm[4]
+            if st_from not in states_order:
+                states_order.append(st_from)
+            if st_to not in states_order:
+                states_order.append(st_to)
+            transitions[(st_from, inp)] = (st_to, out_bit)
+
+    # Síntesis verbal automática cuando no hay transiciones explícitas:
+    if len(transitions) < 2:
+        if det_m := re.search(r"detector\s+de\s+(?:la\s+)?secuencia\s+([01]{2,8})", full_text, re.I):
+            pat = det_m[1]
+            overlapping = not bool(re.search(r"sin\s+solapamiento|no\s+solapad", full_low))
+            states_order, transitions = _build_sequence_detector_fsm(pat, overlapping=overlapping)
+        elif re.search(r"(?:detector|comprobador)\s+de\s+paridad", full_low):
+            odd = bool(re.search(r"impar", full_low))
+            states_order = ["PAR", "IMPAR"]
+            transitions = {
+                ("PAR", "0"): ("PAR", "0" if odd else "1"),
+                ("PAR", "1"): ("IMPAR", "1" if odd else "0"),
+                ("IMPAR", "0"): ("IMPAR", "1" if odd else "0"),
+                ("IMPAR", "1"): ("PAR", "0" if odd else "1"),
+            }
+        elif div_m := re.search(r"(?:m[uú]ltiplo\s+de|divisible\s+(?:por|entre))\s*(\d+)", full_low):
+            k_div = int(div_m[1])
+            if 2 <= k_div <= 16:
+                states_order = [f"R{r}" for r in range(k_div)]
+                for r in range(k_div):
+                    for b in ("0", "1"):
+                        nr = (2 * r + int(b)) % k_div
+                        transitions[(f"R{r}", b)] = (f"R{nr}", "1" if nr == 0 else "0")
+        elif cnt_m := re.search(r"contador\s+(?:(?:ascendente/descendente|up[- /]?down|binario)\s+)?m[oó]d(?:ulo)?\s*[- ]?(\d+)", full_text, re.I):
+            mod_n = int(cnt_m[1])
+            up_down = bool(re.search(r"ascendente/descendente|up[- /]?down", full_low))
+            if 2 <= mod_n <= 64:
+                states_order = [f"S{i}" for i in range(mod_n)]
+                for i in range(mod_n):
+                    transitions[(f"S{i}", "1")] = (f"S{(i + 1) % mod_n}", None)
+                    transitions[(f"S{i}", "0")] = (f"S{(i - 1) % mod_n}" if up_down else f"S{i}", None)
+    if len(transitions) < 2:
+        return None
+
+    n_states = len(states_order)
+    n_ff = max(1, math.ceil(math.log2(n_states)))
+    has_trans_out = any(v[1] is not None for v in transitions.values())
+    fsm_kind = "Mealy" if has_trans_out else "Moore"
+    src = f"apartado {label})" if label else "motor"
+
+    steps: list[ExamStep] = [
+        ExamStep(
+            title=f"Estructura de la FSM ({fsm_kind})",
+            formula="N_FF = ⌈log₂(N_estados)⌉",
+            result=f"{n_states} estados ({', '.join(states_order)}), mínimo {n_ff} biestable(s)",
+            source="cálculo previo" if re.search(r"entrada\s+[01]{2,}|secuencia|simula", low) else src,
+        ),
+    ]
+    qs: list[ExamQuantity] = [
+        ExamQuantity("fsm_states", "Número de estados", float(n_states), source=src),
+        ExamQuantity("fsm_ff", "Biestables mínimos", float(n_ff), "FF", source=src),
+        ExamQuantity("fsm_type", "Tipo de FSM", fsm_kind, source=src),
+    ]
+
+    if seq_m := re.search(r"(?:entrada|secuencia)\s*(?:de\s+bits\s*)?(?:x\s*=\s*)?([01]{2,})", asks, re.I):
+        seq = seq_m[1]
+        cur = states_order[0]
+        trace = [cur]
+        outs: list[str] = []
+        for bit in seq:
+            nxt = transitions.get((cur, bit))
+            if nxt is None:
+                return None
+            cur, ob = nxt
+            trace.append(cur)
+            if ob is not None:
+                outs.append(ob)
+        trace_str = " → ".join(trace)
+        out_str = "".join(outs)
+        steps.append(ExamStep(
+            title=f"Simulación FSM para entrada {seq}",
+            formula=f"Inicio en {states_order[0]}",
+            result=f"Estados: {trace_str}" + (f"; Salida: {out_str}" if out_str else ""),
+            source=src,
+        ))
+        qs.append(ExamQuantity("fsm_trace", "Secuencia de estados", trace_str, source=src))
+        if out_str:
+            qs.append(ExamQuantity("fsm_out", "Secuencia de salida", out_str, source=src))
+
+    if re.search(r"minimiz|equivalen|reduc", low):
+        n_min = _minimize_fsm_states(states_order, transitions)
+        steps.append(ExamStep(
+            title="Minimización exacta de estados (partición de equivalencia)",
+            formula="Refinamiento de clases de equivalencia sobre estados alcanzables",
+            result=f"{n_states} estados → {n_min} estados mínimos",
+            source=src,
+        ))
+        qs.append(ExamQuantity("fsm_min_states", "Estados mínimos", float(n_min), source=src))
+
+    summary = "; ".join(f"{q.label} = {q.formatted()}" for q in qs[-2:] if qs)
+    return ExamPartResult(
+        label=label, asks=asks, solved=True, domain="digital",
+        summary=summary, values=tuple(qs), steps=tuple(steps), inherited=inherited,
+    )
+
+
 def solve_exam_digital(text: str) -> ExamSolution:
     """Resuelve un ejercicio de Lógica digital (uno o varios apartados encadenados) con traza paso a paso."""
     stem, found_parts = split_exam_parts(text)
@@ -259,7 +567,11 @@ def solve_exam_digital(text: str) -> ExamSolution:
         ctx_times.update(_extract_times_ns(p.asks))
         inh = tuple(inherited_notes)
 
-        res = _solve_timing_part(p.asks, ctx_times, p.label, inh)
+        res = (
+            _solve_fsm_prose_part(p.asks, p.text, p.label, inh)
+            or _solve_timing_part(p.asks, ctx_times, p.label, inh)
+            or _solve_digital_deductive_part(p.asks, ctx_times, p.label, inh)
+        )
         if res is None and ctx_table is not None:
             res = _solve_boolean_part(p.asks, ctx_table, p.label, inh)
         if res is None:
