@@ -222,10 +222,19 @@ class NavTree(QFrame):
                 lay.addWidget(item)
         lay.addStretch(1)
         self._content_layout = lay
-        # When the rows do not fit, the 8 px scrollbar takes the right margin, so the active
-        # pill keeps its 208 px instead of losing the scrollbar's width.
-        self.scroll.verticalScrollBar().rangeChanged.connect(
-            lambda _lo, hi: lay.setContentsMargins(8, 12, 0 if hi > 0 else 8, 8))
+        # Keep active pill width at 208 px whether the 8 px scrollbar takes viewport width
+        # (viewport == 216 -> right margin 0) or not (viewport == 224 -> right margin 8).
+        def _sync_nav_margins(*_args) -> None:
+            if self._collapsed:
+                right = 8
+            else:
+                vw = self.scroll.viewport().width()
+                right = max(0, vw - 216) if vw >= 216 else 8
+            lay.setContentsMargins(8, 12, right, 8)
+
+        self._sync_nav_margins = _sync_nav_margins
+        self.scroll.verticalScrollBar().rangeChanged.connect(_sync_nav_margins)
+        self.scroll.viewport().installEventFilter(self)
         self.scroll.setWidget(content)
         outer.addWidget(self.scroll, 1)
         self._guides = _Guides(self, content)
@@ -370,6 +379,8 @@ class NavTree(QFrame):
 
     # -- events -----------------------------------------------------------------------------
     def eventFilter(self, obj, event) -> bool:  # noqa: N802 - Qt override
+        if obj is self.scroll.viewport() and event.type() == QEvent.Type.Resize:
+            self._sync_nav_margins()
         if self._content is not None and obj is self._content and event.type() in (QEvent.Type.Resize, QEvent.Type.LayoutRequest):
             self._guides.setGeometry(self._content.rect())
             self._guides.raise_()
