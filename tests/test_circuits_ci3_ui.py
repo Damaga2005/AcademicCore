@@ -23,9 +23,15 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 @pytest.fixture(autouse=True)
 def _movimiento_sin_reducir(monkeypatch):
     """Estas pruebas miran la animación: sin movimiento reducido aunque otra prueba de la
-    sesión haya dejado `ACORE_REDUCE_MOTION=1` (CI-16 A13: la página atiende a esa variable)."""
+    sesión haya dejado `ACORE_REDUCE_MOTION=1` (CI-16 A13: la página atiende a esa variable)
+    o el runner de Windows Server tenga `SPI_GETCLIENTAREAANIMATION=0`."""
+    from academic_core.ui import motion as _motion
     monkeypatch.delenv("ACORE_REDUCE_MOTION", raising=False)
     monkeypatch.delenv("ACORE_REDUCED_MOTION", raising=False)
+    monkeypatch.setattr(
+        _motion, "reduced_motion",
+        lambda: os.environ.get("ACORE_REDUCE_MOTION") == "1",
+    )
 
 
 # ---------------------------------------------------------------------------
