@@ -52,7 +52,7 @@ _AUTO = {"trace", "traza", "tr", "log"}
 
 
 def _first(doc: str | None) -> str:
-    text = re.sub(r"\s+", " ", (doc or "").strip().split("\n\n")[0]).replace("``", "").strip()
+    text = re.sub(r"\s+", " ", inspect.cleandoc(doc or "").split("\n\n")[0]).replace("``", "").strip()
     return text if len(text) <= 240 else text[:237].rsplit(" ", 1)[0] + "…"
 
 

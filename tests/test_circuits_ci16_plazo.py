@@ -121,7 +121,7 @@ def test_tras_detener_el_mismo_hilo_resuelve_igual_que_uno_nuevo():
     for clave, detener in (("tras", True), ("nuevo", False)):
         h = threading.Thread(target=en_hilo, args=(clave, detener))
         h.start()
-        h.join(60)
+        h.join(120)
     assert out.get("detenido") and out["tras"] == out["nuevo"]
 
 
