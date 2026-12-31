@@ -35,6 +35,7 @@ def test_reduced_motion_removes_every_animation(qtbot, monkeypatch):
 def test_fade_in_is_one_shot_and_cleans_up(qtbot, motion_on):
     w = QWidget()
     qtbot.addWidget(w)
+    w.show()
     anim = motion.fade_in(w)
     assert anim is not None and anim.duration() == motion.SLOW and anim.loopCount() == 1
     assert w.graphicsEffect() is not None

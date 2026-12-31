@@ -196,7 +196,17 @@ def scan() -> tuple[dict, dict]:
             out["study"].append(full)
             continue
         items = []
-        for name, thing in sorted(vars(module).items(), key=lambda p: getattr(p[1], "__code__", None) and p[1].__code__.co_firstlineno or 0):
+        def _sort_key(p: tuple[str, object]) -> tuple[int, str]:
+            obj = p[1]
+            if callable(obj) and not isinstance(obj, type):
+                try:
+                    obj = inspect.unwrap(obj)
+                except Exception:
+                    pass
+            code = getattr(obj, "__code__", None)
+            return (code.co_firstlineno if code is not None else 0, p[0])
+
+        for name, thing in sorted(vars(module).items(), key=_sort_key):
             if name.startswith("_") or getattr(thing, "__module__", None) != full:
                 continue
             where = f"{full}:{name}"
