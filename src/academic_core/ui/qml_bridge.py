@@ -114,8 +114,10 @@ class Bridge(QObject):
 
     @Slot(object)
     def _finished(self, result) -> None:
-        done = self._done
+        done = getattr(self, "_done", None)
         self._release()
+        if done is None:
+            return
         try:
             done(result)
         except Exception as exc:  # frontera con la interfaz, como en el worker

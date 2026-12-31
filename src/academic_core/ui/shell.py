@@ -200,10 +200,12 @@ class NavTree(QFrame):
                 lay.addSpacing(8)
             first = False
             group = _NavButton("nav-group", label, 32)
+            group.setMaximumWidth(RAIL_EXPANDED - 16)
             group.installEventFilter(self)
             subs = []
             for r in sections(area):
                 item = _NavButton("nav-item", r.label, 28)
+                item.setMaximumWidth(RAIL_EXPANDED - 16)
                 item.setCheckable(True)
                 item.clicked.connect(lambda _c=False, rid=r.id: self.route_requested.emit(rid))
                 self._items_group.addButton(item)
