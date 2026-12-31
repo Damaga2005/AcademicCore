@@ -431,15 +431,15 @@ def calc_caida_cable(longitud, seccion, corriente, tension="230 V", material="co
     from academic_core.domain.circuits.units import parse_quantity as _pq
     calc = CALC["CI-CALC-caida-cable"]
     try:
-        L_m = _pq(str(longitud)).to("m").value
+        L_m = _pq(str(longitud)).to_base()
     except Exception:
         L_m = _num(str(longitud), "longitud")
     try:
-        I_a = _pq(str(corriente)).to("A").value
+        I_a = _pq(str(corriente)).to_base()
     except Exception:
         I_a = _num(str(corriente), "corriente")
     try:
-        U_v = _pq(str(tension)).to("V").value
+        U_v = _pq(str(tension)).to_base()
     except Exception:
         U_v = _num(str(tension), "tension")
     S_mm2 = _num(str(seccion).strip().lower().replace("mm2", "").replace("mm²", "").strip(), "seccion")
