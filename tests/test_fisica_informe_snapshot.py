@@ -108,6 +108,9 @@ def test_rendimiento_muestreo_y_auditoria_smoke():
     xs, ys = muestrear(lambda x: x * x, 0.0, 10.0, 10000)
     assert time.perf_counter() - t0 < 2.0
     assert len(xs) == 10000
+    del xs, ys
+    import gc
+    gc.collect()
     t0 = time.perf_counter()
     informe = audita_laboratorio_fisica()
     assert time.perf_counter() - t0 < 30.0  # cota de humo generosa bajo carga (referencia ~1 s en reposo)
