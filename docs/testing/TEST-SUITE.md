@@ -1,6 +1,8 @@
 # Suite global de tests (D5)
 
-> **Pruebas de la app QML (rama `ui/qml-base`).** Son `tests/test_qml_*.py`: abren cada pantalla sin ventana, pulsan y escriben, y fallan con cualquier aviso de QML. Cómo se pasan y se escriben: [`COMO_SE_TRABAJA_QML.md`](../ux/COMO_SE_TRABAJA_QML.md), § 8.
+> **Pruebas de la app QML (integrada en `main`).** Son 90 ficheros `tests/test_qml_*.py`: abren cada pantalla sin ventana, pulsan y escriben, y fallan con cualquier aviso de QML. Cómo se pasan y se escriben: [`COMO_SE_TRABAJA_QML.md`](../ux/COMO_SE_TRABAJA_QML.md), § 8.
+
+> **Última CI completa verificada en verde (2026-12-31):** run [`53019551916`](https://github.com/Damaga2005/AcademicCore/actions/runs/53019551916) sobre `17aae41a` (PR #346 fusionada a `main` en `cc15be9f`): **2 068 ficheros `tests/test_*.py`**, **30/30 checks en verde** (`24` shards `test` en `ubuntu-24.04` y `windows-2025` × Python `3.12`/`3.13` + `perf` en serie en Linux 3.13 + `signals_cert_gate.py`, `4` shards `slow`, `package` y `release`). Excluidos los `external` (`STRATEGY.md`); 2 objetivos `perf` no lineales preexistentes en `test_circuits_ci6_perf.py` quedan en `xfail(strict=False)` sin relajar umbrales.
 
 > Documento canónico de la suite. Infraestructura CI: `docs/testing/CI.md`
 > (D4). Estrategia histórica resumida en `docs/testing/STRATEGY.md`.

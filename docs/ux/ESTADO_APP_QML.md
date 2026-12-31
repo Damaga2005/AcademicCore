@@ -2,27 +2,26 @@
 
 Qué hay hecho, qué falta y en qué punto está la rama. Para saber **cómo** se trabaja, lee [`COMO_SE_TRABAJA_QML.md`](COMO_SE_TRABAJA_QML.md).
 
-Foto del **2026-12-28**, integrada en `main`. Incluye la interfaz QML nativa `ShellView(QQuickView)` con loader minimalista estilo Apple (`ui/startup.py`), barra lateral sin recortes (`Shell.qml`), orden PDF-primero en Biblioteca y Proyectos (`ProjectFiles.qml` agrupado por etiqueta), optimizaciones medidas sobre una base real de 2 628 archivos / 37 asignaturas, OCR local (Tesseract + `spa.traineddata`), 25 reglas formales exactas en Matemáticas, todos los servicios de `application/` expuestos en «Más cálculos» (`1 355` módulos en `engine_index.json`), y segunda lectura local con IA (Ollama) también en Lógica digital y Señales. Los recuentos salen del código, no de la memoria; si el código ha cambiado, manda el código.
+Foto del **2026-12-31**, integrada en `main` (`PR #346` → `cc15be9f`). Incluye la interfaz QML nativa `ShellView(QQuickView)` con loader minimalista estilo Apple (`ui/startup.py`), barra lateral sin recortes (`Shell.qml`), pantalla unificada **«Resolver examen completo»** (`ExamSolver.qml` + `ui/qml_exam_solver.py`, >320 leyes bidireccionales, visión/OCR CPU y exportación LaTeX/PDF/Word), orden PDF-primero en Biblioteca y Proyectos (`ProjectFiles.qml` agrupado por etiqueta), optimizaciones medidas en portadas/calendario/extractor, OCR local (Tesseract + `spa`/`cat`/`eng`), 25 reglas formales exactas en Matemáticas, todos los servicios de `application/` expuestos en «Más cálculos» (`1 355` módulos / `12 518` entradas en `engine_index.json`), y segunda lectura local con IA (Ollama) también en Lógica digital y Señales. Los recuentos salen del código, no de la memoria; si el código ha cambiado, manda el código.
 
 ## 1. Lo primero que hay que saber
 
-1. **La app nueva es ahora el arranque por defecto (`python -m academic_core`)** (`ui/qml_window.py`, en `ShellView(QQuickView)` nativa con Direct3D 11). La ventana antigua (Qt Widgets) sigue disponible como respaldo con `--widgets` (y `--qml` sigue aceptándose). El instalador NSIS (`dist/AcademicCore-1.0.0-Setup.exe`, 330,9 MB, con `numpy`, `PySide6/qml/` y `PySide6.QtQuick3D`) se compiló y pasó smoke test en `offscreen` el 2026-12-27; falta recompilarlo para incluir los cambios del 2026-12-28 y pasar los 89 ficheros `test_qml_*.py` al completo.
+1. **La app nueva es ahora el arranque por defecto (`python -m academic_core`)** (`ui/qml_window.py`, en `ShellView(QQuickView)` nativa con Direct3D 11). La ventana antigua (Qt Widgets) sigue disponible como respaldo con `--widgets` (y `--qml` sigue aceptándose). El instalador NSIS (`AcademicCore-1.0.0-Setup.exe`) se compila y pasa smoke test en `offscreen` automáticamente en el job `release` de CI (verificado en verde el 2026-12-31 en el run `53019551916`, 5 m 40 s).
 2. **El motor es el de siempre.** Las pantallas usan el motor y la base de datos reales. Los números de la maqueta (`docs/ux/maqueta/proto.html`) son de ejemplo y no se han copiado.
-3. **La CI no ha corrido todavía.** Los flujos de GitHub están bloqueados por facturación de la cuenta y los últimos commits llevan `[skip ci]`. Todo lo probado se ha probado en local.
-4. **Ya está fusionada en `main`** (2026-12-26: reaplicación `9910df34` + merge `cf6eef78` + `1c07b6dc` + mejoras de navegación/rendimiento).
-5. **Nada de esto está certificado.** «Hecho» quiere decir: escrito, con pruebas propias que pasan y mirado en pantalla. No quiere decir igual que la maqueta en cada píxel ni correcto en todos los casos.
+3. **CI de GitHub Actions verificada en verde (30/30 checks):** el run [`53019551916`](https://github.com/Damaga2005/AcademicCore/actions/runs/53019551916) (2026-12-31, commit `17aae41a`, fusionado a `main` en `cc15be9f`) pasó los **24 shards `test`** (incluidos los 90 ficheros `tests/test_qml_*.py` en Ubuntu y Windows × Python 3.12/3.13), los **4 shards `slow`**, **`package`** y **`release`**. Los tests `external` siguen excluidos del gate según `docs/testing/STRATEGY.md`.
+4. **Ya está fusionada en `main`** (`cc15be9f`, 2026-12-31).
+5. **Límites honestos:** «hecho y verde en CI» quiere decir probado por las suites automatizadas del repositorio (incluidos los 90 ficheros `test_qml_*.py`), no certifica cobertura universal sobre cualquier enunciado libre o píxel de maqueta.
 6. **Necesita `numpy`**, declarado como dependencia desde el 2026-12-24 por decisión del usuario (cambia la del 2026-11-25). 28 módulos no se importan sin él, entre ellos `ui/qml_nav`; la ventana antigua sí arranca. La lista cerrada está en `test_circuits_ci16_dependencias.py`. Ya se empaqueta junto con `PySide6/qml/` y `QtQuick3D` en el instalador Windows.
 
 ## 2. Tamaño
 
 | Qué | Cuánto |
 |---|---|
-| Ficheros QML (`src/academic_core/ui/qml/`) | 303 |
-| Módulos `ui/qml_*.py` (puentes y dibujo) | 114 |
-| Módulos de `application/` | 383 |
-| Pruebas `tests/test_qml_*.py` | 89 ficheros |
-| Migraciones nuevas | 037 calendario, 038 proyectos, 039 informes, 040 errores, 041 biblioteca, 042 práctica |
-| Diferencia con `main` (`731d46a`) | 195 commits; 1969 ficheros, 277 722 líneas añadidas, 6 451 quitadas (hasta `fc234fe`) |
+| Ficheros QML (`src/academic_core/ui/qml/`) | 305 |
+| Módulos `ui/qml_*.py` (puentes y dibujo) | 117 |
+| Módulos de `application/` | 419 |
+| Pruebas `tests/test_qml_*.py` | 90 ficheros |
+| Migraciones SQL | 42 (`001`–`042`: incluye calendario, proyectos, informes, errores, biblioteca y práctica) |
 
 ## 3. Pantallas
 
