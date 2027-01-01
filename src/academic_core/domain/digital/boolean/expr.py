@@ -19,6 +19,7 @@ si hay un número impar de operandos a 1; XNOR, si es par.
 
 from __future__ import annotations
 
+from functools import lru_cache
 import re
 from collections.abc import Iterable, Mapping
 from functools import lru_cache
@@ -64,6 +65,7 @@ def _bad(msg: str) -> ValidationError:
     return con_detalle(ValidationError(f"INVALID_EXPR: {msg}"), msg)
 
 
+@lru_cache(maxsize=2048)
 def _natural(name: str) -> tuple:
     return tuple((p.isdigit(), int(p) if p.isdigit() else p)
                  for p in re.findall(r"[0-9]+|[^0-9]+", name))
@@ -76,14 +78,27 @@ class BoolExpr:
     RANK = -1
 
     def _finish(self, key: tuple, children: tuple[BoolExpr, ...]) -> None:
-        depth = 1 + max((c.depth for c in children), default=0)
-        size = 1 + sum(c.size for c in children)
+        if children:
+            max_d = 0
+            total_s = 1
+            for c in children:
+                cd = c.depth
+                if cd > max_d:
+                    max_d = cd
+                total_s += c.size
+            depth = 1 + max_d
+            size = total_s
+            h = hash((type(self), tuple(c._hash for c in children)))
+        else:
+            depth = 1
+            size = 1
+            h = hash(key)
         if depth > MAX_EXPR_DEPTH:
             raise _bad(_m("dd.bool.expr.expresion_supera_profundidad_maxima", max_expr_depth=_v(MAX_EXPR_DEPTH)))
         if size > MAX_EXPR_NODES:
             raise _bad(_m("dd.bool.expr.expresion_supera_tamano_maximo", max_expr_nodes=_v(MAX_EXPR_NODES)))
         object.__setattr__(self, "_key", key)
-        object.__setattr__(self, "_hash", hash(key))
+        object.__setattr__(self, "_hash", h)
         object.__setattr__(self, "depth", depth)
         object.__setattr__(self, "size", size)
 
@@ -91,7 +106,9 @@ class BoolExpr:
         raise AttributeError("BoolExpr es inmutable")
 
     def __eq__(self, other):
-        return isinstance(other, BoolExpr) and self._key == other._key
+        if self is other:
+            return True
+        return isinstance(other, BoolExpr) and self._hash == other._hash and self._key == other._key
 
     def __hash__(self):
         return self._hash
@@ -107,39 +124,78 @@ class BoolExpr:
         return f"{type(self).__name__}({to_text(self)!r})"
 
 
+_CONST_CACHE: dict[int, Const] = {}
+_VAR_CACHE: dict[str, Var] = {}
+_NOT_VAR_CACHE: dict[str, Not] = {}
+
+
 class Const(BoolExpr):
     __slots__ = ("value",)
     RANK = 0
 
+    def __new__(cls, value: int):
+        if not isinstance(value, bool) and value in (0, 1):
+            cached = _CONST_CACHE.get(int(value))
+            if cached is not None:
+                return cached
+        return super().__new__(cls)
+
     def __init__(self, value: int):
+        if hasattr(self, "_hash"):
+            return
         if isinstance(value, bool) or value not in (0, 1):
             raise _bad(_m("dd.bool.expr.constante_0_1_no", value=_campo(value, repr)))
-        object.__setattr__(self, "value", int(value))
-        self._finish((self.RANK, int(value)), ())
+        iv = int(value)
+        object.__setattr__(self, "value", iv)
+        self._finish((self.RANK, iv), ())
+        _CONST_CACHE[iv] = self
 
 
 class Var(BoolExpr):
     __slots__ = ("name",)
     RANK = 1
 
+    def __new__(cls, name: str):
+        if isinstance(name, str):
+            cached = _VAR_CACHE.get(name)
+            if cached is not None:
+                return cached
+        return super().__new__(cls)
+
     def __init__(self, name: str):
+        if hasattr(self, "_hash"):
+            return
         if not isinstance(name, str) or not VAR_RE.fullmatch(name):
             raise _bad(_m("dd.bool.expr.nombre_variable_no_valido", name=_campo(name, repr)))
         object.__setattr__(self, "name", name)
         # El último campo coloca ``x'`` (0) justo antes de ``x`` (1): los literales
         # se ordenan por variable y las sumas de minitérminos salen en orden creciente.
         self._finish((self.RANK, _natural(name), name, 1), ())
+        if len(_VAR_CACHE) < 4096:
+            _VAR_CACHE[name] = self
 
 
 class Not(BoolExpr):
     __slots__ = ("arg",)
     RANK = 2
 
+    def __new__(cls, arg: BoolExpr):
+        if type(arg) is Var:
+            cached = _NOT_VAR_CACHE.get(arg.name)
+            if cached is not None:
+                return cached
+        return super().__new__(cls)
+
     def __init__(self, arg: BoolExpr):
+        if hasattr(self, "_hash"):
+            return
         _check(arg)
         object.__setattr__(self, "arg", arg)
-        key = (*arg._key[:3], 0) if type(arg) is Var else (self.RANK, (arg._key,))
+        is_var = type(arg) is Var
+        key = (*arg._key[:3], 0) if is_var else (self.RANK, (arg._key,))
         self._finish(key, (arg,))
+        if is_var and len(_NOT_VAR_CACHE) < 4096:
+            _NOT_VAR_CACHE[arg.name] = self
 
     @property
     def children(self):

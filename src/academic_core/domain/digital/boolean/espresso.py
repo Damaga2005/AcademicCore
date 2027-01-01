@@ -69,14 +69,17 @@ class _Mascaras:
         self.full = (1 << (1 << n)) - 1
         # columna k: filas donde la variable k (MSB primero) vale 1
         self.col = [column_mask(n, k) for k in range(n)]
+        self.ncol = [self.full ^ c for c in self.col]
+        self.bits = [1 << (n - 1 - k) for k in range(n)]
 
     def cubo(self, c: Implicante) -> int:
         m = self.full
-        for k in range(self.n):
-            bit = 1 << (self.n - 1 - k)
-            if c.guiones & bit:
+        cg = c.guiones
+        cv = c.valor
+        for bit, ck, nck in zip(self.bits, self.col, self.ncol):
+            if cg & bit:
                 continue
-            m &= self.col[k] if c.valor & bit else self.full ^ self.col[k]
+            m &= ck if cv & bit else nck
         return m
 
 
@@ -179,7 +182,7 @@ def espresso(n: int, unos: Iterable[int], indiferentes: Iterable[int] = (), *,
                 cv &= ~mejor_bit
                 cg |= mejor_bit
             c = Implicante(n, cv, cg)
-            if out:
+            if out and (cm & cubierto):
                 not_cm = ~cm
                 n_out: list[Implicante] = []
                 n_masks: list[int] = []
