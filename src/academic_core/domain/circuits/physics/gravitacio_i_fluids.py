@@ -574,54 +574,70 @@ def navier_stokes_canal_2d(entrada: dict[str, Any], traza: Trace) -> dict[str, A
             dp[i] -= cp[i] * dp[i + 1]
         return _np.fft.ifft(dp, axis=1).real
     sig = _np.roll(_np.arange(nx), -1)  # columna i+1 (periódico)
-    ant = _np.roll(_np.arange(nx), 1)   # columna i-1
-    def _lap_u(uu):
-        pad = _np.empty((ny + 2, nx))
-        pad[1:-1] = uu
-        pad[0] = 2.0 * uw_bot - uu[0]
-        pad[-1] = 2.0 * uw_top - uu[-1]
-        return ((uu.take(sig, axis=1) - 2.0 * uu + uu.take(ant, axis=1)) / dx ** 2
-                + (pad[2:] - 2.0 * pad[1:-1] + pad[:-2]) / dy ** 2)
-    def _lap_v(vv):
-        out = _np.zeros_like(vv)
-        core = vv[1:ny]
-        out[1:ny] = ((core.take(sig, axis=1) - 2.0 * core + core.take(ant, axis=1)) / dx ** 2
-                     + (vv[2:ny + 1] - 2.0 * core + vv[0:ny - 1]) / dy ** 2)
-        return out
-    def _adv_u(uu, vv):
-        uc_r = 0.5 * (uu + uu.take(sig, axis=1))
-        uc_l = 0.5 * (uu + uu.take(ant, axis=1))
-        d_a = (uc_r ** 2 - uc_l ** 2) / dx
-        u_edge = _np.empty((ny + 1, nx))
-        u_edge[1:ny] = 0.5 * (uu[:-1] + uu[1:])
-        u_edge[0] = uw_bot
-        u_edge[ny] = uw_top
-        v_corner = 0.5 * (vv + vv.take(ant, axis=1))
-        d_b = (u_edge[1:] * v_corner[1:] - u_edge[:-1] * v_corner[:-1]) / dy
-        return -(d_a + d_b)
-    def _adv_v(uu, vv):
-        out = _np.zeros_like(vv)
-        u_corner = _np.empty((ny + 1, nx))
-        u_corner[1:ny] = 0.5 * (uu[:-1] + uu[1:])
-        u_corner[0] = uw_bot
-        u_corner[ny] = uw_top
-        u_corner_r = u_corner.take(sig, axis=1)
-        v_corner_r = 0.5 * (vv + vv.take(sig, axis=1))
-        v_corner_l = 0.5 * (vv + vv.take(ant, axis=1))
-        d1 = (u_corner_r * v_corner_r - u_corner * v_corner_l) / dx
-        v_cent = 0.5 * (vv[1:] + vv[:-1])
-        d2 = _np.zeros_like(vv)
-        d2[1:ny] = (v_cent[1:] ** 2 - v_cent[:-1] ** 2) / dy
-        out[1:ny] = -(d1[1:ny] + d2[1:ny])
-        return out
+    inv_dx = 1.0 / dx
+    inv_dy = 1.0 / dy
+    inv_dx2 = inv_dx * inv_dx
+    inv_dy2 = inv_dy * inv_dy
+    inv_dt = 1.0 / dt
+    pad_u = _np.empty((ny + 2, nx))
+    u_edge = _np.empty((ny + 1, nx))
+    u_edge[0] = uw_bot
+    u_edge[ny] = uw_top
+    u_r = _np.empty((ny, nx))
+    u_l = _np.empty((ny, nx))
+    u_edge_r = _np.empty((ny + 1, nx))
+    v_r = _np.empty((ny + 1, nx))
+    v_l = _np.empty((ny + 1, nx))
+    us = _np.empty((ny, nx))
+    vs = _np.zeros((ny + 1, nx))
+    div_buf = _np.empty((ny, nx))
+    phi_l = _np.empty((ny, nx))
     for _paso in range(pasos):
-        us = u_arr + dt * (_adv_u(u_arr, v_arr) + nu * _lap_u(u_arr) + fx)
-        vs = v_arr.copy()
-        vs[1:ny] = v_arr[1:ny] + dt * (_adv_v(u_arr, v_arr)[1:ny] + nu * _lap_v(v_arr)[1:ny])
-        div = (us.take(sig, axis=1) - us) / dx + (vs[1:] - vs[:-1]) / dy
-        phi = _poisson(div / dt)
-        u_arr = us - dt * ((phi - phi.take(ant, axis=1)) / dx)
-        v_arr[1:ny] = vs[1:ny] - dt * ((phi[1:] - phi[:-1]) / dy)
+        u_r[:, :-1] = u_arr[:, 1:]
+        u_r[:, -1] = u_arr[:, 0]
+        u_l[:, 1:] = u_arr[:, :-1]
+        u_l[:, 0] = u_arr[:, -1]
+        pad_u[1:-1] = u_arr
+        pad_u[0] = 2.0 * uw_bot - u_arr[0]
+        pad_u[-1] = 2.0 * uw_top - u_arr[-1]
+        lap_u = (u_r - 2.0 * u_arr + u_l) * inv_dx2 + (pad_u[2:] - 2.0 * u_arr + pad_u[:-2]) * inv_dy2
+        uc_r = 0.5 * (u_arr + u_r)
+        uc_l = 0.5 * (u_arr + u_l)
+        d_a = (uc_r * uc_r - uc_l * uc_l) * inv_dx
+        if v_arr.any():
+            u_edge[1:ny] = 0.5 * (u_arr[:-1] + u_arr[1:])
+            v_l[:, 1:] = v_arr[:, :-1]
+            v_l[:, 0] = v_arr[:, -1]
+            v_r[:, :-1] = v_arr[:, 1:]
+            v_r[:, -1] = v_arr[:, 0]
+            v_corner_l = 0.5 * (v_arr + v_l)
+            v_corner_r = 0.5 * (v_arr + v_r)
+            d_b = (u_edge[1:] * v_corner_l[1:] - u_edge[:-1] * v_corner_l[:-1]) * inv_dy
+            us[:] = u_arr + dt * (-(d_a + d_b) + nu * lap_u + fx)
+            u_edge_r[:, :-1] = u_edge[:, 1:]
+            u_edge_r[:, -1] = u_edge[:, 0]
+            d1 = (u_edge_r[1:ny] * v_corner_r[1:ny] - u_edge[1:ny] * v_corner_l[1:ny]) * inv_dx
+            v_cent = 0.5 * (v_arr[1:] + v_arr[:-1])
+            d2 = (v_cent[1:] * v_cent[1:] - v_cent[:-1] * v_cent[:-1]) * inv_dy
+            core = v_arr[1:ny]
+            lap_v = ((v_r[1:ny] - 2.0 * core + v_l[1:ny]) * inv_dx2
+                     + (v_arr[2:ny + 1] - 2.0 * core + v_arr[0:ny - 1]) * inv_dy2)
+            vs[1:ny] = core + dt * (-(d1 + d2) + nu * lap_v)
+        else:
+            us[:] = u_arr + dt * (-d_a + nu * lap_u + fx)
+            vs[1:ny] = 0.0
+        div_buf[:, :-1] = (us[:, 1:] - us[:, :-1]) * inv_dx
+        div_buf[:, -1] = (us[:, 0] - us[:, -1]) * inv_dx
+        div_buf += (vs[1:] - vs[:-1]) * inv_dy
+        phi = _poisson(div_buf * inv_dt)
+        if phi is sin_presion:
+            u_arr[:] = us
+            v_arr[1:ny] = vs[1:ny]
+        else:
+            phi_l[:, 1:] = phi[:, :-1]
+            phi_l[:, 0] = phi[:, -1]
+            u_arr[:] = us - (dt * inv_dx) * (phi - phi_l)
+            v_arr[1:ny] = vs[1:ny] - (dt * inv_dy) * (phi[1:] - phi[:-1])
         v_arr[0] = 0.0
         v_arr[ny] = 0.0
     ys_c = ( _np.arange(ny) + 0.5) * dy

@@ -292,28 +292,37 @@ def _calcula(valor: ast.AST) -> bool:
 
 
 @lru_cache(maxsize=None)
+def _arbol_fichero(fichero: str) -> ast.AST:
+    """AST cacheado una sola vez por fichero fuente (compartido por _asignaciones y _de_comprobacion)."""
+    return ast.parse("".join(linecache.getlines(fichero)))
+
+
+@lru_cache(maxsize=None)
 def _asignaciones(fichero: str) -> dict[int, tuple[int, str, ast.AST, bool, bool]]:
     """{línea inicial: (línea final, destino, expresión, parcial, en bucle)} de cada asignación simple.
 
     Va indexado por línea porque se consulta en cada línea que ejecuta el cálculo.
     """
-    arbol = ast.parse("".join(linecache.getlines(fichero)))
-    bucles = [(b.lineno, b.end_lineno or b.lineno) for b in ast.walk(arbol)
-              if isinstance(b, (ast.For, ast.While))]
+    arbol = _arbol_fichero(fichero)
     salida: dict[int, tuple[int, str, ast.AST, bool, bool]] = {}
-    for n in ast.walk(arbol):
+    pila: list[tuple[ast.AST, bool]] = [(arbol, False)]
+    while pila:
+        n, en_bucle = pila.pop()
         if isinstance(n, ast.Assign) and len(n.targets) == 1 and isinstance(n.targets[0], ast.Name):
             destino, valor = n.targets[0].id, n.value
+            if not isinstance(valor, ast.IfExp) and _calcula(valor):
+                acumula = any(isinstance(x, ast.Name) and x.id == destino for x in ast.walk(valor))
+                salida.setdefault(n.lineno, (n.end_lineno or n.lineno, destino, valor, acumula or en_bucle, en_bucle))
         elif isinstance(n, ast.AugAssign) and isinstance(n.target, ast.Name):
             destino = n.target.id
             valor = ast.BinOp(left=ast.Name(id=destino), op=n.op, right=n.value)
-        else:
-            continue
-        if isinstance(valor, ast.IfExp) or not _calcula(valor):
-            continue
-        acumula = any(isinstance(x, ast.Name) and x.id == destino for x in ast.walk(valor))
-        bucle = any(a < n.lineno <= b for a, b in bucles)
-        salida.setdefault(n.lineno, (n.end_lineno or n.lineno, destino, valor, acumula or bucle, bucle))
+            if not isinstance(valor, ast.IfExp) and _calcula(valor):
+                salida.setdefault(n.lineno, (n.end_lineno or n.lineno, destino, valor, True, en_bucle))
+        hijo_bucle = en_bucle or isinstance(n, (ast.For, ast.While))
+        hijos = list(ast.iter_child_nodes(n))
+        for h in reversed(hijos):
+            # En la cabecera del bucle (lineno == n.lineno) aún no está dentro del cuerpo
+            pila.append((h, hijo_bucle and (not isinstance(n, (ast.For, ast.While)) or getattr(h, "lineno", 0) > n.lineno)))
     return salida
 
 
@@ -389,7 +398,7 @@ def _de_comprobacion(fichero: str) -> frozenset[int]:
     dónde sale ``sello``. Lo que no se pueda seguir queda como cálculo.
     """
     lineas: set[int] = set()
-    for f in ast.walk(ast.parse("".join(linecache.getlines(fichero)))):
+    for f in ast.walk(_arbol_fichero(fichero)):
         if not isinstance(f, ast.FunctionDef):
             continue
         salidas = {}
