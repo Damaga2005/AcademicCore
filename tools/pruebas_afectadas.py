@@ -90,6 +90,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--base", default="origin/main")
     ap.add_argument("--lista", action="store_true", help="solo decir qué se ejecutaría")
+    ap.add_argument("--out", default="", help="escribe la lista de tests afectados a un fichero y sale")
     ap.add_argument("--procesos", default="auto", help="con pytest-xdist; 1 = en serie")
     a = ap.parse_args()
     rutas = cambiados(a.base)
@@ -98,6 +99,9 @@ def main() -> int:
     print(f"{len(rutas)} ficheros cambiados desde {a.base}; {len(elegidos)} ficheros de test afectados.")
     for s in sueltos:
         print(f"  AVISO: ningún test nombra {s}: queda sin probar.")
+    if a.out:
+        Path(a.out).write_text("\n".join(elegidos) + ("\n" if elegidos else ""), encoding="utf-8")
+        return 0
     if a.lista:
         print("\n".join(elegidos))
         return 0
