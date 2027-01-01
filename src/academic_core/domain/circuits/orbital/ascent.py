@@ -43,7 +43,10 @@ from academic_core.domain.circuits.math import (
     make_context,
 )
 from academic_core.domain.circuits.math.trig import decimal_pi
-from academic_core.domain.circuits.orbital.rocket import standard_atmosphere
+from academic_core.domain.circuits.orbital.rocket import (
+    _standard_atmosphere_density,
+    standard_atmosphere,
+)
 from academic_core.domain.circuits.orbital.us76_upper import upper_atmosphere
 from academic_core.domain.circuits.orbital.transfers import compare, compare_abs
 
@@ -148,66 +151,80 @@ def _integrate(p: dict, dt: Decimal) -> tuple:
     cda_half = ctx.multiply(Decimal("0.5"), ctx.multiply(p["cd"], p["area"]))
     wind_const = p.get("wind", (Decimal(0), Decimal(0)))
     wind_profile = p.get("wind_profile")
+    no_wind_no_rot = (w == 0 and not wind_profile
+                      and wind_const[0] == 0 and wind_const[1] == 0)
+    zero_d = Decimal(0)
+    one_d = Decimal(1)
+    two_d = Decimal(2)
+    six_d = Decimal(6)
+    c_add, c_sub, c_mul, c_div = ctx.add, ctx.subtract, ctx.multiply, ctx.divide
 
     def unit(x, y):
-        n = decimal_sqrt(ctx.add(ctx.multiply(x, x), ctx.multiply(y, y)))
-        return (ctx.divide(x, n), ctx.divide(y, n), n) if n != 0 else (Decimal(0), Decimal(0), n)
+        n = decimal_sqrt(c_add(c_mul(x, x), c_mul(y, y)), ctx)
+        return (c_div(x, n), c_div(y, n), n) if n != 0 else (zero_d, zero_d, n)
 
     def deriv(t, s, seg):
         x, y, vx, vy = s[0], s[1], s[2], s[3]
         rx, ry, r = unit(x, y)
-        h = ctx.subtract(r, rb)
+        h = c_sub(r, rb)
         if h < 0:
             raise ControlError(ControlStatus.INVALID, "el vehículo cae por debajo del suelo")
-        m = ctx.subtract(seg["m0"], ctx.multiply(seg["mdot"], ctx.subtract(t, seg["t0"])))
-        wind_x, wind_y = _wind_at(wind_profile, wind_const, h)
-        wx, wy = (ctx.subtract(ctx.add(vx, ctx.multiply(w, y)), wind_x),
-                  ctx.subtract(ctx.subtract(vy, ctx.multiply(w, x)), wind_y))  # v_rel
-        qx, qy, vrel = unit(wx, wy)
+        m = c_sub(seg["m0"], c_mul(seg["mdot"], c_sub(t, seg["t0"])))
+        if no_wind_no_rot:
+            qx, qy, vrel = unit(vx, vy)
+            ex, ey, v = qx, qy, vrel
+        else:
+            wind_x, wind_y = _wind_at(wind_profile, wind_const, h)
+            wx, wy = (c_sub(c_add(vx, c_mul(w, y)), wind_x),
+                      c_sub(c_sub(vy, c_mul(w, x)), wind_y))  # v_rel
+            qx, qy, vrel = unit(wx, wy)
+            ex, ey, v = unit(vx, vy)
         if seg["vertical"]:
             ux, uy = rx, ry
         elif "tan0" in seg:
-            frac = ctx.divide(ctx.subtract(t, seg["ts"]), seg["span"])
-            tn = ctx.add(seg["tan0"], ctx.multiply(ctx.subtract(seg["tan1"], seg["tan0"]), frac))
-            cphi = ctx.divide(Decimal(1), decimal_sqrt(ctx.add(Decimal(1), ctx.multiply(tn, tn))))
-            sphi = ctx.multiply(tn, cphi)
+            frac = c_div(c_sub(t, seg["ts"]), seg["span"])
+            tn = c_add(seg["tan0"], c_mul(c_sub(seg["tan1"], seg["tan0"]), frac))
+            cphi = c_div(one_d, decimal_sqrt(c_add(one_d, c_mul(tn, tn)), ctx))
+            sphi = c_mul(tn, cphi)
             # horizontal local hacia el avance (+θ): (−r_y, r_x)
-            ux = ctx.subtract(ctx.multiply(sphi, rx), ctx.multiply(cphi, ry))
-            uy = ctx.add(ctx.multiply(sphi, ry), ctx.multiply(cphi, rx))
+            ux = c_sub(c_mul(sphi, rx), c_mul(cphi, ry))
+            uy = c_add(c_mul(sphi, ry), c_mul(cphi, rx))
         else:
             ux, uy = qx, qy
         if h <= _ATM_TOP:
-            rho = standard_atmosphere(h).density_kg_m3
+            rho = _standard_atmosphere_density(h, ctx)
         elif h <= _UPPER_TOP:
             rho = upper_atmosphere(h).density_kg_m3
         else:
-            rho = Decimal(0)
-        d_m = ctx.divide(ctx.multiply(ctx.multiply(cda_half, rho), ctx.multiply(vrel, vrel)), m)
-        t_m = ctx.divide(seg["thrust"], m)
-        g = ctx.divide(mu, ctx.multiply(r, r))
-        ax = ctx.subtract(ctx.subtract(ctx.multiply(t_m, ux), ctx.multiply(d_m, qx)), ctx.multiply(g, rx))
-        ay = ctx.subtract(ctx.subtract(ctx.multiply(t_m, uy), ctx.multiply(d_m, qy)), ctx.multiply(g, ry))
-        ex, ey, v = unit(vx, vy)
+            rho = zero_d
+        d_m = c_div(c_mul(c_mul(cda_half, rho), c_mul(vrel, vrel)), m) if rho else zero_d
+        t_m = c_div(seg["thrust"], m)
+        g = c_div(mu, c_mul(r, r))
+        ax = c_sub(c_sub(c_mul(t_m, ux), c_mul(d_m, qx)), c_mul(g, rx))
+        ay = c_sub(c_sub(c_mul(t_m, uy), c_mul(d_m, qy)), c_mul(g, ry))
         if v == 0:
             ex, ey = ux, uy
-        dot_uv = ctx.add(ctx.multiply(ux, ex), ctx.multiply(uy, ey))
+        dot_uv = c_add(c_mul(ux, ex), c_mul(uy, ey))
         return (vx, vy, ax, ay,
-                ctx.multiply(g, ctx.add(ctx.multiply(rx, ex), ctx.multiply(ry, ey))),
-                ctx.multiply(d_m, ctx.add(ctx.multiply(qx, ex), ctx.multiply(qy, ey))),
-                ctx.multiply(t_m, ctx.subtract(Decimal(1), dot_uv)),
+                c_mul(g, c_add(c_mul(rx, ex), c_mul(ry, ey))),
+                c_mul(d_m, c_add(c_mul(qx, ex), c_mul(qy, ey))) if d_m else zero_d,
+                c_mul(t_m, c_sub(one_d, dot_uv)),
                 t_m)
 
-    def rk4(t, s, hh, seg):
-        def mix(k, c):
-            return tuple(ctx.add(s[i], ctx.multiply(c, k[i])) for i in range(8))
-        half = hh / 2
+    def rk4(t, s, hh, half, sixth, seg):
         k1 = deriv(t, s, seg)
-        k2 = deriv(ctx.add(t, half), mix(k1, half), seg)
-        k3 = deriv(ctx.add(t, half), mix(k2, half), seg)
-        k4 = deriv(ctx.add(t, hh), mix(k3, hh), seg)
-        sixth = ctx.divide(hh, Decimal(6))
-        return tuple(ctx.add(s[i], ctx.multiply(sixth, ctx.add(ctx.add(k1[i], ctx.multiply(Decimal(2), k2[i])),
-                                                                 ctx.add(ctx.multiply(Decimal(2), k3[i]), k4[i]))))
+        s2 = (c_add(s[0], c_mul(half, k1[0])), c_add(s[1], c_mul(half, k1[1])),
+              c_add(s[2], c_mul(half, k1[2])), c_add(s[3], c_mul(half, k1[3])))
+        t_mid = c_add(t, half)
+        k2 = deriv(t_mid, s2, seg)
+        s3 = (c_add(s[0], c_mul(half, k2[0])), c_add(s[1], c_mul(half, k2[1])),
+              c_add(s[2], c_mul(half, k2[2])), c_add(s[3], c_mul(half, k2[3])))
+        k3 = deriv(t_mid, s3, seg)
+        s4 = (c_add(s[0], c_mul(hh, k3[0])), c_add(s[1], c_mul(hh, k3[1])),
+              c_add(s[2], c_mul(hh, k3[2])), c_add(s[3], c_mul(hh, k3[3])))
+        k4 = deriv(c_add(t, hh), s4, seg)
+        return tuple(c_add(s[i], c_mul(sixth, c_add(c_add(k1[i], c_mul(two_d, k2[i])),
+                                                     c_add(c_mul(two_d, k3[i]), k4[i]))))
                      for i in range(8))
 
     # Estado: x, y, vx, vy, ∫gravedad, ∫arrastre, ∫guiado, ∫T/m. Sitio en (R, 0), velocidad ω×r.
@@ -238,13 +255,16 @@ def _integrate(p: dict, dt: Decimal) -> tuple:
             s = (s[0], s[1], ctx.add(ctx.subtract(nx, ctx.multiply(w, s[1])), wind_x), ctx.add(ctx.add(ny, ctx.multiply(w, s[0])), wind_y)) + s[4:]
             after = decimal_sqrt(ctx.add(ctx.multiply(s[2], s[2]), ctx.multiply(s[3], s[3])))
             kick_jump = ctx.subtract(after, before)  # con rotación el desvío cambia |v| inercial
-        span = ctx.subtract(seg["t1"], t)
+        span = c_sub(seg["t1"], t)
         n = int((span / dt).to_integral_value(rounding="ROUND_CEILING")) if span > 0 else 0
-        for _ in range(n):
-            hh = ctx.divide(span, Decimal(n))
-            s = rk4(t, s, hh, seg)
-            t = ctx.add(t, hh)
-            steps += 1
+        if n:
+            hh = c_div(span, Decimal(n))
+            half = hh / 2
+            sixth = c_div(hh, six_d)
+            for _ in range(n):
+                s = rk4(t, s, hh, half, sixth, seg)
+                t = c_add(t, hh)
+                steps += 1
         t = seg["t1"]
     return s, steps, t, kick_jump
 
