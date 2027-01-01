@@ -677,12 +677,23 @@ def quine_mccluskey(n: int, unos: Iterable[int], indiferentes: Iterable[int] = (
     else:
         candidatos = [tuple(base)]
 
+    expr_cache: dict[Implicante, BoolExpr] = {}
+
+    def _imp_expr(p: Implicante) -> BoolExpr:
+        e = expr_cache.get(p)
+        if e is None:
+            e = p.expr(nombres, forma)
+            expr_cache[p] = e
+        return e
+
     def sol(imps: tuple[Implicante, ...]) -> Solucion:
         imps = tuple(sorted(imps, key=lambda p: (p.minterminos(), p.guiones)))
-        e = or_(*(p.expr(nombres, forma) for p in imps)) if forma == "sop" else \
-            and_(*(p.expr(nombres, forma) for p in imps))
         if not imps:
             e = Const(0) if forma == "sop" else Const(1)
+        elif forma == "sop":
+            e = or_(*(_imp_expr(p) for p in imps))
+        else:
+            e = and_(*(_imp_expr(p) for p in imps))
         dset = sorted({x for x in d for p in imps if p.cubre(x)})
         if forma == "pos":   # en POS un indiferente cubierto por un cero se toma como 0
             dset = sorted(set(d) - set(dset))
@@ -843,14 +854,15 @@ def _cobertura_minima(cols: dict[int, frozenset], base: tuple[Implicante, ...],
             js.append(j)
             filas_n |= col_filas[j] & ~prohibidas
         rs, rc, pr = [], [], []
-        de_col: dict[int, list[int]] = {j: [] for j in js}   # columna → filas (índice local)
+        de_col: list[list[int]] = [[] for _ in range(ncol)]  # columna → filas (índice local)
         while filas_n:
             br = filas_n & -filas_n
             filas_n ^= br
             r = br.bit_length() - 1
             cj = tuple(j for j in fila_cols[r] if (libres >> j) & 1)
+            idx_r = len(rs)
             for j in cj:
-                de_col[j].append(len(rs))
+                de_col[j].append(idx_r)
             rs.append(r)
             rc.append(cj)
             pr.append(peso[r] * S)
@@ -859,11 +871,12 @@ def _cobertura_minima(cols: dict[int, frozenset], base: tuple[Implicante, ...],
         else:                            # arranque: el coste por columna más barato
             u = [-1] * ncol
             for cj, p in zip(rc, pr):
+                l_cj = len(cj)
+                x = p // l_cj
                 for j in cj:
-                    x = p // len(cj)
                     if u[j] < 0 or x < u[j]:
                         u[j] = x
-            u = [max(x, 0) for x in u]
+            u = [x if x > 0 else 0 for x in u]
         ug = u.__getitem__
         # costes reducidos y Σu, al día de forma incremental (DL-13 corte 17): en cada paso
         # solo cambian las filas de las columnas cuyo multiplicador se movió
@@ -871,7 +884,9 @@ def _cobertura_minima(cols: dict[int, frozenset], base: tuple[Implicante, ...],
         su = sum(map(ug, js))
         # subgradiente g_j = 1 − (filas de coste reducido negativo que cubren j), Σ de los
         # costes negativos y ‖g‖², también al día al cruzar una fila el cero
-        g = dict.fromkeys(js, 1)
+        g = [0] * ncol
+        for j in js:
+            g[j] = 1
         neg = 0
         for k, c in enumerate(red):
             if c < 0:
@@ -879,7 +894,8 @@ def _cobertura_minima(cols: dict[int, frozenset], base: tuple[Implicante, ...],
                 for j in rc[k]:
                     g[j] -= 1
         norma = 0
-        for x in g.values():
+        for j in js:
+            x = g[j]
             norma += x * x
         mejor_l: int | None = None
         mejor_u, mejor_red = u, []
@@ -902,10 +918,12 @@ def _cobertura_minima(cols: dict[int, frozenset], base: tuple[Implicante, ...],
                 break                    # u óptimo: la cota es exacta
             num = LAG_PASO * (objetivo - lv)
             den = norma << mitades
-            for j, gj in [(j, gj) for j, gj in g.items() if gj]:
+            pasos_j = [(j, g[j]) for j in js if g[j]]
+            for j, gj in pasos_j:
                 uj = u[j]
                 x = uj + num * gj // den
-                x = max(x, 0)
+                if x < 0:
+                    x = 0
                 dj = x - uj
                 if not dj:
                     continue
