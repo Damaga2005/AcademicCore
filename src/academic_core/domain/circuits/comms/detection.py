@@ -178,17 +178,23 @@ def map_decide(received: object, constellation: Constellation,
         raise _fail(ControlStatus.INVALID, "noise variance > 0 required")
     clean = _check_received(received)
     ctx = make_context()
+    two = Decimal(2)
+    log10e = decimal_log10(decimal_exp(Decimal(1), ctx), ctx)
+    pts_and_bias = [
+        (point.sid, point.coordinate,
+         ctx.multiply(two, ctx.divide(decimal_log10(prior, ctx), log10e)))
+        for point, prior in zip(constellation.points, priors.probabilities)
+    ]
     out: list = []
     for y in clean:
         best = 0
         best_metric: Decimal | None = None
-        for point, prior in zip(constellation.points, priors.probabilities):
-            dist = (y - point.coordinate).squared_modulus()
-            metric = ctx.subtract(ctx.divide(dist, noise_variance),
-                                  ctx.multiply(Decimal(2), _ln_decimal(prior, ctx)))
+        for sid, coord, prior_term in pts_and_bias:
+            dist = (y - coord).squared_modulus()
+            metric = ctx.subtract(ctx.divide(dist, noise_variance), prior_term)
             if best_metric is None or metric < best_metric:
                 best_metric = metric
-                best = point.sid
+                best = sid
         out.append(best)
     return tuple(out)
 

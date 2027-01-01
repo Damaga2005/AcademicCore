@@ -133,18 +133,18 @@ def apply_frequency_offset(symbols: object, offset_hz: object,
         raise _fail(ControlStatus.INVALID, "sample period T > 0 required")
     ctx = make_context()
     two_pi = ctx.multiply(Decimal(2), decimal_pi(ctx))
+    two_pi_df = ctx.multiply(two_pi, offset_hz)
     out: list = []
     for n, z in enumerate(clean):
-        angle = ctx.multiply(ctx.multiply(two_pi, offset_hz),
-                             ctx.multiply(sample_period_s, Decimal(n)))
+        angle = ctx.multiply(two_pi_df, ctx.multiply(sample_period_s, Decimal(n)))
         out.append(z * complex_from_polar(Decimal(1), angle))
     return tuple(out)
 
 
-def _sinc_local(offset: Decimal, ctx) -> Decimal:
+def _sinc_local(offset: Decimal, ctx, pi: Decimal | None = None) -> Decimal:
     if offset == 0:
         return ctx.plus(Decimal(1))
-    arg = ctx.multiply(decimal_pi(ctx), offset)
+    arg = ctx.multiply(decimal_pi(ctx) if pi is None else pi, offset)
     return ctx.divide(decimal_sin(arg, ctx), arg)
 
 
@@ -181,6 +181,11 @@ def timing_shift(samples: object, shift_s: object, sample_period_s: object,
     count = len(vals)
     unit_shift = ctx.divide(shift_s, sample_period_s)
     half = lobes
+    pi = decimal_pi(ctx)
+    weights = [
+        _sinc_local(ctx.subtract(Decimal(d), unit_shift), ctx, pi)
+        for d in range(-half, half + 1)
+    ]
     out: list = []
     for m in range(count):
         lo = max(0, m - half)
@@ -188,8 +193,7 @@ def timing_shift(samples: object, shift_s: object, sample_period_s: object,
         acc_re = Decimal(0)
         acc_im = Decimal(0)
         for n in range(lo, hi + 1):
-            unit = ctx.subtract(ctx.subtract(Decimal(m), Decimal(n)), unit_shift)
-            weight = _sinc_local(unit, ctx)
+            weight = weights[m - n + half]
             acc_re = ctx.add(acc_re, ctx.multiply(vals[n].re, weight))
             acc_im = ctx.add(acc_im, ctx.multiply(vals[n].im, weight))
         out.append(DecimalComplex(acc_re, acc_im))

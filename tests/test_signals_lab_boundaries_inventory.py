@@ -15,11 +15,17 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parents[1]
 
 
+_MOD = None
+
+
 def _mod():
-    spec = importlib.util.spec_from_file_location("signals_lab_boundaries", RAIZ / "tools" / "signals_lab_boundaries.py")
-    m = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(m)
-    return m
+    global _MOD
+    if _MOD is None:
+        spec = importlib.util.spec_from_file_location("signals_lab_boundaries", RAIZ / "tools" / "signals_lab_boundaries.py")
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        _MOD = m
+    return _MOD
 
 
 def test_inventory_has_no_problems():
