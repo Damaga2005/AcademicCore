@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import math
 from fractions import Fraction
+from functools import lru_cache
 
 from academic_core.domain.circuits.mathlab import expresiones_ast
 from academic_core.domain.circuits.mathlab import mvexpr_evaluacion_especiales
@@ -524,7 +525,9 @@ def _pitagoras(e: expresiones_ast.Expr) -> expresiones_ast.Expr:
         e = expresiones_ast.Pow(_pitagoras(e.base), e.exponent)
     elif isinstance(e, expresiones_ast.Root):
         e = expresiones_ast.Root(e.degree, _pitagoras(e.radicand))
-    if not any(isinstance(n, expresiones_ast.Call) and n.name in ("sin", "cos") for n in _nodos(e)):
+    if type(e) is expresiones_ast.Call and e.name in ("sin", "cos"):
+        return e
+    if not any(type(n) is expresiones_ast.Call and n.name in ("sin", "cos") for n in _nodos(e)):
         return e
     largos = sorted(v for v in mvexpr_walk.variables(e) if len(v) > 1)
     if largos:
@@ -562,24 +565,46 @@ def _pitagoras(e: expresiones_ast.Expr) -> expresiones_ast.Expr:
 
 def _nodos(e: expresiones_ast.Expr):
     yield e
-    for campo in ("left", "right", "arg", "base", "exponent", "radicand"):
-        h = getattr(e, campo, None)
-        if isinstance(h, expresiones_ast.Expr):
-            yield from _nodos(h)
-    for a in getattr(e, "args", ()) or ():
-        if isinstance(a, expresiones_ast.Expr):
+    t = type(e)
+    if t is expresiones_ast.Num or t is expresiones_ast.Sym or t is expresiones_ast.Const:
+        return
+    if t is expresiones_ast.Add or t is expresiones_ast.Sub or t is expresiones_ast.Mul or t is expresiones_ast.Div:
+        yield from _nodos(e.left)
+        yield from _nodos(e.right)
+    elif t is expresiones_ast.Neg:
+        yield from _nodos(e.arg)
+    elif t is expresiones_ast.Pow:
+        yield from _nodos(e.base)
+        yield from _nodos(e.exponent)
+    elif t is expresiones_ast.Call:
+        for a in e.args:
             yield from _nodos(a)
+    elif t is expresiones_ast.Root:
+        yield from _nodos(e.radicand)
+    else:
+        for campo in ("left", "right", "arg", "base", "exponent", "radicand"):
+            h = getattr(e, campo, None)
+            if isinstance(h, expresiones_ast.Expr):
+                yield from _nodos(h)
+        for a in getattr(e, "args", ()) or ():
+            if isinstance(a, expresiones_ast.Expr):
+                yield from _nodos(a)
 
 
 # ---------------------------------------------------------------------------
 
 
-def _limpio(e: expresiones_ast.Expr) -> expresiones_ast.Expr:
+_ATOMICOS_MI = (expresiones_ast.Num, expresiones_ast.Sym, expresiones_ast.Const)
+
+
+@lru_cache(maxsize=4096)
+def _limpio_puro(e: expresiones_ast.Expr) -> expresiones_ast.Expr:
     from academic_core.domain.circuits.mathlab import limites_termino_principal as LM
     from academic_core.domain.circuits.mathlab import trig as T
 
     e = _pitagoras(_logexp(e))
-    if len(mvexpr_presentacion.text(e)) <= 260:
+    txt_e = mvexpr_presentacion.text(e)
+    if len(txt_e) <= 260:
         # la simplificación trigonométrica general explora muchas reescrituras: en
         # expresiones grandes (pasos intermedios) se omite; la forma normal de abajo
         # sigue siendo exacta
@@ -588,10 +613,25 @@ def _limpio(e: expresiones_ast.Expr) -> expresiones_ast.Expr:
         except Exception:  # noqa: BLE001 - se queda sin simplificar, sigue siendo exacta
             pass
     e = _canon(_canon_profundo(_raiz_cte(_logexp(e))))
+    txt_e = mvexpr_presentacion.text(e)
     e2 = _canon(_raiz_cte(e))          # (√u)⁴ aparece a menudo solo tras la forma normal
-    if mvexpr_presentacion.text(e2) != mvexpr_presentacion.text(e):
-        e = e2
-    for cand in (_racional(e), _racional(_angulo_doble(e))):
-        if cand is not None and len(mvexpr_presentacion.text(cand)) <= len(mvexpr_presentacion.text(e)):
-            e = cand
+    txt_e2 = mvexpr_presentacion.text(e2)
+    if txt_e2 != txt_e:
+        e, txt_e = e2, txt_e2
+    cand1 = _racional(e)
+    if cand1 is not None:
+        txt_c1 = mvexpr_presentacion.text(cand1)
+        if len(txt_c1) <= len(txt_e):
+            e, txt_e = cand1, txt_c1
+    ad = _angulo_doble(e)
+    if ad != e:
+        cand2 = _racional(ad)
+        if cand2 is not None and len(mvexpr_presentacion.text(cand2)) <= len(txt_e):
+            e = cand2
     return _bonito(e)
+
+
+def _limpio(e: expresiones_ast.Expr) -> expresiones_ast.Expr:
+    if type(e) in _ATOMICOS_MI:
+        return e
+    return _limpio_puro(e)

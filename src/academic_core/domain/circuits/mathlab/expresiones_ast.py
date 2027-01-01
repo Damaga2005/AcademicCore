@@ -40,14 +40,39 @@ class Num(Expr):
     value: Fraction
 
     def __post_init__(self) -> None:
-        if isinstance(self.value, float):
-            object.__setattr__(self, "value", Fraction(self.value))
-        elif isinstance(self.value, int):
-            object.__setattr__(self, "value", Fraction(self.value))
-        elif not isinstance(self.value, Fraction):
+        v = self.value
+        t = type(v)
+        if t is Fraction:
+            return
+        if t is int:
+            object.__setattr__(self, "value", Fraction(v))
+        elif t is float:
+            object.__setattr__(self, "value", Fraction(v))
+        elif isinstance(v, float):
+            object.__setattr__(self, "value", Fraction(v))
+        elif isinstance(v, int):
+            object.__setattr__(self, "value", Fraction(v))
+        elif not isinstance(v, Fraction):
             raise no_rule(
                 f"un número exacto tiene que ser Fraction o int; llegó "
-                f"{type(self.value).__name__}")
+                f"{t.__name__}")
+
+    def __hash__(self) -> int:
+        try:
+            return self._h
+        except AttributeError:
+            v = self.value
+            h = hash((Num, v._numerator, v._denominator))
+            object.__setattr__(self, "_h", h)
+            return h
+
+    def __eq__(self, other: object) -> bool:
+        if self is other:
+            return True
+        if type(other) is not Num:
+            return NotImplemented
+        a, b = self.value, other.value
+        return a._numerator == b._numerator and a._denominator == b._denominator
 
 
 @dataclass(frozen=True)
@@ -56,12 +81,42 @@ class Sym(Expr):
 
     name: str
 
+    def __hash__(self) -> int:
+        try:
+            return self._h
+        except AttributeError:
+            h = hash((Sym, self.name))
+            object.__setattr__(self, "_h", h)
+            return h
+
+    def __eq__(self, other: object) -> bool:
+        if self is other:
+            return True
+        if type(other) is not Sym:
+            return NotImplemented
+        return self.name == other.name
+
 
 @dataclass(frozen=True)
 class Const(Expr):
     """``pi``, ``e`` or ``i`` — exact, never a decimal."""
 
     name: str
+
+    def __hash__(self) -> int:
+        try:
+            return self._h
+        except AttributeError:
+            h = hash((Const, self.name))
+            object.__setattr__(self, "_h", h)
+            return h
+
+    def __eq__(self, other: object) -> bool:
+        if self is other:
+            return True
+        if type(other) is not Const:
+            return NotImplemented
+        return self.name == other.name
 
 
 @dataclass(frozen=True)
@@ -70,11 +125,24 @@ class Add(Expr):
     right: Expr
 
     def __hash__(self) -> int:
-        h = getattr(self, "_h", None)
-        if h is None:
+        try:
+            return self._h
+        except AttributeError:
             h = hash((Add, self.left, self.right))
             object.__setattr__(self, "_h", h)
-        return h
+            return h
+
+    def __eq__(self, other: object) -> bool:
+        if self is other:
+            return True
+        if type(other) is not Add:
+            return NotImplemented
+        try:
+            if self._h != other._h:
+                return False
+        except AttributeError:
+            pass
+        return self.left == other.left and self.right == other.right
 
 
 @dataclass(frozen=True)
@@ -83,11 +151,24 @@ class Sub(Expr):
     right: Expr
 
     def __hash__(self) -> int:
-        h = getattr(self, "_h", None)
-        if h is None:
+        try:
+            return self._h
+        except AttributeError:
             h = hash((Sub, self.left, self.right))
             object.__setattr__(self, "_h", h)
-        return h
+            return h
+
+    def __eq__(self, other: object) -> bool:
+        if self is other:
+            return True
+        if type(other) is not Sub:
+            return NotImplemented
+        try:
+            if self._h != other._h:
+                return False
+        except AttributeError:
+            pass
+        return self.left == other.left and self.right == other.right
 
 
 @dataclass(frozen=True)
@@ -96,11 +177,24 @@ class Mul(Expr):
     right: Expr
 
     def __hash__(self) -> int:
-        h = getattr(self, "_h", None)
-        if h is None:
+        try:
+            return self._h
+        except AttributeError:
             h = hash((Mul, self.left, self.right))
             object.__setattr__(self, "_h", h)
-        return h
+            return h
+
+    def __eq__(self, other: object) -> bool:
+        if self is other:
+            return True
+        if type(other) is not Mul:
+            return NotImplemented
+        try:
+            if self._h != other._h:
+                return False
+        except AttributeError:
+            pass
+        return self.left == other.left and self.right == other.right
 
 
 @dataclass(frozen=True)
@@ -109,11 +203,24 @@ class Div(Expr):
     right: Expr
 
     def __hash__(self) -> int:
-        h = getattr(self, "_h", None)
-        if h is None:
+        try:
+            return self._h
+        except AttributeError:
             h = hash((Div, self.left, self.right))
             object.__setattr__(self, "_h", h)
-        return h
+            return h
+
+    def __eq__(self, other: object) -> bool:
+        if self is other:
+            return True
+        if type(other) is not Div:
+            return NotImplemented
+        try:
+            if self._h != other._h:
+                return False
+        except AttributeError:
+            pass
+        return self.left == other.left and self.right == other.right
 
 
 @dataclass(frozen=True)
@@ -122,11 +229,24 @@ class Pow(Expr):
     exponent: Expr
 
     def __hash__(self) -> int:
-        h = getattr(self, "_h", None)
-        if h is None:
+        try:
+            return self._h
+        except AttributeError:
             h = hash((Pow, self.base, self.exponent))
             object.__setattr__(self, "_h", h)
-        return h
+            return h
+
+    def __eq__(self, other: object) -> bool:
+        if self is other:
+            return True
+        if type(other) is not Pow:
+            return NotImplemented
+        try:
+            if self._h != other._h:
+                return False
+        except AttributeError:
+            pass
+        return self.base == other.base and self.exponent == other.exponent
 
 
 @dataclass(frozen=True)
@@ -134,11 +254,24 @@ class Neg(Expr):
     arg: Expr
 
     def __hash__(self) -> int:
-        h = getattr(self, "_h", None)
-        if h is None:
+        try:
+            return self._h
+        except AttributeError:
             h = hash((Neg, self.arg))
             object.__setattr__(self, "_h", h)
-        return h
+            return h
+
+    def __eq__(self, other: object) -> bool:
+        if self is other:
+            return True
+        if type(other) is not Neg:
+            return NotImplemented
+        try:
+            if self._h != other._h:
+                return False
+        except AttributeError:
+            pass
+        return self.arg == other.arg
 
 
 @dataclass(frozen=True)
@@ -149,11 +282,24 @@ class Call(Expr):
     args: tuple[Expr, ...]
 
     def __hash__(self) -> int:
-        h = getattr(self, "_h", None)
-        if h is None:
+        try:
+            return self._h
+        except AttributeError:
             h = hash((Call, self.name, self.args))
             object.__setattr__(self, "_h", h)
-        return h
+            return h
+
+    def __eq__(self, other: object) -> bool:
+        if self is other:
+            return True
+        if type(other) is not Call:
+            return NotImplemented
+        try:
+            if self._h != other._h:
+                return False
+        except AttributeError:
+            pass
+        return self.name == other.name and self.args == other.args
 
 
 @dataclass(frozen=True)
@@ -164,11 +310,24 @@ class Root(Expr):
     radicand: Expr
 
     def __hash__(self) -> int:
-        h = getattr(self, "_h", None)
-        if h is None:
+        try:
+            return self._h
+        except AttributeError:
             h = hash((Root, self.degree, self.radicand))
             object.__setattr__(self, "_h", h)
-        return h
+            return h
+
+    def __eq__(self, other: object) -> bool:
+        if self is other:
+            return True
+        if type(other) is not Root:
+            return NotImplemented
+        try:
+            if self._h != other._h:
+                return False
+        except AttributeError:
+            pass
+        return self.degree == other.degree and self.radicand == other.radicand
 
 
 @dataclass(frozen=True)

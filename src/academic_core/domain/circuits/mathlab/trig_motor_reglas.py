@@ -750,7 +750,7 @@ def _tiene_trig(e: mx.Expr) -> bool:
 import functools
 
 
-@functools.lru_cache(maxsize=512)
+@functools.lru_cache(maxsize=4096)
 def simplify_ex(expr: mx.Expr, *, max_passes: int = MAX_PASSES) -> Simplificacion:
     """:func:`simplify` plus the families it used, for the step log (§5.2)."""
     if not _tiene_trig(expr) and not _hay_que_visitar(expr):

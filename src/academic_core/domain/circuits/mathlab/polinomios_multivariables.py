@@ -57,6 +57,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from fractions import Fraction
 
+from functools import lru_cache
 from academic_core.domain.circuits.mathlab import mvexpr as mx
 from academic_core.errors import UnsupportedError, ValidationError
 
@@ -122,7 +123,14 @@ def mono_div(a: Monomial, b: Monomial) -> Monomial | None:
 
 
 def mono_degree(m: Monomial) -> int:
-    return sum(exp for _, exp in m)
+    if not m:
+        return 0
+    if len(m) == 1:
+        return m[0][1]
+    total = 0
+    for _, exp in m:
+        total += exp
+    return total
 
 
 def mono_exp(m: Monomial, var: str) -> int:
@@ -156,7 +164,7 @@ def add(a: Polynomial, b: Polynomial, sign: int = 1) -> Polynomial:
         delta = coeff if sign == 1 else -coeff
         prev = out.get(mono)
         total = delta if prev is None else prev + delta
-        if total == 0:
+        if not total._numerator:
             out.pop(mono, None)
         else:
             out[mono] = total
@@ -165,12 +173,34 @@ def add(a: Polynomial, b: Polynomial, sign: int = 1) -> Polynomial:
 
 def scale(a: Polynomial, factor) -> Polynomial:
     k = factor if type(factor) is Fraction else Fraction(factor)
-    return {} if k == 0 else {m: c * k for m, c in a.items()}
+    return {} if not k._numerator else {m: c * k for m, c in a.items()}
 
 
 def mul(a: Polynomial, b: Polynomial) -> Polynomial:
     if not a or not b:
         return {}
+    if len(a) == 1:
+        (ma, ca), = a.items()
+        if not ma:
+            return {mb: ca * cb for mb, cb in b.items()}
+        da = mono_degree(ma)
+        out1: Polynomial = {}
+        for mb, cb in b.items():
+            if da + mono_degree(mb) > MAX_TOTAL_DEGREE:
+                raise invalid("EXPRESSION_LIMIT", f"grado total mayor que {MAX_TOTAL_DEGREE}")
+            out1[mono_mul(ma, mb)] = ca * cb
+        return _check(out1)
+    if len(b) == 1:
+        (mb, cb), = b.items()
+        if not mb:
+            return {ma: ca * cb for ma, ca in a.items()}
+        db = mono_degree(mb)
+        out2: Polynomial = {}
+        for ma, ca in a.items():
+            if mono_degree(ma) + db > MAX_TOTAL_DEGREE:
+                raise invalid("EXPRESSION_LIMIT", f"grado total mayor que {MAX_TOTAL_DEGREE}")
+            out2[mono_mul(ma, mb)] = ca * cb
+        return _check(out2)
     out: Polynomial = {}
     b_items = [(mb, cb, mono_degree(mb)) for mb, cb in b.items()]
     for ma, ca in a.items():
@@ -185,7 +215,7 @@ def mul(a: Polynomial, b: Polynomial) -> Polynomial:
                 out[mono] = prod
             else:
                 out[mono] = prev + prod
-    return _check({m: c for m, c in out.items() if c != 0})
+    return _check({m: c for m, c in out.items() if c._numerator})
 
 
 def _check(p: Polynomial) -> Polynomial:
@@ -233,6 +263,11 @@ def es_llamada(texto: str, nombre: str) -> bool:
 # ---------------------------------------------------------------------------
 
 
+@lru_cache(maxsize=4096)
+def _parse_atom(nombre: str) -> mx.Expr:
+    return mx.parse(nombre[len(ATOM_PREFIX):])
+
+
 def to_expr(p: Polynomial) -> mx.Expr:
     """``as_poly`` read backwards: the polynomial as the expression it came from.
 
@@ -241,24 +276,25 @@ def to_expr(p: Polynomial) -> mx.Expr:
     what lets the equation solver multiply by a denominator and keep working on
     expressions, instead of on a normal form it can no longer print.
     """
-    if is_zero(p):
+    if not p:
         return mx.ZERO
     piezas: list[mx.Expr] = []
     # the constant goes last, so the result reads the way a person writes it:
     # «x^2 - 1» and not «-1 + x^2». to_expr is not the pretty-printer — callers
     # normalise when they need to — but it should not be gratuitously ugly.
+    one = mx.ONE
     for monomio, coeficiente in sorted(p.items(), key=lambda kv: (not kv[0], kv[0])):
-        if coeficiente == 0:
+        if not coeficiente._numerator:
             continue
-        producto = mx.ONE
+        producto = one
         for nombre, exponente in monomio:
-            factor = (mx.parse(atom_text(nombre)) if is_atom(nombre)
+            factor = (_parse_atom(nombre) if nombre.startswith(ATOM_PREFIX)
                       else mx.Sym(nombre))
             if exponente != 1:
                 factor = mx.Pow(factor, mx.Num(Fraction(exponente)))
             # accumulate: assigning instead of multiplying silently drops every
             # factor but the last, which turns 2*sin(x)*cos(x) into 2*sin(x)
-            producto = factor if producto == mx.ONE else mx.Mul(producto, factor)
+            producto = factor if producto is one else mx.Mul(producto, factor)
         piezas.append(_con_signo(coeficiente, producto))
     if not piezas:
         return mx.ZERO
@@ -296,13 +332,15 @@ def _con_signo(coeficiente: Fraction, producto: mx.Expr) -> mx.Expr:
     Writing the sign where the reader looks for it is the difference between an
     expression that is *printed* correctly and one that is also *read* correctly.
     """
-    if coeficiente == 1:
-        return producto
-    if coeficiente == -1:
-        return mx.Neg(producto)
-    if producto == mx.ONE:                    # el término independiente es «2», no «2·1»
-        return mx.Num(coeficiente) if coeficiente > 0 else mx.Neg(mx.Num(-coeficiente))
-    if coeficiente < 0:
+    num, den = coeficiente._numerator, coeficiente._denominator
+    if den == 1:
+        if num == 1:
+            return producto
+        if num == -1:
+            return mx.Neg(producto)
+    if producto is mx.ONE or producto == mx.ONE:  # el término independiente es «2», no «2·1»
+        return mx.Num(coeficiente) if num > 0 else mx.Neg(mx.Num(-coeficiente))
+    if num < 0:
         return mx.Neg(mx.Mul(mx.Num(-coeficiente), producto))
     return mx.Mul(mx.Num(coeficiente), producto)
 

@@ -251,9 +251,18 @@ def _cero_sin_suponer(e: expresiones_ast.Expr) -> bool:
         del _SUPUESTOS[n:]
 
 
+_NUM_ZERO = expresiones_ast.Num(Fraction(0))
+
+
 def _num(q) -> expresiones_ast.Expr:
-    q = Fraction(q)
-    return expresiones_ast.Num(q) if q >= 0 else expresiones_ast.Neg(expresiones_ast.Num(-q))
+    if type(q) is not Fraction:
+        q = Fraction(q)
+    n = q._numerator
+    if not n:
+        return _NUM_ZERO
+    if n > 0:
+        return expresiones_ast.Num(q)
+    return expresiones_ast.Neg(expresiones_ast.Num(-q))
 
 
 def _cero(e: expresiones_ast.Expr) -> bool:
