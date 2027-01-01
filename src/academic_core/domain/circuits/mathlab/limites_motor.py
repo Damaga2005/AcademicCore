@@ -67,20 +67,61 @@ class _Serie:
     c: tuple[expresiones_ast.Expr, ...]
 
 
+_CERO_AST = expresiones_ast.Num(Fraction(0))
+_Q_ZERO = Fraction(0)
+_Q_ONE = Fraction(1)
+_Q_NEG_ONE = Fraction(-1)
+
+
+def _exact_q(e: expresiones_ast.Expr) -> Fraction | None:
+    """Devuelve el ``Fraction`` exacto si ``e`` es ``Num(q)`` o ``Neg(Num(q))``."""
+    t = type(e)
+    if t is expresiones_ast.Num:
+        return e.value
+    if t is expresiones_ast.Neg and type(e.arg) is expresiones_ast.Num:
+        return -e.arg.value
+    return None
+
+
 def _s(e: expresiones_ast.Expr) -> expresiones_ast.Expr:
     return _limpio(e)
 
 
 def _sm(a, b):
+    qa, qb = _exact_q(a), _exact_q(b)
+    if qa is not None:
+        if qb is not None:
+            return _num(qa * qb)
+        if not qa:
+            return _CERO_AST
+        if qa == _Q_ONE:
+            return b
+        if qa == _Q_NEG_ONE:
+            return _s(expresiones_ast.Neg(b))
+    elif qb is not None:
+        if not qb:
+            return _CERO_AST
+        if qb == _Q_ONE:
+            return a
+        if qb == _Q_NEG_ONE:
+            return _s(expresiones_ast.Neg(a))
     return _s(expresiones_ast.Mul(a, b))
 
 
 def _sa(a, b):
+    qa, qb = _exact_q(a), _exact_q(b)
+    if qa is not None:
+        if qb is not None:
+            return _num(qa + qb)
+        if not qa:
+            return b
+    elif qb is not None and not qb:
+        return a
     return _s(expresiones_ast.Add(a, b))
 
 
 def _constante(k: expresiones_ast.Expr, n: int) -> _Serie:
-    return _Serie(0, (k,) + (expresiones_ast.Num(Fraction(0)),) * (n - 1))
+    return _Serie(0, (k,) + (_CERO_AST,) * (n - 1))
 
 
 def _normaliza(m: int, c: list) -> _Serie | None:
@@ -95,24 +136,98 @@ def _normaliza(m: int, c: list) -> _Serie | None:
 
 def _s_mul(a: _Serie, b: _Serie) -> _Serie:
     n = min(len(a.c), len(b.c))
+    ac, bc = a.c, b.c
+    qa = [_exact_q(ac[i]) for i in range(n)]
+    qb = [_exact_q(bc[i]) for i in range(n)]
     c = []
     for k in range(n):
-        t = expresiones_ast.Num(Fraction(0))
+        acc_q = _Q_ZERO
+        sym = None
         for i in range(k + 1):
-            t = expresiones_ast.Add(t, expresiones_ast.Mul(a.c[i], b.c[k - i]))
-        c.append(_s(t))
+            qi = qa[i]
+            if qi is not None and not qi._numerator:
+                continue
+            j = k - i
+            qj = qb[j]
+            if qj is not None and not qj._numerator:
+                continue
+            if qi is not None and qj is not None:
+                acc_q += qi * qj
+                continue
+            if qi is not None and qi._denominator == 1 and qi._numerator == 1:
+                term = bc[j]
+            elif qj is not None and qj._denominator == 1 and qj._numerator == 1:
+                term = ac[i]
+            elif qi is not None and qi._denominator == 1 and qi._numerator == -1:
+                term = expresiones_ast.Neg(bc[j])
+            elif qj is not None and qj._denominator == 1 and qj._numerator == -1:
+                term = expresiones_ast.Neg(ac[i])
+            else:
+                term = expresiones_ast.Mul(ac[i], bc[j])
+            sym = term if sym is None else expresiones_ast.Add(sym, term)
+        if sym is None:
+            c.append(_CERO_AST if not acc_q._numerator else _num(acc_q))
+        else:
+            t = sym if not acc_q._numerator else expresiones_ast.Add(_num(acc_q), sym)
+            c.append(_s(t))
     return _Serie(a.m + b.m, tuple(c))
 
 
 def _s_inv(a: _Serie) -> _Serie:
-    n = len(a.c)
-    b0 = _s(expresiones_ast.Div(expresiones_ast.Num(Fraction(1)), a.c[0]))
+    ac = a.c
+    n = len(ac)
+    qa = [_exact_q(ac[i]) for i in range(n)]
+    qa0 = qa[0]
+    if qa0 is not None and qa0:
+        qb0: Fraction | None = _Q_ONE / qa0
+        b0 = _num(qb0)
+    else:
+        qb0 = None
+        b0 = _s(expresiones_ast.Div(expresiones_ast.Num(_Q_ONE), ac[0]))
     b = [b0]
+    qb: list[Fraction | None] = [qb0]
     for k in range(1, n):
-        t = expresiones_ast.Num(Fraction(0))
+        acc_q = _Q_ZERO
+        sym = None
         for i in range(1, k + 1):
-            t = expresiones_ast.Add(t, expresiones_ast.Mul(a.c[i], b[k - i]))
-        b.append(_s(expresiones_ast.Neg(expresiones_ast.Mul(b0, t))))
+            qi = qa[i]
+            if qi is not None and not qi:
+                continue
+            j = k - i
+            qj = qb[j]
+            if qj is not None and not qj:
+                continue
+            if qi is not None and qj is not None:
+                acc_q += qi * qj
+                continue
+            if qi == _Q_ONE:
+                term = b[j]
+            elif qj == _Q_ONE:
+                term = ac[i]
+            elif qi == _Q_NEG_ONE:
+                term = expresiones_ast.Neg(b[j])
+            elif qj == _Q_NEG_ONE:
+                term = expresiones_ast.Neg(ac[i])
+            else:
+                term = expresiones_ast.Mul(ac[i], b[j])
+            sym = term if sym is None else expresiones_ast.Add(sym, term)
+        if sym is None:
+            if not acc_q:
+                b.append(_CERO_AST)
+                qb.append(_Q_ZERO)
+            elif qb0 is not None:
+                qbk = -qb0 * acc_q
+                b.append(_num(qbk))
+                qb.append(qbk)
+            else:
+                bk = _s(expresiones_ast.Neg(expresiones_ast.Mul(b0, _num(acc_q))))
+                b.append(bk)
+                qb.append(_exact_q(bk))
+        else:
+            t = sym if not acc_q else expresiones_ast.Add(_num(acc_q), sym)
+            bk = _s(expresiones_ast.Neg(expresiones_ast.Mul(b0, t)))
+            b.append(bk)
+            qb.append(_exact_q(bk))
     return _Serie(-a.m, tuple(b))
 
 
@@ -124,14 +239,19 @@ def _s_add(a: _Serie | None, b: _Serie | None) -> _Serie | None:
     m = min(a.m, b.m)
     la, lb = len(a.c) + a.m - m, len(b.c) + b.m - m
     n = min(la, lb)
-    cero = expresiones_ast.Num(Fraction(0))
-    A = [cero] * (a.m - m) + list(a.c)
-    B = [cero] * (b.m - m) + list(b.c)
+    A = [_CERO_AST] * (a.m - m) + list(a.c)
+    B = [_CERO_AST] * (b.m - m) + list(b.c)
     return _normaliza(m, [_sa(A[k], B[k]) for k in range(n)])
 
 
 def _s_neg(a: _Serie | None) -> _Serie | None:
-    return None if a is None else _Serie(a.m, tuple(_s(expresiones_ast.Neg(x)) for x in a.c))
+    if a is None:
+        return None
+    out = []
+    for x in a.c:
+        qx = _exact_q(x)
+        out.append(_num(-qx) if qx is not None else _s(expresiones_ast.Neg(x)))
+    return _Serie(a.m, tuple(out))
 
 
 def _binomial(q: Fraction, k: int) -> Fraction:
@@ -1346,6 +1466,22 @@ def _raiz_de_par(e: expresiones_ast.Expr, var: str, punto: str) -> expresiones_a
     return rec(e)
 
 
+def _limite_valor(expresion: expresiones_ast.Expr, var: str, punto: str,
+                  lado: str = "") -> Limite:
+    """Versión interna de `limite` solo para sondas de `limite_con_parametro`
+    (no construye traza pedagógica ni ejecuta `limites_completo`)."""
+    import time
+
+    expresion = _raiz_de_par(expresion, var, str(punto).replace(" ", ""))
+    if _FIN[0] is not None:
+        return _limite_externo(expresion, var, punto, lado, None, _solo_valor=True)
+    _FIN[0] = time.monotonic() + SEGUNDOS
+    try:
+        return _limite_externo(expresion, var, punto, lado, None, _solo_valor=True)
+    finally:
+        _FIN[0] = None
+
+
 def limite(expresion: expresiones_ast.Expr, var: str, punto: str, lado: str = "",
            trace: Trace | None = None) -> Limite:
     """``lado`` = «+», «-» or «» (both sides when the point is finite)."""
@@ -1672,36 +1808,38 @@ def _reescritura_asintotica(e: expresiones_ast.Expr, var: str, punto: str, lado:
 
 
 def _limite_externo(expresion: expresiones_ast.Expr, var: str, punto: str, lado: str = "",
-                    trace: Trace | None = None) -> Limite:
+                    trace: Trace | None = None, *, _solo_valor: bool = False) -> Limite:
     trace = trace if trace is not None else Trace()
     nueva = _potencias_variables(expresion, var)
     if nueva is not expresion:
         try:
             t2 = Trace()
-            r = _limite(nueva, var, punto, lado, t2)
-            tipo0 = _tipo(expresion, var, punto, 1 if lado != "-" else -1)
-            trace.regla("limite.exp_ln", f"f^g = e^(g·ln f): {mvexpr_presentacion.text(nueva)}",
-                        why="base y exponente variables: el exponente g·ln f se desarrolla "
-                            "exacto (ln de productos y potencias) antes de buscar órdenes",
-                        latex=LX.paso(expresion, nueva, relacion=LX.IGUAL))
-            for paso in t2:
-                trace.steps.append(paso)
+            r = _limite(nueva, var, punto, lado, t2, _solo_valor=_solo_valor)
+            tipo0 = "" if _solo_valor else _tipo(expresion, var, punto, 1 if lado != "-" else -1)
+            if not _solo_valor:
+                trace.regla("limite.exp_ln", f"f^g = e^(g·ln f): {mvexpr_presentacion.text(nueva)}",
+                            why="base y exponente variables: el exponente g·ln f se desarrolla "
+                                "exacto (ln de productos y potencias) antes de buscar órdenes",
+                            latex=LX.paso(expresion, nueva, relacion=LX.IGUAL))
+                for paso in t2:
+                    trace.steps.append(paso)
             return Limite(r.valor, r.expr, r.laterales, tipo0 or r.indeterminacion,
                           r.procedimiento, r.metodo)
         except (NoSe, UnsupportedError):
             pass
     try:
-        return _limite(expresion, var, punto, lado, trace)
+        return _limite(expresion, var, punto, lado, trace, _solo_valor=_solo_valor)
     except NoSe as fallo:
         sin_abs = _quita_abs(expresion, var, punto, lado)
         if sin_abs != expresion:
             # |x + 1| = x + 1 cerca de +∞: con el signo fijo, |u| es ±u
             try:
                 t2 = Trace()
-                r = _limite_externo(sin_abs, var, punto, lado, t2)
-                trace.regla("limite.signo_fijo", f"|u| = ±u con el signo de u fijo cerca del "
-                                                 f"punto: {mvexpr_presentacion.text(sin_abs)}")
-                trace.steps.extend(t2.steps)
+                r = _limite_externo(sin_abs, var, punto, lado, t2, _solo_valor=_solo_valor)
+                if not _solo_valor:
+                    trace.regla("limite.signo_fijo", f"|u| = ±u con el signo de u fijo cerca del "
+                                                     f"punto: {mvexpr_presentacion.text(sin_abs)}")
+                    trace.steps.extend(t2.steps)
                 return r
             except (NoSe, UnsupportedError, ValidationError):
                 pass
@@ -1710,11 +1848,12 @@ def _limite_externo(expresion: expresiones_ast.Expr, var: str, punto: str, lado:
             # ln(x + 1) − ln(x) → ln((x + 1)/x): los principales ya no se cancelan
             try:
                 t2 = Trace()
-                r = _limite(junta, var, punto, lado, t2)
-                trace.regla("limite.junta_ln", f"ln a ± ln b = ln(a·b^±1): {mvexpr_presentacion.text(junta)}",
-                            why="la diferencia de logaritmos cancela los términos "
-                                "principales; como un solo logaritmo, no")
-                trace.steps.extend(t2.steps)
+                r = _limite(junta, var, punto, lado, t2, _solo_valor=_solo_valor)
+                if not _solo_valor:
+                    trace.regla("limite.junta_ln", f"ln a ± ln b = ln(a·b^±1): {mvexpr_presentacion.text(junta)}",
+                                why="la diferencia de logaritmos cancela los términos "
+                                    "principales; como un solo logaritmo, no")
+                    trace.steps.extend(t2.steps)
                 return r
             except (NoSe, UnsupportedError, ValidationError):
                 pass
@@ -1722,12 +1861,13 @@ def _limite_externo(expresion: expresiones_ast.Expr, var: str, punto: str, lado:
         if reescrita != expresion:
             try:
                 t2 = Trace()
-                r = _limite_externo(reescrita, var, punto, lado, t2)
-                trace.regla("limite.reescritura", f"forma asintótica: {mvexpr_presentacion.text(reescrita)}",
-                            why="atan u = ±π/2 − atan(1/u), tanh u = ±(1 − 2/(e^(±2u) + 1)), "
-                                "asinh/acosh como logaritmos y ln(eᵍ + …) = g + ln(1 + …·e^(−g)) "
-                                "cuando u → ∞: así los términos que se cancelan tienen serie")
-                trace.steps.extend(t2.steps)
+                r = _limite_externo(reescrita, var, punto, lado, t2, _solo_valor=_solo_valor)
+                if not _solo_valor:
+                    trace.regla("limite.reescritura", f"forma asintótica: {mvexpr_presentacion.text(reescrita)}",
+                                why="atan u = ±π/2 − atan(1/u), tanh u = ±(1 − 2/(e^(±2u) + 1)), "
+                                    "asinh/acosh como logaritmos y ln(eᵍ + …) = g + ln(1 + …·e^(−g)) "
+                                    "cuando u → ∞: así los términos que se cancelan tienen serie")
+                    trace.steps.extend(t2.steps)
                 return r
             except (NoSe, UnsupportedError, ValidationError):
                 pass
@@ -2045,27 +2185,29 @@ def _hijos_l(n):
     return ()
 
 
-def _limite(expresion: expresiones_ast.Expr, var: str, punto: str, lado: str, trace: Trace) -> Limite:
+def _limite(expresion: expresiones_ast.Expr, var: str, punto: str, lado: str, trace: Trace,
+            *, _solo_valor: bool = False) -> Limite:
     infinito = punto.strip().lstrip("+-") in ("oo", "inf", "∞")
     lados = [1] if infinito else ([1] if lado == "+" else [-1] if lado == "-" else [1, -1])
-    tipo = _tipo(expresion, var, punto, lados[0])
-    if tipo:
-        trace.regla("limite.indeterminacion", f"indeterminación {tipo}",
-                    why="sustituir directamente no decide: hay que comparar órdenes")
-    trace.metodo("limite.ordenes", "término principal en la escala potencia · exponencial · "
-                 "logaritmo, con series de Taylor/Laurent cuando los principales se cancelan",
-                 why="es el método de los infinitésimos equivalentes y de Taylor hecho "
-                     "exacto: no depende de muestrear cerca del punto",
-                 alternatives=(("L'Hôpital", "derivar arriba y abajo da lo mismo en 0/0 y "
-                                "∞/∞, pero puede no terminar (e^x/e^x) y no sirve para ∞−∞ "
-                                "sin reescribir"),))
+    tipo = "" if _solo_valor else _tipo(expresion, var, punto, lados[0])
+    if not _solo_valor:
+        if tipo:
+            trace.regla("limite.indeterminacion", f"indeterminación {tipo}",
+                        why="sustituir directamente no decide: hay que comparar órdenes")
+        trace.metodo("limite.ordenes", "término principal en la escala potencia · exponencial · "
+                     "logaritmo, con series de Taylor/Laurent cuando los principales se cancelan",
+                     why="es el método de los infinitésimos equivalentes y de Taylor hecho "
+                         "exacto: no depende de muestrear cerca del punto",
+                     alternatives=(("L'Hôpital", "derivar arriba y abajo da lo mismo en 0/0 y "
+                                    "∞/∞, pero puede no terminar (e^x/e^x) y no sirve para ∞−∞ "
+                                    "sin reescribir"),))
     resultados = []
     for s in lados:
         w = _a_w(expresion, var, punto, s)
         w = _normaliza_antes(w, trace)
         t = principal(w, trace)
         texto, valor = _valor(t)
-        if isinstance(t, Termino) and not isinstance(t, _CeroAcotado):
+        if not _solo_valor and isinstance(t, Termino) and not isinstance(t, _CeroAcotado):
             trace.regla("limite.principal",
                         f"{'x → ' + punto + ('⁺' if s > 0 else '⁻') if not infinito else ''}"
                         f" término principal: {_texto_termino(t, var, punto, s)}",
@@ -2082,20 +2224,21 @@ def _limite(expresion: expresiones_ast.Expr, var: str, punto: str, lado: str, tr
     _, texto, valor = resultados[0]
     proc_pasos: tuple[str, ...] = ()
     proc_metodo: str = ""
-    try:
-        from academic_core.domain.circuits.mathlab import limites_completo
-        if not limites_completo._RESOLVIENDO:
-            p_res = limites_completo.resolver_limite_completo(expresion, var, punto, lado)
-            if p_res and p_res.pasos and _iguales(
-                    (0, p_res.valor, p_res.expr), (0, texto, valor)):
-                proc_pasos = tuple(p_res.como_lineas())
-                proc_metodo = p_res.metodo
-                for paso in p_res.pasos:
-                    trace.regla(paso.regla or f"limite.{proc_metodo}", paso.titulo,
-                                before=paso.antes, after=paso.despues, why=paso.justificacion,
-                                latex=paso.latex)
-    except Exception:
-        pass
+    if not _solo_valor:
+        try:
+            from academic_core.domain.circuits.mathlab import limites_completo
+            if not limites_completo._RESOLVIENDO:
+                p_res = limites_completo.resolver_limite_completo(expresion, var, punto, lado)
+                if p_res and p_res.pasos and _iguales(
+                        (0, p_res.valor, p_res.expr), (0, texto, valor)):
+                    proc_pasos = tuple(p_res.como_lineas())
+                    proc_metodo = p_res.metodo
+                    for paso in p_res.pasos:
+                        trace.regla(paso.regla or f"limite.{proc_metodo}", paso.titulo,
+                                    before=paso.antes, after=paso.despues, why=paso.justificacion,
+                                    latex=paso.latex)
+        except Exception:
+            pass
     return Limite(texto, valor, (), tipo, proc_pasos, proc_metodo)
 
 
@@ -2317,13 +2460,20 @@ def limite_con_parametro(expresion: expresiones_ast.Expr, var: str, punto: str, 
         _PARAMETROS.clear()
         _SUPUESTOS.clear()
 
+    _en_cache: dict[expresiones_ast.Expr, str] = {}
+
     def en(v: expresiones_ast.Expr) -> str:
+        hit = _en_cache.get(v)
+        if hit is not None:
+            return hit
         try:
             # 1^x, 0·x…: se simplifica antes, o (1^x − 1)/x no se sabría
-            return limite(_limpio(mvexpr_walk.substitute(expresion, parametro, v)), var, punto,
-                          lado).texto()
+            res = _limite_valor(_limpio(mvexpr_walk.substitute(expresion, parametro, v)), var, punto,
+                                lado).texto()
         except Exception as exc:  # noqa: BLE001
-            return f"no lo sé ({str(exc)[:60]})"
+            res = f"no lo sé ({str(exc)[:60]})"
+        _en_cache[v] = res
+        return res
 
     def num(q: Fraction) -> expresiones_ast.Expr:
         return expresiones_ast.Num(q) if q >= 0 else expresiones_ast.Neg(expresiones_ast.Num(-q))
