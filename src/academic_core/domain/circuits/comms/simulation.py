@@ -36,6 +36,7 @@ from academic_core.domain.circuits.math import (
     decimal_sqrt,
     make_context,
 )
+from academic_core.domain.circuits.math.trig import decimal_sincos
 from academic_core.domain.circuits.math.logarithm import decimal_ln10, decimal_log10
 
 MAX_MC_BITS = 1000000
@@ -103,6 +104,9 @@ def gaussian_stream(seed: int, count: int, offset: int = 0) -> tuple:
     uniforms = uniform_stream(tag, pairs * 2, offset)
     ctx = make_context()
     two = Decimal(2)
+    neg_two = ctx.minus(two)
+    two_pi = ctx.multiply(two, decimal_pi(ctx))
+    log10_e = decimal_log10(decimal_exp(Decimal(1), ctx), ctx)
     tiny = ctx.divide(Decimal(1), Decimal(_TWO_POW_256))
     out: list = []
     for p in range(pairs):
@@ -110,12 +114,13 @@ def gaussian_stream(seed: int, count: int, offset: int = 0) -> tuple:
         u2 = uniforms[2 * p + 1]
         if u1 == 0:
             u1 = tiny
-        radius = decimal_sqrt(ctx.multiply(ctx.minus(two),
-                                           _ln_cert(u1, ctx)), ctx)
-        angle = ctx.multiply(ctx.multiply(two, decimal_pi(ctx)), u2)
-        out.append(ctx.multiply(radius, decimal_cos(angle, ctx)))
+        ln_u1 = ctx.divide(decimal_log10(u1, ctx), log10_e)
+        radius = decimal_sqrt(ctx.multiply(neg_two, ln_u1), ctx)
+        angle = ctx.multiply(two_pi, u2)
+        sin_a, cos_a = decimal_sincos(angle, ctx)
+        out.append(ctx.multiply(radius, cos_a))
         if len(out) < total:
-            out.append(ctx.multiply(radius, decimal_sin(angle, ctx)))
+            out.append(ctx.multiply(radius, sin_a))
     return tuple(out)
 
 

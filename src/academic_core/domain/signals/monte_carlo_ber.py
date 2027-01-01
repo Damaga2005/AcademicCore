@@ -56,6 +56,24 @@ def wilson_score_interval(errors: int, total_trials: int, confidence: float = 0.
     return low, high
 
 
+def _nearest_square_qam(received, levels) -> list:
+    """Detector ML exacto y separable en I/Q para rejillas QAM cuadradas
+    (índice = fila_Q * L + columna_I), matemáticamente idéntico a distancia
+    euclídea mínima con la misma guarda `< 1e12`."""
+    import numpy as np
+
+    rx = np.asarray(received, dtype=float)
+    lv = np.asarray(levels, dtype=float)
+    L = len(lv)
+    with np.errstate(all="ignore"):
+        di = rx[:, 0:1] - lv
+        dq = rx[:, 1:2] - lv
+        c_idx = (di * di).argmin(axis=1)
+        r_idx = (dq * dq).argmin(axis=1)
+        dist_sq = (rx[:, 0] - lv[c_idx]) ** 2 + (rx[:, 1] - lv[r_idx]) ** 2
+        return np.where(dist_sq < 1e12, r_idx * L + c_idx, 0).tolist()
+
+
 def _nearest_indices(received, points) -> list:
     """Búsqueda euclídea exacta: índice del primer punto a distancia mínima (0 si ninguno queda por debajo
     de 1e12, incluidas las muestras desbordadas). Con NumPy, las mismas operaciones por bloques."""
@@ -106,10 +124,12 @@ def simulate_monte_carlo_ber(
     rng = random.Random(seed)
 
     # Identificar constelación
+    square_levels = None
     if kind_str == "256-QAM":
         const_pts = generate_qam256_points()
         bits_per_sym = 8
         norm = 1.0 / math.sqrt(170.0)
+        square_levels = [const_pts[k].i for k in range(16)]
     elif kind_str == "16-APSK":
         const_pts = generate_apsk16_points()
         bits_per_sym = 4
@@ -118,6 +138,7 @@ def simulate_monte_carlo_ber(
         # Generar 64-QAM rápido
         norm = 1.0 / math.sqrt(42.0)
         levels = [(-7.0 + 2.0 * k) * norm for k in range(8)]
+        square_levels = levels
         gray_3 = get_gray_code_table(3)
         nat_3 = [f"{k:03b}" for k in range(8)]
         const_pts = []
@@ -138,6 +159,7 @@ def simulate_monte_carlo_ber(
     elif kind_str == "16-QAM":
         norm = 1.0 / math.sqrt(10.0)
         levels = [(-3.0 + 2.0 * k) * norm for k in range(4)]
+        square_levels = levels
         gray_2 = get_gray_code_table(2)
         nat_2 = [f"{k:02b}" for k in range(4)]
         const_pts = []
@@ -199,17 +221,17 @@ def simulate_monte_carlo_ber(
     bit_errors = 0
 
     use_gray = (mapping == MappingScheme.GRAY)
+    bits_int = [int(p.gray_bits if use_gray else p.natural_bits, 2) for p in const_pts]
 
-    points = [(cand_pt.i, cand_pt.q) for cand_pt in const_pts]
-    for true_idx, best_idx in zip(tx_indices, _nearest_indices(rx_coords, points)):
+    if square_levels is not None and backend.has_numpy:
+        decisions = _nearest_square_qam(rx_coords, square_levels)
+    else:
+        points = [(cand_pt.i, cand_pt.q) for cand_pt in const_pts]
+        decisions = _nearest_indices(rx_coords, points)
+    for true_idx, best_idx in zip(tx_indices, decisions):
         if best_idx != true_idx:
             sym_errors += 1
-            # Contar diferencias de bits
-            tx_bits_str = const_pts[true_idx].gray_bits if use_gray else const_pts[true_idx].natural_bits
-            rx_bits_str = const_pts[best_idx].gray_bits if use_gray else const_pts[best_idx].natural_bits
-            for b1, b2 in zip(tx_bits_str, rx_bits_str):
-                if b1 != b2:
-                    bit_errors += 1
+            bit_errors += (bits_int[true_idx] ^ bits_int[best_idx]).bit_count()
 
     total_bits = num_symbols * bits_per_sym
     ser_emp = float(sym_errors) / float(num_symbols)

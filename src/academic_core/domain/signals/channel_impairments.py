@@ -4,6 +4,7 @@ import math
 import random
 from dataclasses import dataclass
 from typing import List, Optional, Sequence, Tuple
+from academic_core.domain.signals.backend import backend
 from .errors import engine_entry
 
 # ---------------------------------------------------------------------------
@@ -62,6 +63,43 @@ def apply_channel_impairments(
     p1db = impairments.amplifier_compression_p1db
     v_sat = None if p1db is None else 10.0 ** (p1db / 20.0)
     jittered = jitter_rad > 1e-6
+
+    if backend.has_numpy and len(tx_iq) >= 64:
+        import numpy as np
+
+        n_sym = len(tx_iq)
+        arr = np.asarray(tx_iq, dtype=float)
+        i_tx_a = arr[:, 0]
+        q_tx_a = arr[:, 1]
+        i_dc = g_imb * i_tx_a + dc_i
+        q_dc = sin_phi * i_tx_a + cos_phi * q_tx_a + dc_q
+        if v_sat is not None:
+            mag = np.hypot(i_dc, q_dc)
+            mask = mag > 1e-9
+            if np.any(mask):
+                comp = np.power(1.0 + np.power(mag[mask] / v_sat, 4.0), 0.25)
+                scale = 1.0 / comp
+                i_dc[mask] *= scale
+                q_dc[mask] *= scale
+        # Misma secuencia exacta de llamadas a rng.gauss que el bucle escalar
+        if jittered:
+            draws = [gauss(0.0, jitter_rad) if (k % 3 == 0) else gauss(0.0, sigma_noise)
+                     for k in range(3 * n_sym)]
+            d_arr = np.asarray(draws, dtype=float).reshape(n_sym, 3)
+            phase_rot = two_pi_cfo * np.arange(n_sym, dtype=float) + d_arr[:, 0]
+            n_i_a = d_arr[:, 1]
+            n_q_a = d_arr[:, 2]
+        else:
+            draws = [gauss(0.0, sigma_noise) for _ in range(2 * n_sym)]
+            d_arr = np.asarray(draws, dtype=float).reshape(n_sym, 2)
+            phase_rot = two_pi_cfo * np.arange(n_sym, dtype=float)
+            n_i_a = d_arr[:, 0]
+            n_q_a = d_arr[:, 1]
+        cos_rot = np.cos(phase_rot)
+        sin_rot = np.sin(phase_rot)
+        out_i = i_dc * cos_rot - q_dc * sin_rot + n_i_a
+        out_q = i_dc * sin_rot + q_dc * cos_rot + n_q_a
+        return list(zip(out_i.tolist(), out_q.tolist()))
 
     for n, (i_tx, q_tx) in enumerate(tx_iq):
         # Desbalance I/Q en transmisor/receptor
