@@ -101,18 +101,39 @@ def conviene(circuito: Circuit) -> tuple:
 class FactorLU:
     """LU dispersa de una matriz cuadrada (filas como dicts {col: valor})."""
 
-    __slots__ = ("n", "pasos", "u", "_pasos_t", "_u_rev")
+    __slots__ = ("n", "pasos", "u", "_pasos_t", "_u_rev", "_usos")
 
     def __init__(self, n: int, pasos: list, u: list) -> None:
         self.n = n
         self.pasos = pasos      # [(fila_pivote, [(fila, factor), ...]), ...]
         self.u = u              # [(col, fila_pivote, diag, [(j, v), ...]), ...] en orden
-        self._pasos_t = tuple((p, tuple(mult)) for p, mult in pasos if mult)
-        self._u_rev = tuple((col, p, diag, tuple(resto))
-                            for col, p, diag, resto in reversed(u))
+        self._pasos_t = None
+        self._u_rev = None
+        self._usos = 0
 
     def resuelve(self, b: list) -> list:
         """x tal que A x = b (b no se modifica)."""
+        if self._usos == 0:
+            self._usos = 1
+            y = list(b)
+            for p, mult in self.pasos:
+                if mult:
+                    bp = y[p]
+                    if bp:
+                        for r, f in mult:
+                            y[r] -= f * bp
+            x = [0.0] * self.n
+            for col, p, diag, resto in reversed(self.u):
+                acc = y[p]
+                if resto:
+                    for j, v in resto:
+                        acc -= v * x[j]
+                x[col] = acc / diag
+            return x
+        if self._pasos_t is None:
+            self._pasos_t = tuple((p, tuple(mult)) for p, mult in self.pasos if mult)
+            self._u_rev = tuple((col, p, diag, tuple(resto))
+                                for col, p, diag, resto in reversed(self.u))
         y = list(b)
         for p, mult in self._pasos_t:
             bp = y[p]
@@ -218,6 +239,80 @@ def factoriza(filas: list) -> FactorLU:
                 heapq.heappush(monton, (len(por_col[j]), j))
         pasos.append((p, mult))
         u.append((col, p, vp, [(j, v) for j, v in fp.items() if j != col]))
+    return FactorLU(n, pasos, u)
+
+
+def _extrae_plan(filas: list, lu: FactorLU) -> tuple:
+    """Extrae el patrón de claves y el orden simbólico de pivotes de una LU."""
+    patron = tuple(frozenset(f) for f in filas)
+    orden = tuple(
+        (col, p, tuple(r for r, _fac in mult))
+        for (col, p, _vp, _resto), (_p2, mult) in zip(lu.u, lu.pasos)
+    )
+    return patron, orden
+
+
+def _factoriza_con_plan(filas: list, plan: tuple | None,
+                        comprobar_patron: bool = True) -> FactorLU | None:
+    """Factoriza reutilizando el orden simbólico de pivotes `plan` si el patrón
+    de dispersión es subconjunto del original y cada pivote cumple el umbral
+    numérico (`UMBRAL_PIVOTE` y `PIVOTE_MIN`). Si no, devuelve `None` para caer
+    limpiamente a `factoriza(filas)`."""
+    if plan is None:
+        return None
+    patron, orden = plan
+    n = len(filas)
+    if n != len(patron):
+        return None
+    if comprobar_patron:
+        for f, pat in zip(filas, patron):
+            if not (f.keys() <= pat):
+                return None
+    a = [dict(f) for f in filas]
+    _abs = abs
+    escala = 0.0
+    for f in a:
+        if f:
+            m = max(map(_abs, f.values()))
+            if m > escala:
+                escala = m
+    if n and escala == 0.0:
+        raise SingularRapido("matriz nula")
+    suelo = PIVOTE_MIN * escala
+    umbral = UMBRAL_PIVOTE
+    pasos: list = []
+    u: list = []
+    for col, p, elim_rows in orden:
+        fp = a[p]
+        vp = fp.get(col)
+        if vp is None:
+            return None
+        avp = _abs(vp)
+        if avp <= suelo:
+            return None
+        if elim_rows:
+            mx = avp
+            for r in elim_rows:
+                vr = a[r].get(col)
+                if vr is not None:
+                    ar = _abs(vr)
+                    if ar > mx:
+                        mx = ar
+            if avp < umbral * mx:
+                return None
+        resto = [(j, v) for j, v in fp.items() if j != col]
+        mult = []
+        for r in elim_rows:
+            fr = a[r]
+            vc = fr.pop(col, None)
+            if vc:
+                fac = vc / vp
+                for j, v in resto:
+                    _vj = fr.get(j)
+                    fr[j] = -fac * v if _vj is None else _vj - fac * v
+                mult.append((r, fac))
+        pasos.append((p, mult))
+        u.append((col, p, vp, resto))
     return FactorLU(n, pasos, u)
 
 
@@ -527,16 +622,153 @@ def matriz_ac(sis: SistemaRapido, f_hz: float, x_op: list | None = None,
     return filas
 
 
+def _prepara_ac_barrido(sis: SistemaRapido, x_op: list | None):
+    """Precalcula una sola vez para todo el barrido AC la matriz estática G+J_op
+    y las capacidades de pequeña señal de los dispositivos no lineales.
+    Si hay BJT con exceso de fase PTF (conductancia dependiente de ω), devuelve
+    `(None, bloques, None, None)` para que cada frecuencia use `matriz_ac`
+    reutilizando `bloques`."""
+    if not sis.dispositivos:
+        return sis.g, None, (), ()
+    from academic_core.domain.circuits.mna.rapido_no_lineal import evalua
+    ev = evalua(x_op, sis.dispositivos)
+    if ev is None:
+        raise SingularRapido("linealización en el OP no finita para la CA rápida")
+    bloques = ev[1]
+    if any(d.tipo == "Q" and d.p.Ptf is not None and d.p.Tf for d in sis.dispositivos):
+        return None, bloques, None, None
+    g_base = [dict(fila) for fila in sis.g]
+    _sella_bloques(g_base, bloques)
+    caps_extra: list = []
+    cross_extra: list = []
+    from academic_core.domain.circuits.mna.rapido_no_lineal import (
+        _bjt_cargas_f,
+        _deplexion_f,
+        _diodo_cargas_f,
+        _jfet_cargas_f,
+        _mos1_meyer_caps_f,
+        _mos2_meyer_caps_f,
+        _v as _vv,
+    )
+    for d in sis.dispositivos:
+        if d.tipo == "M" and d.p.con_cargas:
+            _s3 = 1.0 if d.p.polarity == "NMOS" else -1.0
+            _fn_meyer = (_mos2_meyer_caps_f
+                         if getattr(d.p, "model", "L1") == "L2"
+                         else _mos1_meyer_caps_f)
+            _cmf = _fn_meyer(
+                _vv(x_op, d.idx[0]), _vv(x_op, d.idx[1]),
+                _vv(x_op, d.idx[2]), _vv(x_op, d.idx[3]), d.p)
+            if _cmf is None:
+                raise SingularRapido("Meyer no finita en el OP")
+            _cgs_t = 2.0 * _cmf[0] + (d.p.Cgso or 0.0) * d.p.W
+            _cgd_t = 2.0 * _cmf[1] + (d.p.Cgdo or 0.0) * d.p.W
+            _cgb_t = 2.0 * _cmf[2] + (d.p.Cgbo or 0.0) * d.p.Le
+            if _cgs_t:
+                caps_extra.append((d.idx[1], d.idx[2], _cgs_t))
+            if _cgd_t:
+                caps_extra.append((d.idx[1], d.idx[0], _cgd_t))
+            if _cgb_t:
+                caps_extra.append((d.idx[1], d.idx[3], _cgb_t))
+            if d.p.Cjbd:
+                _vbd = _s3 * (_vv(x_op, d.idx[3]) - _vv(x_op, d.idx[0]))
+                _cbd = _deplexion_f(_vbd, d.p.Cjbd, d.p.Pb, d.p.Mj,
+                                    d.p.Fc if d.p.Fc is not None else 0.5)[1]
+                if _cbd:
+                    caps_extra.append((d.idx[3], d.idx[0], _cbd))
+            if d.p.Cjbs:
+                _vbs = _s3 * (_vv(x_op, d.idx[3]) - _vv(x_op, d.idx[2]))
+                _cbs = _deplexion_f(_vbs, d.p.Cjbs, d.p.Pb, d.p.Mj,
+                                    d.p.Fc if d.p.Fc is not None else 0.5)[1]
+                if _cbs:
+                    caps_extra.append((d.idx[3], d.idx[2], _cbs))
+        elif d.tipo == "J" and (d.p.Cgs is not None or d.p.Cgd is not None):
+            _chj_op = _jfet_cargas_f(_vv(x_op, d.idx[0]), _vv(x_op, d.idx[1]),
+                                     _vv(x_op, d.idx[2]), d.p)
+            if _chj_op is None:
+                raise SingularRapido("capacidades JFET no finitas en el OP")
+            (_q1, _q2), (_cgs_op, _cgd_op) = _chj_op
+            if _cgs_op:
+                caps_extra.append((d.idx[1], d.idx[2], _cgs_op))
+            if _cgd_op:
+                caps_extra.append((d.idx[1], d.idx[0], _cgd_op))
+        elif d.tipo == "D" and (d.p.Tt is not None or d.p.Cjo is not None
+                                or d.p.Cjsw is not None):
+            _vd_op = _vv(x_op, d.idx[0]) - _vv(x_op, d.idx[1])
+            _chd = _diodo_cargas_f(_vd_op, d.p)
+            if _chd is None:
+                raise SingularRapido("capacidad del diodo no finita en el OP")
+            if _chd[1]:
+                caps_extra.append((d.idx[0], d.idx[1], _chd[1]))
+        elif d.tipo == "Q" and d.p.con_cargas:
+            ch = _bjt_cargas_f(_vv(x_op, d.idx[0]), _vv(x_op, d.idx[1]),
+                               _vv(x_op, d.idx[2]), d.p)
+            if ch is None:
+                raise SingularRapido("capacidades de unión no finitas en el OP")
+            (_q, (cbe_q, cbc_q, cross_q)) = ch
+            if cbe_q:
+                caps_extra.append((d.idx[1], d.idx[2], cbe_q))
+            if cbc_q:
+                caps_extra.append((d.idx[1], d.idx[0], cbc_q))
+            if cross_q:
+                cross_extra.append((d.idx[1], d.idx[2], d.idx[0], cross_q))
+    return g_base, bloques, tuple(caps_extra), tuple(cross_extra)
+
+
 def barrido_ac(sis: SistemaRapido, frecuencias, fuente: str,
                salida: str, entrada: str | None = None) -> list:
     """H(f) = V(salida)/V(entrada) (o V(salida) por unidad de la fuente si
     `entrada` es None) con solo `fuente` activa. Devuelve [(f, H complejo)]."""
     b = excitacion_unitaria(sis, fuente)
     x_op = op(sis) if sis.dispositivos else None
+    g_base, bloques, caps_extra, cross_extra = _prepara_ac_barrido(sis, x_op)
+    todas_caps = (tuple((i1, i2, c) for _ref, i1, i2, c in sis.caps) + caps_extra) \
+        if g_base is not None else ()
+    perdidas = sis.perdidas or {}
+    plan = None
     out = []
     for f in frecuencias:
-        matriz = matriz_ac(sis, float(f), x_op) if x_op is not None else matriz_ac(sis, float(f))
-        x = factoriza(matriz).resuelve(b)
+        f_fl = float(f)
+        if g_base is None:
+            matriz = matriz_ac(sis, f_fl, x_op, bloques=bloques)
+        else:
+            w = 2.0 * math.pi * f_fl
+            matriz = [dict(fila) for fila in g_base]
+            for i1, i2, c in todas_caps:
+                _sella_c(matriz, i1, i2, 1j * w * c)
+            for ib, ie, ic, cross_q in cross_extra:
+                jw_cq = 1j * w * cross_q
+                if ib is not None:
+                    _suma(matriz[ib], ib, jw_cq)
+                    _suma(matriz[ib], ic, -jw_cq)
+                if ie is not None:
+                    _suma(matriz[ie], ib, -jw_cq)
+                    _suma(matriz[ie], ic, jw_cq)
+            for _ref, k, ind in sis.bobs:
+                _suma(matriz[k], k, -1j * w * ind)
+            for _ref, k1, k2, p1, p2, s1, s2, z0, td in sis.lineas:
+                pr = perdidas.get(_ref.upper())
+                if pr is None:
+                    th = w * td
+                    a, bb, cc = math.cos(th), 1j * z0 * math.sin(th), 1j * math.sin(th) / z0
+                else:
+                    a, bb, cc = _abcd_con_perdidas(z0, td, pr[0], pr[1], w)
+                f1, f2 = {}, {k1: 1.0, k2: a}
+                _suma(f1, p1, 1.0)
+                _suma(f1, p2, -1.0)
+                _suma(f1, s1, -a)
+                _suma(f1, s2, a)
+                f1[k2] = bb
+                _suma(f2, s1, -cc)
+                _suma(f2, s2, cc)
+                matriz[k1], matriz[k2] = f1, f2
+        lu = _factoriza_con_plan(
+            matriz, plan,
+            comprobar_patron=(g_base is None or bool(sis.lineas) or f_fl == 0.0))
+        if lu is None:
+            lu = factoriza(matriz)
+            plan = _extrae_plan(matriz, lu)
+        x = lu.resuelve(b)
         num = sis.tension(x, salida)
         if entrada is None:
             out.append((f, complex(num)))
@@ -1282,12 +1514,17 @@ class OpRepetido:
         self.base = None          # (sistema, {REF: componente})
         self.reensamblados = 0
         self.incrementales = 0
+        self._plan_lu = None
 
     def __call__(self, circuito: Circuit) -> float:
         if self.base is None:
             sis = ensambla(circuito)
             self.base = (sis, {c.ref.upper(): c for c in circuito.components})
             self.reensamblados += 1
+            if not sis.dispositivos:
+                lu = factoriza(sis.g)
+                self._plan_lu = _extrae_plan(sis.g, lu)
+                return sis.tension(lu.resuelve(sis.b), self.nudo)
             return sis.tension(op(sis), self.nudo)
         sis, por_ref = self.base
         cambiadas = [c for c in circuito.components if por_ref.get(c.ref.upper()) is not c]
@@ -1343,7 +1580,11 @@ class OpRepetido:
             self._x_previa = x
             self._lu_previa = lu_previa
             return sis.tension(x, self.nudo)
-        return sis.tension(factoriza(g).resuelve(b), self.nudo)
+        lu = _factoriza_con_plan(g, self._plan_lu)
+        if lu is None:
+            lu = factoriza(g)
+            self._plan_lu = _extrae_plan(g, lu)
+        return sis.tension(lu.resuelve(b), self.nudo)
 
 
 # ------------------------------------------------------------- verificación --
