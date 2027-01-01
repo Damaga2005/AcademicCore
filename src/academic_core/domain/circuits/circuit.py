@@ -210,17 +210,23 @@ class Circuit:
     #: valor de una pieza puede ser una expresión sobre ellos
     #: (``metadata["expr"]``); ``circuits/parametros.py`` la evalúa.
     parametros: dict = field(default_factory=dict)
+    _refs_upper: set[str] = field(default_factory=set, init=False, repr=False, compare=False)
 
     def __post_init__(self):
         if _tiene_control(str(self.name)):
             raise CircuitError("el nombre del circuito tiene caracteres de control "
                                "(saltos de línea…), no se admite (§19.1)")
+        if self.components:
+            self._refs_upper = {c.ref.upper() for c in self.components}
 
     def add(self, comp: Component) -> None:
-        refs = {c.ref.upper() for c in self.components}
-        if comp.ref.upper() in refs:
+        if len(self._refs_upper) != len(self.components):
+            self._refs_upper = {c.ref.upper() for c in self.components}
+        ref_u = comp.ref.upper()
+        if ref_u in self._refs_upper:
             raise CircuitError(f"duplicate reference: {comp.ref}")
         self.components.append(comp)
+        self._refs_upper.add(ref_u)
         self.nets.update(comp.pins.values())
 
     def _add_en_bloque(self, comp: Component, refs: set) -> None:
@@ -236,6 +242,7 @@ class Circuit:
             raise CircuitError(f"duplicate reference: {comp.ref}")
         self.components.append(comp)
         refs.add(ref_u)
+        self._refs_upper.add(ref_u)
         self.nets.update(comp.pins.values())
 
     def validate(self) -> list[str]:
