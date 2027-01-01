@@ -694,6 +694,12 @@ def integra(circuito: Circuit, *, tstop: Decimal, metodo: str = "TR",
                 for ref in branin.lineas:
                     branin.hist[ref] = [list(col) for col in ics[ref]]
     saltos: dict = {}
+    tiene_sw = any(interruptor(c) is not None for c in circuito.components)
+    tiene_afines = any(spec["type"] in _AFINES for spec in _ondas(circuito).values())
+    sis_base = None
+    if motor == "rapido" and not tiene_sw:
+        from academic_core.domain.circuits.mna import rapido as _R_tran
+        sis_base = _R_tran.ensambla(circuito)
     for k, (a, b) in enumerate(zip(limites, limites[1:])):
         if desde is not None and k < desde:
             continue
@@ -708,7 +714,7 @@ def integra(circuito: Circuit, *, tstop: Decimal, metodo: str = "TR",
                               "dyn_qj": getattr(continuacion, "dyn_qj", {}),
                               "dyn_qp": getattr(continuacion, "dyn_qp", {}),
                               "x": continuacion.x} or None
-        trozo = _fuentes_del_trozo(circuito, a, b)
+        trozo = _fuentes_del_trozo(circuito, a, b) if (tiene_sw or tiene_afines) else circuito
         impuesto = ics
         if ics:
             # condensadores en bucle con fuentes (o bobinas en serie): qué se impone y qué salta
@@ -716,7 +722,14 @@ def integra(circuito: Circuit, *, tstop: Decimal, metodo: str = "TR",
             if k == 0:
                 saltos = de_golpe
         if motor == "rapido":
-            res = _tramo_rapido(trozo, impuesto, metodo, h, a, b, finura, k == 0 and inicio == "reposo")
+            sis_tramo = None
+            if sis_base is not None:
+                if not tiene_afines:
+                    sis_tramo = sis_base
+                else:
+                    sis_tramo = _reusa_sis_con_ondas(sis_base, trozo)
+            res = _tramo_rapido(trozo, impuesto, metodo, h, a, b, finura,
+                                k == 0 and inicio == "reposo", sis=sis_tramo)
         else:
             tramo = _con_ic(trozo, impuesto, f"{circuito.name}@{a}", set(ics) - set(impuesto))
             if branin is not None:
@@ -787,8 +800,33 @@ def _historia_ic(ref: str, v) -> tuple:
 _SLIVER = Decimal("1e-12")
 
 
+def _reusa_sis_con_ondas(sis_base, trozo: Circuit):
+    """Reutiliza `sis_base` (topología, G, b, C, L, dispositivos y caché LU)
+    actualizando solo las ondas PWL de las fuentes del trozo."""
+    from academic_core.domain.circuits.mna.rapido import SistemaRapido
+    from academic_core.domain.circuits.mna.transient import _validate_wave
+    ondas = []
+    for c in sorted(trozo.components, key=lambda c: c.ref.upper()):
+        t = c.type.upper()
+        if t in ("V", "I"):
+            spec = _validate_wave(c)
+            if spec is not None and spec.get("type") != "dc":
+                finfo = sis_base.fuentes[c.ref.upper()]
+                donde = finfo[1] if t == "V" else (finfo[1], finfo[2])
+                ondas.append((c.ref, t, spec, c.value.to_base(), donde))
+    sis = SistemaRapido(
+        trozo, sis_base.n, sis_base.nudos, sis_base.aux, sis_base.g, sis_base.b,
+        sis_base.caps, sis_base.bobs, ondas, sis_base.fuentes, None,
+        sis_base.lineas, sis_base.perdidas, sis_base.dispositivos)
+    if sis_base._cache_tran is None:
+        sis_base._cache_tran = {}
+    sis._cache_tran = sis_base._cache_tran
+    return sis
+
+
 def _tramo_rapido(tramo: Circuit, ics: dict, metodo: str, h: Decimal, a: Decimal,
-                  b: Decimal, finura: float = 1.0, reposo: bool = False):
+                  b: Decimal, finura: float = 1.0, reposo: bool = False,
+                  sis=None):
     """Un trozo con `mna.rapido`, devuelto con la forma del resultado de
     `solve_transient` que usa `integra` (tiempos relativos al trozo, Decimal).
 
@@ -802,7 +840,8 @@ def _tramo_rapido(tramo: Circuit, ics: dict, metodo: str, h: Decimal, a: Decimal
 
     from academic_core.domain.circuits.mna import rapido as R
     from academic_core.domain.circuits.mna.transient import TransientStatus
-    sis = R.ensambla(tramo)
+    if sis is None:
+        sis = R.ensambla(tramo)
     tipos = {c.ref.upper(): c.type.upper() for c in tramo.components}
     vc = {r: v for r, v in ics.items() if tipos.get(r) == "C"}
     il = {r: v for r, v in ics.items() if tipos.get(r) == "L"}

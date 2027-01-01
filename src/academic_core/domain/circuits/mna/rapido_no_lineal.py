@@ -1366,6 +1366,7 @@ def _factor_pnjlim(x, dx, uniones):
 
 
 _PREP_CACHE: dict = {}
+_FILAS_CACHE: dict = {}
 
 
 def _prepara_cacheada(dispositivos):
@@ -1373,11 +1374,23 @@ def _prepara_cacheada(dispositivos):
     hit = _PREP_CACHE.get(clave)
     if hit is not None and hit[0] is dispositivos:
         return hit[1]
-    prep = _prepara_cacheada(dispositivos)
+    prep = _prepara(dispositivos)
     if len(_PREP_CACHE) > 8:
         _PREP_CACHE.clear()
     _PREP_CACHE[clave] = (dispositivos, prep)
     return prep
+
+
+def _filas_compactas_cacheadas(g_filas):
+    clave = id(g_filas)
+    hit = _FILAS_CACHE.get(clave)
+    if hit is not None and hit[0] is g_filas:
+        return hit[1]
+    compactas = tuple(tuple(fila.items()) for fila in g_filas)
+    if len(_FILAS_CACHE) > 8:
+        _FILAS_CACHE.clear()
+    _FILAS_CACHE[clave] = (g_filas, compactas)
+    return compactas
 
 
 def _prepara(dispositivos):
@@ -1499,6 +1512,109 @@ def evalua(x, dispositivos, prep=None, con_bloques=True):
     return corrientes, bloques
 
 
+def _evalua_en_f(x, prep, f, con_bloques=True):
+    """Suma las corrientes de los dispositivos directamente sobre el vector
+    denso `f` (evita crear un dict `corrientes` por iteración de Newton) y
+    devuelve `bloques` (o `True` si `not con_bloques`), o `None` si desborda."""
+    bloques = [] if con_bloques else True
+    _mexp = math.exp
+    _isfinite = math.isfinite
+    _inf = _INF
+
+    for entrada in prep:
+        if entrada[0] == 0:
+            _t, ia, ik, _is, _nvt, _is_nvt = entrada
+            vd = (0.0 if ia is None else x[ia]) - (0.0 if ik is None else x[ik])
+            _arg = vd / _nvt
+            e = (_mexp(_arg) if -745.0 < _arg < 709.0
+                 else (_inf if _arg >= 709.0 else 0.0))
+            i = _is * (e - 1.0)
+            g = _is_nvt * e
+            if not (_isfinite(i) and _isfinite(g)):
+                return None
+            if ia is not None:
+                f[ia] += i
+            if ik is not None:
+                f[ik] -= i
+            if con_bloques:
+                bloques.append(((ia, ik), (ia, ik), ((g, -g), (-g, g))))
+            continue
+        d = entrada[1]
+        p = d.p
+        if d.tipo == "D":
+            ia, ik = d.idx
+            vd = (0.0 if ia is None else x[ia]) - (0.0 if ik is None else x[ik])
+            i, g = _diodo_f(vd, p)
+            if not (_isfinite(i) and _isfinite(g)):
+                return None
+            if ia is not None:
+                f[ia] += i
+            if ik is not None:
+                f[ik] -= i
+            if con_bloques:
+                bloques.append(((ia, ik), (ia, ik), ((g, -g), (-g, g))))
+        elif d.tipo == "Q":
+            ic_, ib_, ie_ = d.idx
+            vc_, vb_, ve_ = _v(x, ic_), _v(x, ib_), _v(x, ie_)
+            r = _bjt_punto(vc_, vb_, ve_, p)
+            if r is None:
+                return None
+            cur, jac = r
+            for idx, i in zip(d.idx, cur):
+                if idx is not None:
+                    f[idx] += i
+            if con_bloques:
+                bloques.append((d.idx, d.idx, jac))
+            if d.rbb is not None:
+                x_idx, rb = d.rbb
+                ev = _bjt_rbb_f(vc_, vb_, ve_, p, rb, cur, jac)
+                if ev is None:
+                    return None
+                rbb_v, grad = ev
+                dvx = _v(x, x_idx) - vb_
+                g_ = 1.0 / rbb_v - 1.0 / rb
+                corr = dvx * g_
+                if x_idx is not None:
+                    f[x_idx] += corr
+                if ib_ is not None:
+                    f[ib_] -= corr
+                if con_bloques:
+                    k_ = -dvx / (rbb_v * rbb_v)
+                    dmap: dict = {}
+                    for node, gk in zip(d.idx, grad):
+                        if node is not None:
+                            dmap[node] = dmap.get(node, 0.0) + k_ * gk
+                    if x_idx is not None:
+                        dmap[x_idx] = dmap.get(x_idx, 0.0) + g_
+                    if ib_ is not None:
+                        dmap[ib_] = dmap.get(ib_, 0.0) - g_
+                    cols = tuple(dmap)
+                    mat = (tuple(dmap.get(c, 0.0) for c in cols),
+                           tuple(-dmap.get(c, 0.0) for c in cols))
+                    bloques.append(((x_idx, ib_), cols, mat))
+        elif d.tipo == "M":
+            r = _mos_f(*(_v(x, i) for i in d.idx), p)
+            if r is None:
+                return None
+            cur, jac = r
+            for idx, i in zip(d.idx, cur):
+                if idx is not None:
+                    f[idx] += i
+            if con_bloques:
+                bloques.append((d.idx, d.idx, jac))
+        elif d.tipo == "J":
+            r = _jfet_f(*(_v(x, i) for i in d.idx), p)
+            if r is None:
+                return None
+            cur, jac = r
+            for idx, i in zip(d.idx, cur):
+                if idx is not None:
+                    f[idx] += i
+            if con_bloques:
+                bloques.append((d.idx, d.idx, jac))
+    return bloques
+
+
 def newton(g_filas, b, dispositivos, x0=None, max_iter=100, extra=None,
            congelar=False, lu_previa=None, devolver_lu=False,
            aceptar_delta=False, precision=1e-7):
@@ -1522,23 +1638,32 @@ def newton(g_filas, b, dispositivos, x0=None, max_iter=100, extra=None,
     n = len(g_filas)
     x = [0.0] * n if x0 is None else list(x0)
     uniones = _uniones_cacheadas(dispositivos)
-    prep = _prepara(dispositivos)
-
-    filas_t = [(tuple(fila.keys()), tuple(fila.values())) for fila in g_filas]
+    prep = _prepara_cacheada(dispositivos)
+    filas_c = _filas_compactas_cacheadas(g_filas)
+    _isfinite = math.isfinite
 
     def residuo(xx, con_bloques=True):
-        ev = evalua(xx, dispositivos, prep, con_bloques)
-        if ev is None:
-            return None, None
-        corrientes, bloques = ev
-        if not con_bloques:
-            bloques = None
         f = [0.0] * n
-        _xget = xx.__getitem__
-        for i, (_cols, _vals) in enumerate(filas_t):
-            f[i] = -b[i] + sum(map(_mul, _vals, map(_xget, _cols)))
-        for idx, i in corrientes.items():
-            f[idx] += i
+        for i, items in enumerate(filas_c):
+            k = len(items)
+            if k == 2:
+                (c0, v0), (c1, v1) = items
+                f[i] = -b[i] + (v0 * xx[c0] + v1 * xx[c1])
+            elif k == 3:
+                (c0, v0), (c1, v1), (c2, v2) = items
+                f[i] = -b[i] + (v0 * xx[c0] + v1 * xx[c1] + v2 * xx[c2])
+            elif k == 1:
+                c0, v0 = items[0]
+                f[i] = -b[i] + v0 * xx[c0]
+            else:
+                acc = 0.0
+                for c, v in items:
+                    acc += v * xx[c]
+                f[i] = -b[i] + acc
+        res = _evalua_en_f(xx, prep, f, con_bloques)
+        if res is None:
+            return None, None
+        bloques = res if con_bloques else None
         if extra is not None:
             ap, bl = extra(xx)
             if ap is None:

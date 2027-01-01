@@ -53,7 +53,7 @@ from __future__ import annotations
 import cmath
 import heapq
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from decimal import Decimal
 
 from academic_core.domain.circuits.circuit import Circuit
@@ -101,26 +101,30 @@ def conviene(circuito: Circuit) -> tuple:
 class FactorLU:
     """LU dispersa de una matriz cuadrada (filas como dicts {col: valor})."""
 
-    __slots__ = ("n", "pasos", "u")
+    __slots__ = ("n", "pasos", "u", "_pasos_t", "_u_rev")
 
     def __init__(self, n: int, pasos: list, u: list) -> None:
         self.n = n
         self.pasos = pasos      # [(fila_pivote, [(fila, factor), ...]), ...]
         self.u = u              # [(col, fila_pivote, diag, [(j, v), ...]), ...] en orden
+        self._pasos_t = tuple((p, tuple(mult)) for p, mult in pasos if mult)
+        self._u_rev = tuple((col, p, diag, tuple(resto))
+                            for col, p, diag, resto in reversed(u))
 
     def resuelve(self, b: list) -> list:
         """x tal que A x = b (b no se modifica)."""
         y = list(b)
-        for p, mult in self.pasos:
+        for p, mult in self._pasos_t:
             bp = y[p]
             if bp:
                 for r, f in mult:
                     y[r] -= f * bp
         x = [0.0] * self.n
-        for col, p, diag, resto in reversed(self.u):
+        for col, p, diag, resto in self._u_rev:
             acc = y[p]
-            for j, v in resto:
-                acc -= v * x[j]
+            if resto:
+                for j, v in resto:
+                    acc -= v * x[j]
             x[col] = acc / diag
         return x
 
@@ -238,6 +242,7 @@ class SistemaRapido:
     lineas: list = ()      # [(ref, k1, k2, p1, p2, s1, s2, Z0, TD)] (None = referencia)
     perdidas: dict = None  # ref -> (R, G) totales de las líneas con pérdidas (2026-12-02)
     dispositivos: tuple = ()  # no lineales indexados (`rapido_no_lineal`), vacío = lineal
+    _cache_tran: dict | None = field(default=None, init=False, repr=False, compare=False)
 
     def tension(self, x: list, red: str):
         i = self.nudos.get(red)
@@ -837,23 +842,35 @@ def _integra(sis: SistemaRapido, h: float, pasos: int, metodo: str,
     dyn_qp_in = inicio[5] if len(inicio) > 5 else None
     dyn_qp_f: dict = {}
     k_c = (2.0 if metodo == "TR" else 1.0) / h
-    filas = [dict(f) for f in sis.g]
-    caps = [(ref.upper(), i1, i2, k_c * c) for ref, i1, i2, c in sis.caps]
-    for _ref, i1, i2, gc in caps:
-        _sella_c(filas, i1, i2, gc)
-    bobs = []
-    for ref, k, ind in sis.bobs:
-        c = next(c for c in sis.circuito.components if c.ref == ref)
-        r_l = k_c * ind
-        _suma(filas[k], k, -r_l)
-        bobs.append((ref.upper(), k, r_l, sis.nudos.get(c.pins["1"]), sis.nudos.get(c.pins["2"])))
-    for linea in sis.lineas:
-        if h > linea[8] * (1 + 1e-12):
-            # la onda que llega en t salió en t − TD > t − h: haría falta el
-            # estado del propio paso (extrapolar); se rehúsa (SPICE limita h ≤ TD)
-            raise NoSoportado(f"{linea[0]}: paso {h:g} s > TD = {linea[8]:g} s")
-        _sella_branin(filas, linea)
-    lu = factoriza(filas)
+    cache = sis._cache_tran
+    if cache is None:
+        cache = {}
+        sis._cache_tran = cache
+    clave_lu = (metodo, h)
+    entrada_lu = cache.get(clave_lu)
+    if entrada_lu is not None:
+        filas, caps, bobs, lu = entrada_lu
+    else:
+        filas = [dict(f) for f in sis.g]
+        caps = [(ref.upper(), i1, i2, k_c * c) for ref, i1, i2, c in sis.caps]
+        for _ref, i1, i2, gc in caps:
+            _sella_c(filas, i1, i2, gc)
+        bobs = []
+        for ref, k, ind in sis.bobs:
+            c = next(c for c in sis.circuito.components if c.ref == ref)
+            r_l = k_c * ind
+            _suma(filas[k], k, -r_l)
+            bobs.append((ref.upper(), k, r_l, sis.nudos.get(c.pins["1"]), sis.nudos.get(c.pins["2"])))
+        for linea in sis.lineas:
+            if h > linea[8] * (1 + 1e-12):
+                # la onda que llega en t salió en t − TD > t − h: haría falta el
+                # estado del propio paso (extrapolar); se rehúsa (SPICE limita h ≤ TD)
+                raise NoSoportado(f"{linea[0]}: paso {h:g} s > TD = {linea[8]:g} s")
+            _sella_branin(filas, linea)
+        lu = None if sis.dispositivos else factoriza(filas)
+        if len(cache) > 8:
+            cache.clear()
+        cache[clave_lu] = (filas, caps, bobs, lu)
     tr = 1.0 if metodo == "TR" else 0.0
     # §8.15: estado en listas por índice; la referencia es la casilla n (siempre 0)
     # de b y de x, así no hay comprobaciones de None en el bucle de cada paso
@@ -888,7 +905,7 @@ def _integra(sis: SistemaRapido, h: float, pasos: int, metodo: str,
     tiempos = [t0]
     estados = [x]
     x_ant = None
-    resuelve = lu.resuelve
+    resuelve = lu.resuelve if lu is not None else None
     newton_nl = None
     SinConvNL = None
     lu_nl = None
@@ -1175,6 +1192,7 @@ def _integra(sis: SistemaRapido, h: float, pasos: int, metodo: str,
         from academic_core.domain.circuits.mna.rapido_no_lineal import SinConvergencia as _SC
         from academic_core.domain.circuits.mna.rapido_no_lineal import newton as _newton_nl
         newton_nl, SinConvNL = _newton_nl, _SC
+    rng_n = range(n)
     for paso in range(1, pasos + 1):
         t = t0 + paso * h
         b = list(b_fijo) if estatico else _b_en(sis, t, ctx) + [0.0]
@@ -1191,9 +1209,10 @@ def _integra(sis: SistemaRapido, h: float, pasos: int, metodo: str,
         if newton_nl is not None:
             try:
                 # predictor: extrapola el paso anterior (arranque casi en la raíz)
+                b.pop()
                 x0_nl = x[:n] if x_ant is None else [
-                    2.0 * a - b_ for a, b_ in zip(x[:n], x_ant[:n])]
-                xn, lu_nl, _its = newton_nl(filas, b[:n], sis.dispositivos, x0_nl,
+                    2.0 * x[i] - x_ant[i] for i in rng_n]
+                xn, lu_nl, _its = newton_nl(filas, b, sis.dispositivos, x0_nl,
                                             congelar=True, lu_previa=lu_nl,
                                             devolver_lu=True, extra=extra_cargas,
                                             aceptar_delta=True)
