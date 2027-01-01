@@ -255,54 +255,80 @@ def contact_schedule_deadlines_optimal(*, windows: tuple, tasks: tuple,
         if key_h > best_key or (key_h == best_key and heuristic < best_order):
             best_key, best_sched, best_order = key_h, sched_h, heuristic
     vol_of = {t[0]: t[2] for t in parsed_t}
+    sorted_ids = tuple(sorted(input_ids))
+    n_tasks = len(sorted_ids)
+    bit_of = [1 << i for i in range(n_tasks)]
+    idx_of = {tid: i for i, tid in enumerate(sorted_ids)}
+    sig_of = [None] * n_tasks
+    task_by_idx = [None] * n_tasks
+    vol_by_idx = [None] * n_tasks
+    for i, tid in enumerate(sorted_ids):
+        t_rec = by_id[tid]
+        task_by_idx[i] = t_rec
+        vol_by_idx[i] = t_rec[2]
+        sig_of[i] = (t_rec[1], t_rec[2], t_rec[3], t_rec[4])
+    all_by_vol = tuple((bit_of[idx_of[tid]], vol_of[tid])
+                       for tid in sorted(sorted_ids, key=lambda t: vol_of[t]))
+    all_mask = (1 << n_tasks) - 1
+    total_all_vol = sum((vol_of[tid] for tid in sorted_ids), Decimal(0))
+    zero_d = Decimal(0)
     nodes = [0]
     memo = {}
 
-    def dfs(prefix, remaining, station_free, sat_free, segments,
+    def _leq(d0, d1):
+        for k, v0 in d0.items():
+            if v0 > d1.get(k, zero_d):
+                return False
+        for k, v1 in d1.items():
+            if k not in d0 and zero_d > v1:
+                return False
+        return True
+
+    def dfs(prefix, rem_mask, rem_vol_sum, station_free, sat_free, segments,
             finishes, leftovers, total, completed):
         nodes[0] += 1
         if nodes[0] > node_budget:
             raise _fail(ControlStatus.UNSUPPORTED,
                         "presupuesto de nodos B&B excedido")
         nonlocal best_key, best_sched, best_order
-        cap_ub = Decimal(0)
+        cap_ub = zero_d
         for _cid, _stu, _sau, _t0u, _t1u, _rateu in parsed_w:
-            _startu = max(_t0u, station_free.get(_stu, Decimal(0)),
-                          sat_free.get(_sau, Decimal(0)))
+            _startu = max(_t0u, station_free.get(_stu, zero_d),
+                          sat_free.get(_sau, zero_d))
             if _t1u > _startu:
                 cap_ub = ctx.add(cap_ub, ctx.multiply(_rateu,
                                                       ctx.subtract(_t1u, _startu)))
-        vols_sorted = sorted(vol_of[tid] for tid in remaining)
-        cum_vol = Decimal(0)
+        cum_vol = zero_d
         extra_comp = 0
-        for _v in vols_sorted:
-            cum_vol = ctx.add(cum_vol, _v)
-            if cum_vol <= cap_ub:
-                extra_comp += 1
-            else:
-                break
+        for _bbit, _v in all_by_vol:
+            if rem_mask & _bbit:
+                cum_vol = ctx.add(cum_vol, _v)
+                if cum_vol <= cap_ub:
+                    extra_comp += 1
+                else:
+                    break
         comp_ub = completed + extra_comp
-        bits_ub = total + min(sum(vols_sorted, Decimal(0)), cap_ub)
+        bits_ub = total + (rem_vol_sum if rem_vol_sum < cap_ub else cap_ub)
         if comp_ub < best_key[0] or (comp_ub == best_key[0]
                                      and bits_ub < best_key[1]):
             return
         if comp_ub == best_key[0] and bits_ub == best_key[1] \
                 and prefix > best_order[:len(prefix)]:
             return  # empate solo podría ganar con orden lexicográfico menor
-        def _leq(d0, d1):
-            return all(d0.get(k, Decimal(0)) <= d1.get(k, Decimal(0))
-                       for k in set(d0) | set(d1))
-        entries = memo.get(remaining, [])
-        for sf0, pf0, comp0, bits0, pref0 in entries:
-            if comp0 >= completed and bits0 >= total and pref0 <= prefix \
-                    and _leq(sf0, station_free) and _leq(pf0, sat_free):
-                return  # estado dominado: no puede mejorar el óptimo
-        memo[remaining] = [
-            e for e in entries
-            if not (completed >= e[2] and total >= e[3] and prefix <= e[4]
-                    and _leq(station_free, e[0]) and _leq(sat_free, e[1]))
-        ] + [(dict(station_free), dict(sat_free), completed, total, prefix)]
-        if not remaining:
+        entries = memo.get(rem_mask)
+        if entries:
+            for sf0, pf0, comp0, bits0, pref0 in entries:
+                if comp0 >= completed and bits0 >= total and pref0 <= prefix \
+                        and _leq(sf0, station_free) and _leq(pf0, sat_free):
+                    return  # estado dominado: no puede mejorar el óptimo
+            memo[rem_mask] = [
+                e for e in entries
+                if not (completed >= e[2] and total >= e[3] and prefix <= e[4]
+                        and _leq(station_free, e[0]) and _leq(sat_free, e[1]))
+            ] + [(dict(station_free), dict(sat_free), completed, total, prefix)]
+        else:
+            memo[rem_mask] = [(dict(station_free), dict(sat_free), completed, total, prefix)]
+        if not rem_mask:
             key = (completed, total)
             if key > best_key or (key == best_key and prefix < best_order):
                 best_key = key
@@ -310,21 +336,32 @@ def contact_schedule_deadlines_optimal(*, windows: tuple, tasks: tuple,
                 best_sched = build_result(list(segments), dict(finishes),
                                           dict(leftovers), total)
             return
-        for tid in list(remaining):
+        seen_sigs = set()
+        m = rem_mask
+        while m:
+            lsb = m & -m
+            m ^= lsb
+            i = lsb.bit_length() - 1
+            sig = sig_of[i]
+            if sig in seen_sigs:
+                continue  # simetría exacta: misma (sat, vol, rel, dl) con tid lexicográficamente menor ya explorado
+            seen_sigs.add(sig)
+            tid = sorted_ids[i]
             sf = dict(station_free)
             pf = dict(sat_free)
             segs = list(segments)
-            fin, left = fill(by_id[tid], sf, pf, segs)
+            fin, left = fill(task_by_idx[i], sf, pf, segs)
             fin2 = dict(finishes)
             left2 = dict(leftovers)
             fin2[tid] = fin
             left2[tid] = left
-            dfs(prefix + (tid,), tuple(x for x in remaining if x != tid),
+            vt = vol_by_idx[i]
+            dfs(prefix + (tid,), rem_mask ^ lsb, ctx.subtract(rem_vol_sum, vt),
                 sf, pf, segs, fin2, left2,
-                ctx.add(total, ctx.subtract(vol_of[tid], left)),
+                ctx.add(total, ctx.subtract(vt, left)),
                 completed + (1 if fin is not None else 0))
 
-    dfs((), tuple(input_ids), {}, {}, [], {}, {}, Decimal(0), 0)
+    dfs((), all_mask, total_all_vol, {}, {}, [], {}, {}, zero_d, 0)
     return ContactDeadlineOptimalResult(best_sched, best_order, nodes[0])
 
 @dataclass(frozen=True)

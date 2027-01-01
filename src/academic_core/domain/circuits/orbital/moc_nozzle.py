@@ -21,6 +21,7 @@ en la red). Implementación propia en Decimal; sin copiar código.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import lru_cache
 import math
 from decimal import Decimal
 
@@ -32,7 +33,7 @@ from academic_core.domain.circuits.math import (
     decimal_sqrt,
     make_context,
 )
-from academic_core.domain.circuits.math.trig import decimal_asin
+from academic_core.domain.circuits.math.trig import decimal_asin, decimal_atan, decimal_sincos
 from academic_core.domain.circuits.orbital.advanced_orbit import (
     mach_from_prandtl_meyer_rad,
     prandtl_meyer_rad,
@@ -64,7 +65,8 @@ def _pos(value: object, label: str) -> Decimal:
 
 
 def _tan(ctx, angle: Decimal) -> Decimal:
-    return ctx.divide(decimal_sin(angle), decimal_cos(angle))
+    s, c = decimal_sincos(angle, ctx)
+    return ctx.divide(s, c)
 
 
 def _mu_from_mach(ctx, mach: Decimal) -> Decimal:
@@ -269,43 +271,66 @@ def _seg_len(ctx, pa: MocPoint, pb: MocPoint, x: Decimal, y: Decimal) -> Decimal
     return decimal_sqrt(ctx.add(ctx.multiply(dx, dx), ctx.multiply(dy, dy)))
 
 
+@lru_cache(maxsize=64)
+def _pm_constants(gamma: Decimal) -> tuple[Decimal, Decimal, Decimal, Decimal]:
+    """Constantes de Prandtl-Meyer dependientes solo de γ: (νmax, k, 1/k, (γ-1)/2)."""
+    ctx = make_context()
+    ratio = ctx.divide(ctx.add(gamma, 1), ctx.subtract(gamma, 1))
+    k = decimal_sqrt(ratio, ctx)
+    inv_k = decimal_sqrt(ctx.divide(1, ratio), ctx)
+    nu_max = ctx.multiply(ctx.divide(decimal_pi(ctx), 2), ctx.subtract(k, 1))
+    g_half = ctx.divide(ctx.subtract(gamma, 1), 2)
+    return nu_max, k, inv_k, g_half
+
+
+def _nu_max_cached(gamma: Decimal) -> Decimal:
+    return _pm_constants(gamma)[0]
+
+
 def _mach_from_nu_local(ctx, nu: Decimal, gamma: Decimal, guess_mach: Decimal) -> Decimal:
     """Inversión ν(M) con Newton analítico (dν/dM = √(M²−1)/(M(1+(γ−1)/2·M²)))
     y salvaguarda de bisección en [1, hi]. Robusta en M→1 (derivada nula)."""
     if nu == 0:
         return _D(1)
-    nu_max = ctx.multiply(ctx.divide(decimal_pi(), 2),
-                          ctx.subtract(decimal_sqrt(ctx.divide(ctx.add(gamma, 1),
-                                                               ctx.subtract(gamma, 1))), 1))
+    nu_max, k, inv_k, g_half = _pm_constants(gamma)
     if nu >= nu_max:
         raise _fail(ControlStatus.UNSUPPORTED, "ν fuera del rango físico (< νmax)")
     lo = _D(1)
-    hi = ctx.max(guess_mach, _D("1.0000001"))
-    for _ in range(200):
-        if prandtl_meyer_rad(mach=hi, gamma=gamma) >= nu:
-            break
-        hi = ctx.multiply(hi, 2)
-    else:
-        raise _fail(ControlStatus.UNSUPPORTED, "inversión Prandtl-Meyer sin bracket")
-    m = guess_mach if lo < guess_mach < hi else ctx.divide(ctx.add(lo, hi), 2)
+    hi: Decimal | None = None
+    m = guess_mach if guess_mach > 1 else _D("1.1")
     for _ in range(100):
-        f_val = ctx.subtract(prandtl_meyer_rad(mach=m, gamma=gamma), nu)
+        m2 = ctx.multiply(m, m)
+        s = decimal_sqrt(ctx.subtract(m2, 1), ctx) if m > 1 else _D(0)
+        nu_m = ctx.subtract(ctx.multiply(k, decimal_atan(ctx.multiply(inv_k, s), ctx)),
+                            decimal_atan(s, ctx)) if m > 1 else _D(0)
+        f_val = ctx.subtract(nu_m, nu)
         if ctx.abs(f_val) < _D("1E-18"):
             return m
         if f_val > 0:
-            hi = m
+            hi = m if hi is None or m < hi else hi
         else:
-            lo = m
+            lo = m if m > lo else lo
         if m > 1:
-            deriv = ctx.divide(decimal_sqrt(ctx.subtract(ctx.multiply(m, m), 1)),
-                               ctx.multiply(m, ctx.add(1, ctx.multiply(
-                                   ctx.divide(ctx.subtract(gamma, 1), 2), ctx.multiply(m, m)))))
+            deriv = ctx.divide(s, ctx.multiply(m, ctx.add(1, ctx.multiply(g_half, m2))))
         else:
             deriv = _D(0)
-        m_new = ctx.subtract(m, ctx.divide(f_val, deriv)) if deriv != 0 else ctx.divide(ctx.add(lo, hi), 2)
-        if not (lo < m_new < hi):
-            m_new = ctx.divide(ctx.add(lo, hi), 2)
-        m = m_new
+        if deriv != 0:
+            m_new = ctx.subtract(m, ctx.divide(f_val, deriv))
+            if m_new > lo and (hi is None or m_new < hi):
+                m = m_new
+                continue
+        if hi is None:
+            hi = ctx.max(m, _D("1.0000001"))
+            for _ in range(200):
+                hi = ctx.multiply(hi, 2)
+                s_hi = decimal_sqrt(ctx.subtract(ctx.multiply(hi, hi), 1), ctx)
+                nu_hi = ctx.subtract(ctx.multiply(k, decimal_atan(ctx.multiply(inv_k, s_hi), ctx)),
+                                     decimal_atan(s_hi, ctx))
+                if nu_hi >= nu:
+                    break
+            else:
+                raise _fail(ControlStatus.UNSUPPORTED, "inversión Prandtl-Meyer sin bracket")
+        m = ctx.divide(ctx.add(lo, hi), 2)
     raise _fail(ControlStatus.UNSUPPORTED, "inversión Prandtl-Meyer sin converger (local)")
 
 
@@ -318,19 +343,23 @@ def _axisym_centerline_point(r_point: MocPoint, gamma: Decimal,
                              include_source: bool) -> MocPoint:
     ctx = make_context()
     seed = _centerline_point(r_point, gamma)
+    if not include_source:
+        return seed
     theta_p, nu_p, mach_p, mu_p = seed.theta_rad, seed.nu_rad, seed.mach, seed.mu_rad
     x_p = seed.x_m
-    for _ in range(200):
+    nu_max = _nu_max_cached(gamma)
+    a_r = ctx.add(r_point.theta_rad, r_point.nu_rad)
+    prev_err: Decimal | None = None
+    shrink_ratio = _D("0.75")
+    for it in range(200):
         probe = MocPoint(x_p, _D(0), theta_p, nu_p, mach_p, mu_p)
-        if include_source:
-            nu_new = ctx.add(ctx.add(r_point.theta_rad, r_point.nu_rad),
-                             ctx.multiply(_source_mid(ctx, r_point, probe),
-                                          _seg_len(ctx, r_point, probe, x_p, _D(0))))
-        else:
-            nu_new = ctx.add(r_point.theta_rad, r_point.nu_rad)
-        if nu_new < 0 or nu_new >= _nu_max(ctx, gamma):
+        nu_new = ctx.add(a_r, ctx.multiply(_source_mid(ctx, r_point, probe),
+                                           _seg_len(ctx, r_point, probe, x_p, _D(0))))
+        clamped = False
+        if nu_new < 0 or nu_new >= nu_max:
+            clamped = True
             nu_new = ctx.divide(ctx.add(nu_new, nu_p), 2)
-            if nu_new < 0 or nu_new >= _nu_max(ctx, gamma):
+            if nu_new < 0 or nu_new >= nu_max:
                 nu_new = nu_p
         mach_new, mu_new = _state_from_nu(ctx, nu_new, gamma, mach_p)
         m_minus = _tan(ctx, ctx.divide(ctx.add(ctx.subtract(r_point.theta_rad, r_point.mu_rad),
@@ -338,44 +367,50 @@ def _axisym_centerline_point(r_point: MocPoint, gamma: Decimal,
         if m_minus == 0:
             raise _fail(ControlStatus.UNSUPPORTED, "característica degenerada hacia el eje")
         x_new = ctx.add(r_point.x_m, ctx.divide(ctx.minus(r_point.y_m), m_minus))
-        done = ctx.abs(ctx.subtract(nu_new, nu_p)) < _D("1E-22") \
-            and ctx.abs(ctx.subtract(x_new, x_p)) < _D("1E-16")
-        nu_p = ctx.divide(ctx.add(nu_p, nu_new), 2) if not done else nu_new
-        mach_p, mu_p = _state_from_nu(ctx, nu_p, gamma, mach_p)
-        x_p = x_new if done else ctx.divide(ctx.add(x_p, x_new), 2)
-        if done:
-            break
+        err_nu = ctx.abs(ctx.subtract(nu_new, nu_p))
+        err_x = ctx.abs(ctx.subtract(x_new, x_p))
+        if err_nu < _D("1E-22") and err_x < _D("1E-16"):
+            return MocPoint(x_new, _D(0), _D(0), nu_new, mach_new, mu_new)
+        err = err_nu if err_nu > err_x else err_x
+        if it >= 4 and not clamped and prev_err is not None and err < ctx.multiply(prev_err, shrink_ratio):
+            nu_p, mach_p, mu_p, x_p = nu_new, mach_new, mu_new, x_new
+        else:
+            nu_p = ctx.divide(ctx.add(nu_p, nu_new), 2)
+            mach_p, mu_p = _state_from_nu(ctx, nu_p, gamma, ctx.divide(ctx.add(mach_p, mach_new), 2))
+            x_p = ctx.divide(ctx.add(x_p, x_new), 2)
+        prev_err = err
     return MocPoint(x_p, _D(0), _D(0), nu_p, mach_p, mu_p)
 
 
 def _nu_max(ctx, gamma: Decimal) -> Decimal:
-    return ctx.multiply(ctx.divide(decimal_pi(), 2),
-                        ctx.subtract(decimal_sqrt(ctx.divide(ctx.add(gamma, 1),
-                                                             ctx.subtract(gamma, 1))), 1))
+    _ = ctx
+    return _nu_max_cached(gamma)
 
 
 def _axisym_interior_point(r_point: MocPoint, l_point: MocPoint, gamma: Decimal,
                            include_source: bool) -> MocPoint:
     ctx = make_context()
+    seed = _interior_point(r_point, l_point, gamma)
+    if not include_source:
+        return seed
     a_r = ctx.add(r_point.theta_rad, r_point.nu_rad)
     b_l = ctx.subtract(l_point.theta_rad, l_point.nu_rad)
-    seed = _interior_point(r_point, l_point, gamma)
     theta_p, nu_p, mach_p, mu_p = seed.theta_rad, seed.nu_rad, seed.mach, seed.mu_rad
     x_p, y_p = seed.x_m, seed.y_m
-    nu_max = _nu_max(ctx, gamma)
-    for _ in range(200):
+    nu_max = _nu_max_cached(gamma)
+    prev_err: Decimal | None = None
+    shrink_ratio = _D("0.75")
+    for it in range(200):
         probe = MocPoint(x_p, y_p, theta_p, nu_p, mach_p, mu_p)
-        if include_source:
-            a_val = ctx.add(a_r, ctx.multiply(_source_mid(ctx, r_point, probe),
-                                              _seg_len(ctx, r_point, probe, x_p, y_p)))
-            b_val = ctx.subtract(b_l, ctx.multiply(_source_mid(ctx, l_point, probe),
-                                                   _seg_len(ctx, l_point, probe, x_p, y_p)))
-        else:
-            a_val, b_val = a_r, b_l
+        a_val = ctx.add(a_r, ctx.multiply(_source_mid(ctx, r_point, probe),
+                                          _seg_len(ctx, r_point, probe, x_p, y_p)))
+        b_val = ctx.subtract(b_l, ctx.multiply(_source_mid(ctx, l_point, probe),
+                                               _seg_len(ctx, l_point, probe, x_p, y_p)))
         theta_new = ctx.divide(ctx.add(a_val, b_val), 2)
         nu_new = ctx.divide(ctx.subtract(a_val, b_val), 2)
+        clamped = False
         if nu_new < 0 or nu_new >= nu_max:
-            # Dibujo hacia atrás: media con el estado actual y reintento.
+            clamped = True
             theta_new = ctx.divide(ctx.add(theta_new, theta_p), 2)
             nu_new = ctx.divide(ctx.add(nu_new, nu_p), 2)
             if nu_new < 0 or nu_new >= nu_max:
@@ -393,18 +428,23 @@ def _axisym_interior_point(r_point: MocPoint, l_point: MocPoint, gamma: Decimal,
                                                 ctx.multiply(m_plus, l_point.x_m))),
                            ctx.subtract(m_minus, m_plus))
         y_new = ctx.add(r_point.y_m, ctx.multiply(m_minus, ctx.subtract(x_new, r_point.x_m)))
-        done = ctx.abs(ctx.subtract(theta_new, theta_p)) < _D("1E-22") \
-            and ctx.abs(ctx.subtract(x_new, x_p)) < _D("1E-16")
-        if done:
+        err_th = ctx.abs(ctx.subtract(theta_new, theta_p))
+        err_x = ctx.abs(ctx.subtract(x_new, x_p))
+        if err_th < _D("1E-22") and err_x < _D("1E-16"):
+            return MocPoint(x_new, y_new, theta_new, nu_new, mach_new, mu_new)
+        err = err_th if err_th > err_x else err_x
+        if (it >= 4 and not clamped and y_new >= 0 and prev_err is not None
+                and err < ctx.multiply(prev_err, shrink_ratio)):
             theta_p, nu_p, mach_p, mu_p, x_p, y_p = theta_new, nu_new, mach_new, mu_new, x_new, y_new
-            break
-        theta_p = ctx.divide(ctx.add(theta_p, theta_new), 2)
-        nu_p = ctx.divide(ctx.add(nu_p, nu_new), 2)
-        mach_p, mu_p = _state_from_nu(ctx, nu_p, gamma, mach_p)
-        x_p = ctx.divide(ctx.add(x_p, x_new), 2)
-        y_p = ctx.divide(ctx.add(y_p, y_new), 2)
-        if y_p < 0:
-            y_p = _D(0)
+        else:
+            theta_p = ctx.divide(ctx.add(theta_p, theta_new), 2)
+            nu_p = ctx.divide(ctx.add(nu_p, nu_new), 2)
+            mach_p, mu_p = _state_from_nu(ctx, nu_p, gamma, ctx.divide(ctx.add(mach_p, mach_new), 2))
+            x_p = ctx.divide(ctx.add(x_p, x_new), 2)
+            y_p = ctx.divide(ctx.add(y_p, y_new), 2)
+            if y_p < 0:
+                y_p = _D(0)
+        prev_err = err
     return MocPoint(x_p, y_p, theta_p, nu_p, mach_p, mu_p)
 
 
@@ -413,21 +453,24 @@ def _axisym_wall_design_point(f_point: MocPoint, w_prev: MocPoint, a_wall: Decim
     """Pared axisimétrica: A_P := a_wall (θ+ν prescrito de diseño), B_P transportado
     desde F por su C+ con término fuente; intersección C+/tangente de pared."""
     ctx = make_context()
-    b_f = ctx.subtract(f_point.theta_rad, f_point.nu_rad)
     seed = _wall_design_point(f_point, w_prev, a_wall, gamma)
+    if not include_source:
+        return seed
+    b_f = ctx.subtract(f_point.theta_rad, f_point.nu_rad)
     theta_p, nu_p, mach_p, mu_p = seed.theta_rad, seed.nu_rad, seed.mach, seed.mu_rad
     x_p, y_p = seed.x_m, seed.y_m
-    nu_max = _nu_max(ctx, gamma)
-    for _ in range(200):
+    nu_max = _nu_max_cached(gamma)
+    prev_err: Decimal | None = None
+    shrink_ratio = _D("0.75")
+    for it in range(200):
         probe = MocPoint(x_p, y_p, theta_p, nu_p, mach_p, mu_p)
-        if include_source:
-            b_val = ctx.subtract(b_f, ctx.multiply(_source_mid(ctx, f_point, probe),
-                                                   _seg_len(ctx, f_point, probe, x_p, y_p)))
-        else:
-            b_val = b_f
+        b_val = ctx.subtract(b_f, ctx.multiply(_source_mid(ctx, f_point, probe),
+                                               _seg_len(ctx, f_point, probe, x_p, y_p)))
         theta_new = ctx.divide(ctx.add(a_wall, b_val), 2)
         nu_new = ctx.divide(ctx.subtract(a_wall, b_val), 2)
+        clamped = False
         if nu_new < 0 or nu_new >= nu_max:
+            clamped = True
             theta_new = ctx.divide(ctx.add(theta_new, theta_p), 2)
             nu_new = ctx.divide(ctx.add(nu_new, nu_p), 2)
             if nu_new < 0 or nu_new >= nu_max:
@@ -444,18 +487,23 @@ def _axisym_wall_design_point(f_point: MocPoint, w_prev: MocPoint, a_wall: Decim
                                                 ctx.multiply(m_wall, w_prev.x_m))),
                            ctx.subtract(m_plus, m_wall))
         y_new = ctx.add(f_point.y_m, ctx.multiply(m_plus, ctx.subtract(x_new, f_point.x_m)))
-        done = ctx.abs(ctx.subtract(theta_new, theta_p)) < _D("1E-22") \
-            and ctx.abs(ctx.subtract(x_new, x_p)) < _D("1E-16")
-        if done:
+        err_th = ctx.abs(ctx.subtract(theta_new, theta_p))
+        err_x = ctx.abs(ctx.subtract(x_new, x_p))
+        if err_th < _D("1E-22") and err_x < _D("1E-16"):
+            return MocPoint(x_new, y_new, theta_new, nu_new, mach_new, mu_new)
+        err = err_th if err_th > err_x else err_x
+        if (it >= 4 and not clamped and y_new >= 0 and prev_err is not None
+                and err < ctx.multiply(prev_err, shrink_ratio)):
             theta_p, nu_p, mach_p, mu_p, x_p, y_p = theta_new, nu_new, mach_new, mu_new, x_new, y_new
-            break
-        theta_p = ctx.divide(ctx.add(theta_p, theta_new), 2)
-        nu_p = ctx.divide(ctx.add(nu_p, nu_new), 2)
-        mach_p, mu_p = _state_from_nu(ctx, nu_p, gamma, mach_p)
-        x_p = ctx.divide(ctx.add(x_p, x_new), 2)
-        y_p = ctx.divide(ctx.add(y_p, y_new), 2)
-        if y_p < 0:
-            y_p = _D(0)
+        else:
+            theta_p = ctx.divide(ctx.add(theta_p, theta_new), 2)
+            nu_p = ctx.divide(ctx.add(nu_p, nu_new), 2)
+            mach_p, mu_p = _state_from_nu(ctx, nu_p, gamma, ctx.divide(ctx.add(mach_p, mach_new), 2))
+            x_p = ctx.divide(ctx.add(x_p, x_new), 2)
+            y_p = ctx.divide(ctx.add(y_p, y_new), 2)
+            if y_p < 0:
+                y_p = _D(0)
+        prev_err = err
     return MocPoint(x_p, y_p, theta_p, nu_p, mach_p, mu_p)
 
 

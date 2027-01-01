@@ -1400,27 +1400,68 @@ class StandardAtmosphere:
         return make_context().divide(self.pressure_pa, Decimal(100))
 
 
+_US76_CACHE: tuple | None = None
+
+
+def _us76_table() -> tuple:
+    """Tabla exacta precalculada de las 7 capas US76: (gmr, [(hb, hn, tb, pb, lapse, exp_ratio), ...])."""
+    global _US76_CACHE
+    if _US76_CACHE is None:
+        ctx = make_context()
+        t = Decimal("288.15")
+        p = Decimal(101325)
+        gmr = ctx.divide(ctx.multiply(_G0_ATM, _M0_ATM), _R_STAR_ATM)
+        layers = []
+        for (hb, lapse), (hn, _) in zip(_ATM_LAYERS, _ATM_LAYERS[1:]):
+            exp_ratio = Decimal(0) if lapse == 0 else ctx.divide(gmr, lapse)
+            layers.append((hb, hn, t, p, lapse, exp_ratio))
+            dh = ctx.subtract(hn, hb)
+            if lapse == 0:
+                p = ctx.multiply(p, ctx.exp(ctx.divide(ctx.minus(ctx.multiply(gmr, dh)), t)))
+            else:
+                t_new = ctx.add(t, ctx.multiply(lapse, dh))
+                p = ctx.multiply(p, ctx.exp(ctx.multiply(exp_ratio, ctx.ln(ctx.divide(t, t_new)))))
+                t = t_new
+        _US76_CACHE = (gmr, tuple(layers))
+    return _US76_CACHE
+
+
+def _us76_state(z: Decimal, ctx) -> tuple[Decimal, Decimal, Decimal, Decimal]:
+    """Calcula (h, T, p, rho) US76 en z ∈ [0, 86000] m en O(1) capa."""
+    gmr, layers = _us76_table()
+    h = ctx.divide(ctx.multiply(_R0_EARTH_ATM, z), ctx.add(_R0_EARTH_ATM, z))
+    t = Decimal("288.15")
+    p = Decimal(101325)
+    for hb, hn, tb, pb, lapse, exp_ratio in layers:
+        if h <= hn:
+            dh = ctx.subtract(h, hb)
+            if lapse == 0:
+                t = tb
+                p = ctx.multiply(pb, ctx.exp(ctx.divide(ctx.minus(ctx.multiply(gmr, dh)), tb)))
+            else:
+                t = ctx.add(tb, ctx.multiply(lapse, dh))
+                p = ctx.multiply(pb, ctx.exp(ctx.multiply(exp_ratio, ctx.ln(ctx.divide(tb, t)))))
+            break
+    else:
+        hb, hn, tb, pb, lapse, exp_ratio = layers[-1]
+        dh = ctx.subtract(hn, hb)
+        t = ctx.add(tb, ctx.multiply(lapse, dh))
+        p = ctx.multiply(pb, ctx.exp(ctx.multiply(exp_ratio, ctx.ln(ctx.divide(tb, t)))))
+    rho = ctx.divide(ctx.multiply(p, _M0_ATM), ctx.multiply(_R_STAR_ATM, t))
+    return h, t, p, rho
+
+
+def _standard_atmosphere_density(altitude_m: Decimal, ctx=None) -> Decimal:
+    """Densidad US76 exacta (0–86 km) sin construir objeto ni checks (uso interno en integradores)."""
+    return _us76_state(altitude_m, make_context() if ctx is None else ctx)[3]
+
+
 def standard_atmosphere(altitude_m: Decimal) -> StandardAtmosphere:
     z = _dec(altitude_m, "altitud")
     if z < 0 or z > 86000:
         raise ControlError(ControlStatus.UNSUPPORTED, "atmósfera estándar: solo 0–86 km")
     ctx = make_context()
-    h = ctx.divide(ctx.multiply(_R0_EARTH_ATM, z), ctx.add(_R0_EARTH_ATM, z))
-    t = Decimal("288.15")
-    p = Decimal(101325)
-    gmr = ctx.divide(ctx.multiply(_G0_ATM, _M0_ATM), _R_STAR_ATM)  # K/m
-    for (hb, lapse), (hn, _) in zip(_ATM_LAYERS, _ATM_LAYERS[1:]):
-        top = min(h, hn)
-        dh = ctx.subtract(top, hb)
-        if lapse == 0:
-            p = ctx.multiply(p, ctx.exp(ctx.divide(ctx.minus(ctx.multiply(gmr, dh)), t)))
-        else:
-            t_new = ctx.add(t, ctx.multiply(lapse, dh))
-            p = ctx.multiply(p, _pow(ctx.divide(t, t_new), ctx.divide(gmr, lapse)))
-            t = t_new
-        if h <= hn:
-            break
-    rho = ctx.divide(ctx.multiply(p, _M0_ATM), ctx.multiply(_R_STAR_ATM, t))
+    h, t, p, rho = _us76_state(z, ctx)
     checks = (compare("gas ideal p = ρ R T / M", p,
                       ctx.divide(ctx.multiply(ctx.multiply(rho, _R_STAR_ATM), t), _M0_ATM)),
               Check("p decrece con la altitud (p <= p0)", p <= Decimal(101325), Decimal(0), Decimal(0)))
