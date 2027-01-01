@@ -32,8 +32,64 @@ env:
   PIP_DISABLE_PIP_VERSION_CHECK: 1
 
 jobs:
+  affected:
+    name: affected (${{ matrix.os }}, py ${{ matrix.python-version }})
+    if: github.event_name == 'pull_request'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+        python-version: ["3.13"]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Setup Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: |
+            requirements-lock.txt
+            requirements-test-oracles.txt
+
+      - name: Qt system libs (ubuntu only)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libegl1 libgl1 libxkbcommon0 libdbus-1-3 libfontconfig1
+
+      - name: Install (pinned) + package + test oracles
+        run: |
+          pip install -r requirements-lock.txt -r requirements-test-oracles.txt
+          pip install -e . --no-deps
+
+      - name: Static check (compile all)
+        run: python -m compileall -q src
+
+      - name: Pytest (solo tests afectados por el PR)
+        run: |
+          python tools/pruebas_afectadas.py --base ${{ github.event.pull_request.base.sha }} --out affected.txt
+          python -m pytest -m "not external and not slow and not perf" "@affected.txt" -n 2 --dist worksteal -q --tb=short
+
+      - name: Pytest perf afectados (en serie en Linux py 3.13)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set +e
+          python -m pytest -m "perf and not external and not slow" "@affected.txt" -n 0 -q --tb=short
+          rc=$?
+          set -e
+          if [ "$rc" -eq 5 ]; then exit 0; else exit "$rc"; fi
+
+      - name: SignalsLab certification gate (SG-25)
+        run: python tools/signals_cert_gate.py
+
   test:
     name: test (${{ matrix.os }}, py ${{ matrix.python-version }}, shard ${{ matrix.shard }}/6)
+    if: github.event_name != 'pull_request'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 80
     strategy:
@@ -82,6 +138,7 @@ jobs:
 
   slow:
     name: slow (ubuntu-24.04, py 3.13, shard ${{ matrix.shard }}/4)
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     strategy:
