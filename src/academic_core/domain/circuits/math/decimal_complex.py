@@ -113,7 +113,7 @@ def _mk(re: Decimal, im: Decimal) -> "DecimalComplex":
     return z
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class DecimalComplex:
     re: Decimal
     im: Decimal
@@ -155,15 +155,15 @@ class DecimalComplex:
 
     @classmethod
     def zero(cls) -> "DecimalComplex":
-        return cls(Decimal(0), Decimal(0))
+        return _ZERO_C
 
     @classmethod
     def one(cls) -> "DecimalComplex":
-        return cls(Decimal(1), Decimal(0))
+        return _ONE_C
 
     @classmethod
     def j(cls) -> "DecimalComplex":
-        return cls(Decimal(0), Decimal(1))
+        return _J_C
 
     # -- coercion -------------------------------------------------------------
     @staticmethod
@@ -334,8 +334,8 @@ class DecimalComplex:
 
     def __neg__(self) -> "DecimalComplex":
         # NOTE: unary -Decimal would apply the *global* context; use ours.
-        ctx = make_context()
-        return DecimalComplex(ctx.minus(self.re), ctx.minus(self.im))
+        ctx = _WORK_CTX
+        return _mk(ctx.minus(self.re), ctx.minus(self.im))
 
     def __pos__(self) -> "DecimalComplex":
         return self
@@ -343,8 +343,8 @@ class DecimalComplex:
     # -- structure -----------------------------------------------------------------
     def conjugate(self) -> "DecimalComplex":
         """conjugate(a + jb) = a - jb (context-explicit negation)."""
-        ctx = make_context()
-        return DecimalComplex(ctx.plus(self.re), ctx.minus(self.im))
+        ctx = _WORK_CTX
+        return _mk(ctx.plus(self.re), ctx.minus(self.im))
 
     def squared_modulus(self) -> Decimal:
         """|z|^2 under the working context (controlled precision)."""
@@ -467,6 +467,11 @@ class DecimalComplex:
         except (KeyError, ArithmeticError, ValueError) as exc:
             raise ValueError(f"bad decimal_complex mapping: {exc}") from exc
         return cls(re, im)
+
+
+_ZERO_C = _mk(_ZERO, _ZERO)
+_ONE_C = _mk(Decimal(1), _ZERO)
+_J_C = _mk(_ZERO, Decimal(1))
 
 
 def complex_from_polar(

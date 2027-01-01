@@ -77,8 +77,19 @@ def _max_entry_sqmod(rows: tuple[tuple[DecimalComplex, ...], ...]) -> Decimal:
 _CACHE = threading.local()
 
 
-def _representation(A) -> tuple:
-    return tuple(tuple((e.re.as_tuple(), e.im.as_tuple()) for e in row) for row in A)
+def _same_representation(A, B) -> bool:
+    """Short-circuiting exact representation check (Decimal.as_tuple)."""
+    if len(A) != len(B):
+        return False
+    for row_a, row_b in zip(A, B):
+        if len(row_a) != len(row_b):
+            return False
+        for ea, eb in zip(row_a, row_b):
+            if ea is eb:
+                continue
+            if ea.re.as_tuple() != eb.re.as_tuple() or ea.im.as_tuple() != eb.im.as_tuple():
+                return False
+    return True
 
 
 def hp_solve(
@@ -95,18 +106,11 @@ def hp_solve(
     rec = getattr(_CACHE, "entry", None)
     if rec is not None and rec[0] == (ctx.prec, ctx.rounding):
         # Fast O(1) path for repeated fixed-step transient solves with the exact same immutable A
-        if rec[2] is A:
+        if rec[2] is A or _same_representation(A, rec[2]):
             return _replay(rec[1], A, b, ctx)
-        rep = _representation(A)
-        if rec[3] == rep:
-            return _replay(rec[1], A, b, ctx)
-    else:
-        rep = None
     out, record = _hp_solve_full(A, b, ctx)
     if record is not None:
-        if rep is None:
-            rep = _representation(A)
-        _CACHE.entry = ((ctx.prec, ctx.rounding), record, A, rep)
+        _CACHE.entry = ((ctx.prec, ctx.rounding), record, A)
     return out
 
 
@@ -197,12 +201,14 @@ def _hp_solve_full(A, b, ctx) -> tuple[dict, dict | None]:
                         initial_sq = m
         growth_sq = initial_sq
         growth_A_sq = initial_sq
+        gA_exp = growth_A_sq.adjusted() if growth_A_sq else -10**9
         for i in range(n):
             v = aug_r_mat[i][n]
             if v:
                 m = c_mul(v, v)
                 if m > growth_sq:
                     growth_sq = m
+        g_exp = growth_sq.adjusted() if growth_sq else -10**9
         ops: list = []
         pivot_row_of_col: dict[int, int] = {}
         pivot_sqmods: list[Decimal] = []
@@ -228,16 +234,25 @@ def _hp_solve_full(A, b, ctx) -> tuple[dict, dict | None]:
                     nv = c_div(v, piv)
                     aug_row[k] = nv
                     nz_piv_a.append((k, nv))
-                    m = c_mul(nv, nv)
-                    if m > growth_sq:
-                        growth_sq = m
-                    if m > growth_A_sq:
-                        growth_A_sq = m
-            nv_b = c_div(aug_row[n], piv)
-            aug_row[n] = nv_b
-            m_b = c_mul(nv_b, nv_b)
-            if m_b > growth_sq:
-                growth_sq = m_b
+                    if 2 * nv.adjusted() + 2 > gA_exp:
+                        m = c_mul(nv, nv)
+                        if m > growth_A_sq:
+                            growth_A_sq = m
+                            gA_exp = m.adjusted()
+                            if m > growth_sq:
+                                growth_sq = m
+                                g_exp = gA_exp
+            vb = aug_row[n]
+            if vb:
+                nv_b = c_div(vb, piv)
+                aug_row[n] = nv_b
+                if 2 * nv_b.adjusted() + 2 > g_exp:
+                    m_b = c_mul(nv_b, nv_b)
+                    if m_b > growth_sq:
+                        growth_sq = m_b
+                        g_exp = m_b.adjusted()
+            else:
+                nv_b = zero_d
             factors = []
             for r in range(n):
                 if r == row:
@@ -249,18 +264,22 @@ def _hp_solve_full(A, b, ctx) -> tuple[dict, dict | None]:
                     for k, pv in nz_piv_a:
                         nv = c_sub(aug_r[k], c_mul(factor, pv))
                         aug_r[k] = nv
-                        if nv:
+                        if nv and 2 * nv.adjusted() + 2 > gA_exp:
                             m = c_mul(nv, nv)
-                            if m > growth_sq:
-                                growth_sq = m
                             if m > growth_A_sq:
                                 growth_A_sq = m
-                    nv_rb = c_sub(aug_r[n], c_mul(factor, nv_b))
-                    aug_r[n] = nv_rb
-                    if nv_rb:
-                        m_rb = c_mul(nv_rb, nv_rb)
-                        if m_rb > growth_sq:
-                            growth_sq = m_rb
+                                gA_exp = m.adjusted()
+                                if m > growth_sq:
+                                    growth_sq = m
+                                    g_exp = gA_exp
+                    if nv_b:
+                        nv_rb = c_sub(aug_r[n], c_mul(factor, nv_b))
+                        aug_r[n] = nv_rb
+                        if nv_rb and 2 * nv_rb.adjusted() + 2 > g_exp:
+                            m_rb = c_mul(nv_rb, nv_rb)
+                            if m_rb > growth_sq:
+                                growth_sq = m_rb
+                                g_exp = m_rb.adjusted()
             ops.append((row, best, _mk(piv, zero_d), tuple(factors)))
             pivot_row_of_col[col] = row
             pivot_sqmods.append(bestm)
@@ -289,12 +308,14 @@ def _hp_solve_full(A, b, ctx) -> tuple[dict, dict | None]:
                         initial_sq = m
         growth_sq = initial_sq
         growth_A_sq = initial_sq
+        gA_exp = growth_A_sq.adjusted() if growth_A_sq else -10**9
         for i in range(n):
             vr, vi = aug_re[i][n], aug_im[i][n]
             if vr or vi:
                 m = c_add(c_mul(vr, vr), c_mul(vi, vi)) if vi else c_mul(vr, vr)
                 if m > growth_sq:
                     growth_sq = m
+        g_exp = growth_sq.adjusted() if growth_sq else -10**9
         ops = []
         pivot_row_of_col = {}
         pivot_sqmods = []
@@ -330,16 +351,36 @@ def _hp_solve_full(A, b, ctx) -> tuple[dict, dict | None]:
                         ni = c_div(c_sub(c_mul(vi, pr), c_mul(vr, pi)), piv_den)
                     row_re[k], row_im[k] = nr, ni
                     nz_piv_c.append((k, nr, ni))
-                    m = c_add(c_mul(nr, nr), c_mul(ni, ni)) if ni else c_mul(nr, nr)
-                    if m > growth_sq:
-                        growth_sq = m
-                    if m > growth_A_sq:
-                        growth_A_sq = m
-            piv_b_dc = _mk(row_re[n], row_im[n]) / piv_dc
-            row_re[n], row_im[n] = piv_b_dc.re, piv_b_dc.im
-            m_b = piv_b_dc.squared_modulus()
-            if m_b > growth_sq:
-                growth_sq = m_b
+                    if ni:
+                        e_hi = nr.adjusted() if (nr and nr.adjusted() > ni.adjusted()) else ni.adjusted()
+                        if 2 * e_hi + 3 > gA_exp:
+                            m = c_add(c_mul(nr, nr), c_mul(ni, ni))
+                            if m > growth_A_sq:
+                                growth_A_sq = m
+                                gA_exp = m.adjusted()
+                                if m > growth_sq:
+                                    growth_sq = m
+                                    g_exp = gA_exp
+                    elif nr and 2 * nr.adjusted() + 2 > gA_exp:
+                        m = c_mul(nr, nr)
+                        if m > growth_A_sq:
+                            growth_A_sq = m
+                            gA_exp = m.adjusted()
+                            if m > growth_sq:
+                                growth_sq = m
+                                g_exp = gA_exp
+            vbr, vbi = row_re[n], row_im[n]
+            if vbr or vbi:
+                piv_b_dc = _mk(vbr, vbi) / piv_dc
+                pbr, pbi = piv_b_dc.re, piv_b_dc.im
+                row_re[n], row_im[n] = pbr, pbi
+                m_b = piv_b_dc.squared_modulus()
+                if m_b > growth_sq:
+                    growth_sq = m_b
+                    g_exp = m_b.adjusted()
+            else:
+                piv_b_dc = None
+                pbr = pbi = zero_d
             factors = []
             for r in range(n):
                 if r == row:
@@ -349,26 +390,75 @@ def _hp_solve_full(A, b, ctx) -> tuple[dict, dict | None]:
                 if fr or fi:
                     factor_dc = _mk(fr, fi)
                     factors.append((r, factor_dc))
-                    for k, pvr, pvi in nz_piv_c:
-                        if not fi and not pvi:
-                            mr, mi = c_mul(fr, pvr), zero_d
-                        else:
-                            mr = c_sub(c_mul(fr, pvr), c_mul(fi, pvi))
-                            mi = c_add(c_mul(fr, pvi), c_mul(fi, pvr))
-                        nr = c_sub(r_re[k], mr)
-                        ni = c_sub(r_im[k], mi)
-                        r_re[k], r_im[k] = nr, ni
-                        if nr or ni:
-                            m = c_add(c_mul(nr, nr), c_mul(ni, ni)) if ni else c_mul(nr, nr)
-                            if m > growth_sq:
-                                growth_sq = m
-                            if m > growth_A_sq:
-                                growth_A_sq = m
-                    rb_dc = _mk(r_re[n], r_im[n]) - factor_dc * piv_b_dc
-                    r_re[n], r_im[n] = rb_dc.re, rb_dc.im
-                    m_rb = rb_dc.squared_modulus()
-                    if m_rb > growth_sq:
-                        growth_sq = m_rb
+                    if not fi:
+                        for k, pvr, pvi in nz_piv_c:
+                            nr = c_sub(r_re[k], c_mul(fr, pvr))
+                            if pvi:
+                                ni = c_sub(r_im[k], c_mul(fr, pvi))
+                            else:
+                                ni = r_im[k]
+                            r_re[k], r_im[k] = nr, ni
+                            if ni:
+                                e_hi = nr.adjusted() if (nr and nr.adjusted() > ni.adjusted()) else ni.adjusted()
+                                if 2 * e_hi + 3 > gA_exp:
+                                    m = c_add(c_mul(nr, nr), c_mul(ni, ni))
+                                    if m > growth_A_sq:
+                                        growth_A_sq = m
+                                        gA_exp = m.adjusted()
+                                        if m > growth_sq:
+                                            growth_sq = m
+                                            g_exp = gA_exp
+                            elif nr and 2 * nr.adjusted() + 2 > gA_exp:
+                                m = c_mul(nr, nr)
+                                if m > growth_A_sq:
+                                    growth_A_sq = m
+                                    gA_exp = m.adjusted()
+                                    if m > growth_sq:
+                                        growth_sq = m
+                                        g_exp = gA_exp
+                    else:
+                        for k, pvr, pvi in nz_piv_c:
+                            if not pvi:
+                                nr = c_sub(r_re[k], c_mul(fr, pvr))
+                                ni = c_sub(r_im[k], c_mul(fi, pvr))
+                            else:
+                                nr = c_sub(r_re[k], c_sub(c_mul(fr, pvr), c_mul(fi, pvi)))
+                                ni = c_sub(r_im[k], c_add(c_mul(fr, pvi), c_mul(fi, pvr)))
+                            r_re[k], r_im[k] = nr, ni
+                            if ni:
+                                e_hi = nr.adjusted() if (nr and nr.adjusted() > ni.adjusted()) else ni.adjusted()
+                                if 2 * e_hi + 3 > gA_exp:
+                                    m = c_add(c_mul(nr, nr), c_mul(ni, ni))
+                                    if m > growth_A_sq:
+                                        growth_A_sq = m
+                                        gA_exp = m.adjusted()
+                                        if m > growth_sq:
+                                            growth_sq = m
+                                            g_exp = gA_exp
+                            elif nr and 2 * nr.adjusted() + 2 > gA_exp:
+                                m = c_mul(nr, nr)
+                                if m > growth_A_sq:
+                                    growth_A_sq = m
+                                    gA_exp = m.adjusted()
+                                    if m > growth_sq:
+                                        growth_sq = m
+                                        g_exp = gA_exp
+                    if piv_b_dc is not None:
+                        rb_dc = _mk(r_re[n], r_im[n]) - factor_dc * piv_b_dc
+                        nbr, nbi = rb_dc.re, rb_dc.im
+                        r_re[n], r_im[n] = nbr, nbi
+                        if nbi:
+                            e_hi = nbr.adjusted() if (nbr and nbr.adjusted() > nbi.adjusted()) else nbi.adjusted()
+                            if 2 * e_hi + 3 > g_exp:
+                                m_rb = c_add(c_mul(nbr, nbr), c_mul(nbi, nbi))
+                                if m_rb > growth_sq:
+                                    growth_sq = m_rb
+                                    g_exp = m_rb.adjusted()
+                        elif nbr and 2 * nbr.adjusted() + 2 > g_exp:
+                            m_rb = c_mul(nbr, nbr)
+                            if m_rb > growth_sq:
+                                growth_sq = m_rb
+                                g_exp = m_rb.adjusted()
             ops.append((row, best, piv_dc, tuple(factors)))
             pivot_row_of_col[col] = row
             pivot_sqmods.append(bestm)
