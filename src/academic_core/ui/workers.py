@@ -17,6 +17,16 @@ from PySide6.QtCore import QObject, QRunnable, Signal, Slot
 class WorkerSignals(QObject):
     finished = Signal(object)
     failed = Signal(object)
+    _done = Signal(object)
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._done.connect(self._release)
+
+    @Slot(object)
+    def _release(self, worker: object) -> None:
+        with _CERROJO:
+            _VIVOS.discard(worker)
 
 
 #: workers en curso. Sin esta referencia el envoltorio Python de un worker (y el
@@ -68,5 +78,8 @@ class ServiceWorker(QRunnable):
             except RuntimeError:        # la ventana se cerró mientras tanto: ya no hay a quién avisar
                 pass
         finally:
-            with _CERROJO:
-                _VIVOS.discard(self)
+            try:
+                self.signals._done.emit(self)
+            except RuntimeError:
+                with _CERROJO:
+                    _VIVOS.discard(self)

@@ -77,6 +77,10 @@ def _max_entry_sqmod(rows: tuple[tuple[DecimalComplex, ...], ...]) -> Decimal:
 _CACHE = threading.local()
 
 
+def _representation(A) -> tuple:
+    return tuple(tuple((e.re.as_tuple(), e.im.as_tuple()) for e in row) for row in A)
+
+
 def _same_representation(A, B) -> bool:
     """Short-circuiting exact representation check (Decimal.as_tuple)."""
     if len(A) != len(B):
@@ -132,19 +136,20 @@ def _replay(rec: dict, A, b, ctx) -> dict:
                     growth_sq = m
         for row, best, piv, factors in rec["ops"]:
             bcol_r[row], bcol_r[best] = bcol_r[best], bcol_r[row]
-            nv = c_div(bcol_r[row], piv.re)
-            bcol_r[row] = nv
-            if nv:
+            vb = bcol_r[row]
+            if vb:
+                nv = c_div(vb, piv.re)
+                bcol_r[row] = nv
                 m = c_mul(nv, nv)
                 if m > growth_sq:
                     growth_sq = m
-            for r, factor in factors:
-                nv_r = c_sub(bcol_r[r], c_mul(factor.re, nv))
-                bcol_r[r] = nv_r
-                if nv_r:
-                    m = c_mul(nv_r, nv_r)
-                    if m > growth_sq:
-                        growth_sq = m
+                for r, factor in factors:
+                    nv_r = c_sub(bcol_r[r], c_mul(factor.re, nv))
+                    bcol_r[r] = nv_r
+                    if nv_r:
+                        m = c_mul(nv_r, nv_r)
+                        if m > growth_sq:
+                            growth_sq = m
         growth = ctx.sqrt(growth_sq) if growth_sq != 0 else zero_d
         x_prime = [DecimalComplex.zero()] * n
         for col, r in rec["pivot_row_of_col"].items():
@@ -158,15 +163,18 @@ def _replay(rec: dict, A, b, ctx) -> dict:
             growth_sq = m
     for row, best, piv, factors in rec["ops"]:
         bcol[row], bcol[best] = bcol[best], bcol[row]
-        bcol[row] = bcol[row] / piv
-        m = bcol[row].squared_modulus()
-        if m > growth_sq:
-            growth_sq = m
-        for r, factor in factors:
-            bcol[r] = bcol[r] - factor * bcol[row]
-            m = bcol[r].squared_modulus()
+        vb = bcol[row]
+        if vb.re or vb.im:
+            nv = vb / piv
+            bcol[row] = nv
+            m = nv.squared_modulus()
             if m > growth_sq:
                 growth_sq = m
+            for r, factor in factors:
+                bcol[r] = bcol[r] - factor * nv
+                m = bcol[r].squared_modulus()
+                if m > growth_sq:
+                    growth_sq = m
     growth = ctx.sqrt(growth_sq) if growth_sq != 0 else Decimal(0)
     x_prime = [DecimalComplex.zero()] * n
     for col, r in rec["pivot_row_of_col"].items():
@@ -183,7 +191,8 @@ def _hp_solve_full(A, b, ctx) -> tuple[dict, dict | None]:
         "scaling: two-sided diagonal equilibration A'=D_L A D_R, b'=D_L b; "
         "solution recovered as x=D_R x'"
     )
-    es_real = all(not e.im for row in a2 for e in row) and all(not e.im for e in b2)
+    es_real_a = all(not e.im for row in a2 for e in row)
+    es_real = es_real_a and all(not e.im for e in b2)
     if es_real:
         zero_d = Decimal(0)
         c_mul = ctx.multiply
@@ -531,7 +540,7 @@ def _hp_solve_full(A, b, ctx) -> tuple[dict, dict | None]:
     record = {"row_scale": row_scale, "col_scale": col_scale, "growth_A_sq": growth_A_sq,
               "ops": tuple(ops), "pivot_row_of_col": dict(pivot_row_of_col),
               "pivot_sqmods": tuple(pivot_sqmods), "amax": amax, "note0": notes[0],
-              "es_real": es_real}
+              "es_real": es_real_a}
     return _full_rank_tail(A, b, x_prime, row_scale, col_scale, growth, amax,
                            list(pivot_sqmods), notes, ctx), record
 

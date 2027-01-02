@@ -498,6 +498,7 @@ class LogicAnalyzerPanel(QWidget):
         self.btn_run.setEnabled(False)
         self._request, self._trace = request, None
         worker = ServiceWorker(self.digital.capture, request)
+        self._capture_worker = worker
         worker.signals.finished.connect(self.show_view)
         worker.signals.failed.connect(self._on_error)
         self.pool.start(worker)

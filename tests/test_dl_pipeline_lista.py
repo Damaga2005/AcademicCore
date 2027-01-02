@@ -16,8 +16,9 @@ RAIZ = Path(__file__).resolve().parent.parent
 
 def _orden_pytest() -> str:
     texto = (RAIZ / ".github" / "workflows" / "digital.yml").read_text(encoding="utf-8")
-    lineas = [ln for ln in texto.splitlines() if "python -m pytest" in ln]
-    assert len(lineas) == 1, "se esperaba una sola orden de pytest en digital.yml"
+    lineas = [ln for ln in texto.splitlines()
+              if "python -m pytest" in ln and '-m "perf"' not in ln]
+    assert len(lineas) == 1, "se esperaba una sola orden principal de pytest en digital.yml"
     return lineas[0]
 
 

@@ -27,7 +27,6 @@ from academic_core.ui.qml_exercises import PAGE, ExercisesBridge  # noqa: E402
 from academic_core.ui.qml_mastery import DailyPlanBridge, MasteryBridge  # noqa: E402
 from academic_core.ui.qml_mocks import MADE, MocksBridge  # noqa: E402
 
-TODAY = date.today()
 ROUTES = ("practice/exercises", "practice/sessions", "practice/plan", "learn/mastery")
 LONG = "Un_enunciado_larguísimo_sin_un_solo_espacio_que_no_cabe_en_ninguna_columna_estrecha_ni_de_lejos y luego más palabras "
 
@@ -163,7 +162,7 @@ def test_right_the_second_time(core, drill):  # noqa: F811
     assert drill.result["ok"] and drill.result["how"] == "En 2 intentos" and drill.form["marks"] == [True]
     drill.rate(0)
     assert drill.next["index"] == 0 and drill.next["text"].startswith("Volverá a salir mañana")
-    assert get(core, "Potencia").standing.due == TODAY + timedelta(days=1)
+    assert get(core, "Potencia").standing.due == date.today() + timedelta(days=1)
     drill.toggleReview()
     assert drill.sheet["review"]
     assert [s["title"] for s in drill.siblings] == ["Simetría de n²", "La convolución conmuta", "Demuestra el teorema"]
@@ -365,7 +364,7 @@ def test_plan(core, drill):  # noqa: F811
     assert b.timeIndex == 0 and core.daily_plan.minutes == 30
     b.switchSubject(SID, False)
     assert b.rows == [] and [s["on"] for s in b.switches] == [True, False]
-    assert str(TODAY.day) in b.date
+    assert str(date.today().day) in b.date
 
 
 def test_mastery(core, drill):  # noqa: F811

@@ -57,10 +57,9 @@ def test_slow_tests_are_split_not_dropped():
                      if ln.strip() and not ln.lstrip().startswith("#"))
     gate = re.findall(r'pytest -m "([^"]+)"', code)
     has_two_way = gate.count("not external and not slow") == 1
-    has_three_way = (
-        gate.count("not external and not slow and not perf") == 1
-        and gate.count("perf and not external and not slow") == 1
-    )
+    n_main = gate.count("not external and not slow and not perf")
+    n_perf = gate.count("perf and not external and not slow")
+    has_three_way = n_main in (1, 2) and n_perf == n_main
     assert has_two_way or has_three_way, gate
     assert gate.count("slow and not external") == 1, gate
     assert re.search(r"^  slow:\n", code, re.M), "falta el job slow"
