@@ -282,12 +282,16 @@ NETWORK = "Una resistencia de 4 Ω está en serie con el paralelo de 6 Ω y 12 �
 
 
 def _heard(finder, text):
+    import time
+    from PySide6.QtCore import QCoreApplication
+
     finder.toggle()
     finder.search(text)
-    for _ in range(3000):                                   # la primera vez carga Física entera
-        QTest.qWait(10)
-        if finder._read[0] == " ".join(text.split()) or finder._read[0] == text:
-            break
+    want = {" ".join(text.split()), text}
+    deadline = time.monotonic() + 30.0
+    while time.monotonic() < deadline and finder._read[0] not in want:
+        time.sleep(0.05)
+        QCoreApplication.processEvents()
     return [(e.title, e.note.rpartition(" · ")[2]) for g, e in finder._rows if g == P.SOLVE]
 
 

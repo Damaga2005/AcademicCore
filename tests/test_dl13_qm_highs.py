@@ -139,6 +139,7 @@ def test_highs_solo_con_criterios_aditivos(monkeypatch):
     assert llamadas == []
 
 
+@pytest.mark.perf
 def test_r2_diez_variables_menos_de_10_s():
     from tests.test_dl13_rendimiento import _medir_qm
     medidas = _medir_qm(10, sorted(MINIMOS), 120)
